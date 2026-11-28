@@ -295,8 +295,10 @@ export class PeerMotionRegistry {
     const entity = this.entities.get(uid);
     const newest = entity?.buffer[entity.buffer.length - 1];
     if (!entity || !newest) return null;
+    // nowMs 는 rAF 프레임 시각(timeOrigin+now), recvAtMs 는 Date.now 축이다. 프레임 시작 뒤에 도착한 패킷은
+    // 나이가 음수로 나온다(11-29 실측: 5Hz 수신마다 한 프레임씩 낡음 → 추월 라이더 좌우 요동). 음수는 방금 받은 것.
     const age = nowMs - newest.recvAtMs;
-    return { fresh: entity.phase === "live" && age >= 0 && age <= 14000,
+    return { fresh: entity.phase === "live" && age <= 14000,
       sourceDistanceM: newest.distM, sourceCapturedAtMs: newest.srcAtMs ?? newest.serverAtMs,
       sourceReceivedAtMs: newest.recvAtMs, sourceSpeedMps: newest.speedMps };
   }

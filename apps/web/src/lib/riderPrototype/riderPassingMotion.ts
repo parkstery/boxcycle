@@ -50,7 +50,8 @@ export class RiderPassingMotion {
       const previous = this.states.get(me.uid);
       const staleTarget = riders.find((r) => r.uid === previous?.passingUid && r.fresh === false);
       if (previous && staleTarget && Math.abs(staleTarget.distanceM - me.distanceM) <= 12) {
-        targets.set(me.uid, previous.offsetM);
+        // 잠깐 낡으면 가던 목표를 유지한다. 현재 위치로 목표를 바꾸면 그 프레임에 옆이동이 급제동된다.
+        targets.set(me.uid, previous.targetM ?? previous.offsetM);
         continue;
       }
       const retainedTarget = valid.find((r) => r.uid === previous?.passingUid);
@@ -110,7 +111,7 @@ export class RiderPassingMotion {
     const output = new Map<string, { offsetM: number; headingOffsetDeg: number }>();
     for (const me of riders) {
       const state = this.states.get(me.uid) ?? { offsetM: 0, passingUid: null };
-      const target = targets.get(me.uid) ?? (me.fresh === false ? state.offsetM : 0);
+      const target = targets.get(me.uid) ?? (me.fresh === false ? state.targetM ?? state.offsetM : 0);
       // 정지하면 기존 옆 위치를 유지한다. 제자리에서 미끄러져 중앙으로 돌아가지 않는다.
       const rate = me.speedMps > 0.05 ? Math.min(0.8, Math.max(0.25, me.speedMps * 0.07)) : 0;
       // 서서히 출발하고 목표 앞에서 서서히 멈춘다: 남은 거리로 멈출 수 있는 속도를 넘지 않게 하고
@@ -147,6 +148,7 @@ export class RiderPassingMotion {
     });
     const positions = this.update(riders, dt);
     const selfKey = selfUid ?? "local-self";
+    recordPassingFrame(dt, riders, positions, this.states, specs, selfKey);
     publishRiderLateralOffsets(positions.get(selfKey)?.offsetM ?? null,
       new Map([...positions].filter(([uid]) => uid !== selfKey).map(([uid, pose]) => [uid, pose.offsetM])));
     for (const spec of specs) {
@@ -162,6 +164,23 @@ export class RiderPassingMotion {
       if (position) marker.geometry.coordinates = position;
     }
   }
+}
+
+// 11-29 임시 진단(Chief 현장 실측용, 확인 후 제거): ?fps=1 패널이 켜면 프레임별 옆이격 입력·출력을 남긴다.
+type PassLogGlobal = { __spinPassLogOn?: boolean; __spinPassLog?: unknown[] };
+function recordPassingFrame(dt: number, riders: readonly PassingRider[],
+  positions: Map<string, { offsetM: number; headingOffsetDeg: number }>, states: Map<string, PassingState>, specs: RiderGlbModelSpec[], selfKey: string): void {
+  const g = globalThis as PassLogGlobal;
+  if (!g.__spinPassLogOn) return;
+  const log = (g.__spinPassLog ??= []);
+  const r3 = (v: number | undefined) => v == null || !Number.isFinite(v) ? null : Math.round(v * 1000) / 1000;
+  log.push({ t: Math.round(performance.now()), dt: r3(dt), r: riders.map((rider) => {
+    const st = states.get(rider.uid); const pose = positions.get(rider.uid);
+    const spec = specs.find((sp) => sp.id === rider.uid || (sp.id === "live-self" && rider.uid === selfKey));
+    return [rider.uid === selfKey ? "SELF" : rider.uid.slice(0, 6), r3(rider.distanceM), r3(rider.speedMps), r3(st?.speedEmaMps), st?.passingUid?.slice(0, 6) ?? null,
+      r3(st?.targetM), r3(pose?.offsetM), r3(st?.lateralMps), r3(pose?.headingOffsetDeg), r3(spec?.bearingDeg), rider.fresh === false ? 0 : 1];
+  }) });
+  if (log.length > 8000) log.splice(0, log.length - 8000);
 }
 
 /** 동행 조립을 레이어 밖으로 분리해 passing 배선이 MapView 크기 상한을 늘리지 않게 한다. */

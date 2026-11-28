@@ -180,3 +180,16 @@ test("실제 Registry·표시 프레임 경로: 0.2/4/12초 패킷, 5↔6km/h �
     assert.equal(offers.length, 1, `${interval}ms 패킷 제안 ${JSON.stringify(offers)}`);
   });
 });
+
+test("11-29 신선도: 프레임 시작(rAF) 뒤에 도착한 패킷의 음수 나이를 「낡음」으로 보지 않는다", (t) => {
+  t.mock.method(console, "debug", () => {});
+  t.mock.method(console, "log", () => {});
+  t.mock.timers.enable({ apis: ["Date"], now: 5_000_000 });
+  const registry = new PeerMotionRegistry();
+  registry.ingest({ uid: "peer", publicationId: "same", distM: 10, speedMps: 1.7, phase: "live", serverAtMs: 5_000_000 }, "동행", 5_000_000);
+  // 실측(11-29): rAF 프레임 시각이 수신 Date.now 보다 몇~수십 ms 앞서 5Hz 마다 한 프레임 낡음 → 추월 라이더 좌우 요동.
+  assert.equal(registry.getOvertakeEvidence("peer", 5_000_000 - 25)?.fresh, true);
+  assert.equal(registry.getOvertakeEvidence("peer", 5_000_000 + 14_000)?.fresh, true);
+  assert.equal(registry.getOvertakeEvidence("peer", 5_000_000 + 14_001)?.fresh, false);
+  t.mock.timers.reset();
+});

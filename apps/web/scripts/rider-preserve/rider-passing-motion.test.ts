@@ -220,3 +220,27 @@ test("11-28 진입·진출 좌우 흔들림: 속도가 1초마다 출렁여도 �
     assert.ok(turns <= 1, `${label} 좌우 전환 ${turns}회`);
   }
 });
+
+test("11-29 Chief 실주행 기록 재생: 동행 신선도가 한 프레임씩 꺼져도 추월 라이더 몸 방향이 톱니처럼 꺾이지 않는다", async () => {
+  // 실측: 5Hz 수신마다 한 프레임 「낡음」(907프레임 중 109) → 그 프레임에 목표가 현재 위치로 바뀌어 옆이동 급제동,
+  // 0.3초마다 몸 방향이 1.5° 꺾였다 회복(진입·진출 좌우 요동). 
+  const { readFile } = await import("node:fs/promises");
+  const fixture = JSON.parse(await readFile(new URL("./fixtures/passlog-20261129-overtake.json", import.meta.url), "utf8")) as { rows: number[][] };
+  const motion = new RiderPassingMotion();
+  let prevH: number | null = null, prevDh = 0, flips = 0, maxStep = 0, moved = 0;
+  for (const [dt, selfD, selfV, peerD, peerV, fresh] of fixture.rows) {
+    const out = motion.update([rider("self", selfD, selfV), { ...rider("peer", peerD, peerV), fresh: fresh === 1 }], dt).get("peer")!;
+    moved = Math.max(moved, -out.offsetM);
+    if (prevH != null) {
+      const dh = out.headingOffsetDeg - prevH;
+      maxStep = Math.max(maxStep, Math.abs(dh));
+      if (Math.abs(dh) > 0.3 && Math.abs(prevDh) > 0.3 && Math.sign(dh) !== Math.sign(prevDh)) flips++;
+      if (Math.abs(dh) > 0.3) prevDh = dh;
+    }
+    prevH = out.headingOffsetDeg;
+  }
+  // 수정 전: 0.3° 넘는 꺾임 뒤집힘 75회·프레임당 2.53°. 수정 후 2회(나감·들어옴)·1.17°(속도 패킷 계단).
+  assert.ok(moved > 0.9, "실제로 비켜간다");
+  assert.ok(flips <= 4, `몸 방향 꺾임 뒤집힘 ${flips}회`);
+  assert.ok(maxStep <= 1.2, `프레임당 꺾임 ${maxStep.toFixed(2)}°`);
+});
