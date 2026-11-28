@@ -1,0 +1,29 @@
+SEAT_METRICS {"packed":false,"worst":{"t":14.919999999999833,"i":4,"j":5,"gap":0,"d":1.4900382487683999,"a":0,"b":0},"turns":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"maxAngleStepDeg":0,"minShoulderM":0,"maxViewErrorM":0,"overlaps":5115,"alongside":5115,"p95FrameMs":0.07419999999996207,"maxFrameMs":1.8870000000000005}
+SEAT_METRICS {"packed":true,"worst":{"t":3.519999999999996,"i":24,"j":25,"gap":0,"d":1.4880900785375495,"a":0,"b":0},"turns":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"maxAngleStepDeg":0,"minShoulderM":0,"maxViewErrorM":0,"overlaps":14927,"alongside":14927,"p95FrameMs":0.019800000000032014,"maxFrameMs":0.44120000000003756}
+✖ 30명 혼합: 1초 출렁임·20/30ms·5Hz 지연·한 프레임 낡음·역할 교환 (385.1372ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 647.7794
+
+✖ failing tests:
+
+test at scripts\rider-preserve\rider-seat-replay.test.ts:63:1
+✖ 30명 혼합: 1초 출렁임·20/30ms·5Hz 지연·한 프레임 낡음·역할 교환 (385.1372ms)
+  AssertionError [ERR_ASSERTION]: 최소 어깨 간격 0m, 위반 5115
+      at TestContext.<anonymous> (file:///C:/20.HDev/boxcycle/apps/web/scripts/rider-preserve/rider-seat-replay.test.ts:70:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

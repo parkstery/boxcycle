@@ -1,0 +1,92 @@
+SEAT_METRICS {"packed":false,"worst":{"t":15.349999999999824,"i":28,"j":29,"gap":0.28032685529093304,"d":1.4829535156583233,"a":-0.8251061803539976,"b":-1.1054330356449307},"turns":[0,1,3,0,1,3,0,1,3,0,1,3,0,1,3,0,1,3,0,1,3,0,1,3,0,1,3,0,1,1],"maxAngleStepDeg":0.4943114236649371,"minShoulderM":0.28032685529093304,"maxViewErrorM":2,"overlaps":543,"alongside":5115,"p95FrameMs":0.29939999999999145,"maxFrameMs":1.2632000000000119}
+SEAT_METRICS {"packed":true,"worst":{"t":54.850000000001984,"i":10,"j":20,"gap":0.16958040736498892,"d":1.4791803337742522,"a":-0.8323082642654709,"b":-1.0018886716304598},"turns":[0,1,1,0,3,5,0,5,7,0,6,10,0,7,10,0,6,12,0,7,13,0,6,12,0,7,13,0,6,12],"maxAngleStepDeg":0.5072475593785231,"minShoulderM":0.16958040736498892,"maxViewErrorM":2,"overlaps":1255,"alongside":14927,"p95FrameMs":0.17029999999999745,"maxFrameMs":1.0983999999999696}
+✖ 30명 혼합: 1초 출렁임·20/30ms·5Hz 지연·한 프레임 낡음·역할 교환 (818.5488ms)
+✖ 30명 apply: 순간 속도가 다른 두 화면에서 UID별 메시·이름표 배치가 같다 (6.1381ms)
+✖ 이동 중 표시 거리가 정지하면 옆미끄럼이 없다 (0.93ms)
+FIELD_SEAT_REPLAY {"maxStep":3.0848123304975923,"selfMaxStep":2.650689683421822,"moved":1.3740559072937928,"longFrames":896}
+✖ 11-29 ridingman12 3인 실기록: 60~170ms 긴 프레임도 몸 방향 변화가 1.2° 이하 (46.9103ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1127.2671
+
+✖ failing tests:
+
+test at scripts\rider-preserve\rider-seat-replay.test.ts:63:1
+✖ 30명 혼합: 1초 출렁임·20/30ms·5Hz 지연·한 프레임 낡음·역할 교환 (818.5488ms)
+  AssertionError [ERR_ASSERTION]: 두 화면 차이 2m
+      at TestContext.<anonymous> (file:///C:/20.HDev/boxcycle/apps/web/scripts/rider-preserve/rider-seat-replay.test.ts:68:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\rider-preserve\rider-seat-replay.test.ts:76:1
+✖ 30명 apply: 순간 속도가 다른 두 화면에서 UID별 메시·이름표 배치가 같다 (6.1381ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   127,
+  +   37
+  -   127.00000000000003,
+  -   37.00000000242888
+    ]
+  
+      at TestContext.<anonymous> (file:///C:/20.HDev/boxcycle/apps/web/scripts/rider-preserve/rider-seat-replay.test.ts:96:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 127, 37 ],
+    expected: [ 127.00000000000003, 37.00000000242888 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\rider-preserve\rider-seat-replay.test.ts:104:1
+✖ 이동 중 표시 거리가 정지하면 옆미끄럼이 없다 (0.93ms)
+  AssertionError [ERR_ASSERTION]: 옆 이동 중 정지하는 시험
+      at TestContext.<anonymous> (file:///C:/20.HDev/boxcycle/apps/web/scripts/rider-preserve/rider-seat-replay.test.ts:115:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\rider-preserve\rider-seat-replay.test.ts:123:1
+✖ 11-29 ridingman12 3인 실기록: 60~170ms 긴 프레임도 몸 방향 변화가 1.2° 이하 (46.9103ms)
+  AssertionError [ERR_ASSERTION]: 현장 프레임당 몸 방향 변화 3.0848123304975923°
+      at TestContext.<anonymous> (file:///C:/20.HDev/boxcycle/apps/web/scripts/rider-preserve/rider-seat-replay.test.ts:149:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

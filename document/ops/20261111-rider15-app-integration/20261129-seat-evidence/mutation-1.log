@@ -1,0 +1,26 @@
+FIELD_SEAT_REPLAY {"maxStep":1.6038627711549311,"selfMaxStep":1.6038627711549311,"moved":1,"longFrames":896}
+✖ 11-29 ridingman12 3인 실기록: 60~170ms 긴 프레임도 몸 방향 변화가 1.2° 이하 (46.7424ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 343.4602
+
+✖ failing tests:
+
+test at scripts\rider-preserve\rider-seat-replay.test.ts:123:1
+✖ 11-29 ridingman12 3인 실기록: 60~170ms 긴 프레임도 몸 방향 변화가 1.2° 이하 (46.7424ms)
+  AssertionError [ERR_ASSERTION]: 현장 프레임당 몸 방향 변화 1.6038627711549311°
+      at TestContext.<anonymous> (file:///C:/20.HDev/boxcycle/apps/web/scripts/rider-preserve/rider-seat-replay.test.ts:149:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
