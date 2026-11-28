@@ -103,21 +103,6 @@ ${companionClockText()}`;
     measureEndRef.current = performance.now() + FPS_WINDOW_MS;
     setMeasureLeft(FPS_WINDOW_MS / 1000);
   };
-  // 11-29 임시 진단(추월 실측, 확인 후 제거): 패널이 열려 있는 동안 옆이격 프레임 기록을 켠다.
-  useEffect(() => {
-    const g = globalThis as { __spinPassLogOn?: boolean; __spinPassLog?: unknown[] };
-    g.__spinPassLogOn = true;
-    return () => { g.__spinPassLogOn = false; };
-  }, []);
-  const savePassLog = () => {
-    const g = globalThis as { __spinPassLog?: unknown[] };
-    const blob = new Blob([JSON.stringify({ savedAt: new Date().toISOString(), cols: ["uid", "distM", "speedIn", "speedEma", "passing", "target", "offset", "lateralMps", "headingOffDeg", "bearingDeg", "fresh"], frames: g.__spinPassLog ?? [] })], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `passlog-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  };
   const toggle = (key: keyof RideLab) => {
     setRideLab({ [key]: !lab[key] });
     setLab(readRideLab());
@@ -155,7 +140,6 @@ ${companionClockText()}`;
         <button type="button" className="fps-panel__measure" disabled={measureLeft != null} onClick={startMeasure}>
           {measureLeft != null ? `${measureLeft}초` : "10초 측정"}
         </button>
-        <button type="button" className="fps-panel__measure" onClick={savePassLog}>추월기록 저장</button>
       </div>
       <p className="fps-panel__line rtw-numeric">
         최저 {round(reading?.minSecond ?? null)} · p95 {ms(reading?.p95Ms ?? null)}ms

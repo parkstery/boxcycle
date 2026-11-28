@@ -3,6 +3,7 @@ import test from "node:test";
 import { RiderPassingMotion, type PassingRider } from "../../src/lib/riderPrototype/riderPassingMotion.ts";
 import type { RiderGlbModelSpec } from "../../src/lib/riderPrototype/iso2dMarker.ts";
 
+// UID 기본 자리가 모두 0m인 고정 쌍: 기존 같은 차선 추월 회귀를 그대로 재생한다.
 function rider(uid: string, distanceM: number, speedMps: number, headingDeg = 90): PassingRider {
   return { uid, distanceM, speedMps, headingDeg, fresh: true };
 }
@@ -11,10 +12,10 @@ function simulate(fps: number, reverseOrder = false) {
   const rows: { t: number; gap: number; offset: number; angle: number; otherOffset: number }[] = [];
   for (let frame = 0; frame <= fps * 14; frame++) {
     const t = frame / fps;
-    const riders = [rider("fast", 7 * t, 7), rider("slow", 16 + 5 * t, 5)];
+    const riders = [rider("r007", 7 * t, 7), rider("r003", 16 + 5 * t, 5)];
     const out = motion.update(reverseOrder ? riders.reverse() : riders, frame ? 1 / fps : 0);
-    const fast = out.get("fast")!;
-    rows.push({ t, gap: 16 - 2 * t, offset: fast.offsetM, angle: fast.headingOffsetDeg, otherOffset: out.get("slow")!.offsetM });
+    const fast = out.get("r007")!;
+    rows.push({ t, gap: 16 - 2 * t, offset: fast.offsetM, angle: fast.headingOffsetDeg, otherOffset: out.get("r003")!.offsetM });
   }
   return rows;
 }
@@ -43,59 +44,59 @@ test("15·30·60FPS 위치와 두 클라이언트의 self/peer 순서가 같고 
 
 test("동일 속도 첫 겹침은 UID로 결정적인 차선에 배치하고 정지 중 옆미끄럼이 없다", () => {
   const motion = new RiderPassingMotion();
-  const first = motion.update([rider("a", 10, 5), rider("b", 10, 5)], 0);
-  assert.equal(first.get("a")!.offsetM, 0);
-  assert.equal(first.get("b")!.offsetM, -1);
-  const stopped = motion.update([rider("a", 10, 0), rider("b", 10, 0)], 0.5);
-  assert.equal(stopped.get("b")!.offsetM, -1);
-  const resumed = motion.update([rider("b", 11, 5), rider("a", 11, 5)], 1 / 30);
-  assert.equal(resumed.get("b")!.offsetM, -1);
+  const first = motion.update([rider("r003", 10, 5), rider("r007", 10, 5)], 0);
+  assert.equal(first.get("r003")!.offsetM, 0);
+  assert.equal(first.get("r007")!.offsetM, -1);
+  const stopped = motion.update([rider("r003", 10, 0), rider("r007", 10, 0)], 0.5);
+  assert.equal(stopped.get("r007")!.offsetM, -1);
+  const resumed = motion.update([rider("r007", 11, 5), rider("r003", 11, 5)], 1 / 30);
+  assert.equal(resumed.get("r007")!.offsetM, -1);
 });
 
 test("역방향·낡은 동행은 추월 대상으로 삼지 않고 이탈 상태를 정리한다", () => {
   const motion = new RiderPassingMotion();
-  const out = motion.update([rider("self", 10, 7), rider("opposite", 11, 5, 270),
+  const out = motion.update([rider("r003", 10, 7), rider("opposite", 11, 5, 270),
     { ...rider("stale", 12, 5), fresh: false }], 0.1);
-  assert.equal(out.get("self")!.offsetM, 0);
+  assert.equal(out.get("r003")!.offsetM, 0);
   motion.update([], 0.1);
-  assert.equal(motion.update([rider("self", 100, 7)], 0).get("self")!.offsetM, 0);
+  assert.equal(motion.update([rider("r003", 100, 7)], 0).get("r003")!.offsetM, 0);
 });
 
 test("세 명 동시 통과에서도 UID 정렬에 상관없이 어깨 차선을 분리한다", () => {
-  const riders = [rider("z-slow", 10, 5), rider("a-middle", 10, 6), rider("b-fast", 10, 7)];
+  const riders = [rider("r003", 10, 5), rider("r007", 10, 6), rider("r010", 10, 7)];
   const one = new RiderPassingMotion().update(riders, 0);
   const two = new RiderPassingMotion().update([...riders].reverse(), 0);
   for (const r of riders) assert.deepEqual(one.get(r.uid), two.get(r.uid));
-  assert.equal(one.get("z-slow")!.offsetM, 0);
-  assert.equal(one.get("a-middle")!.offsetM, -1);
-  assert.equal(one.get("b-fast")!.offsetM, -2);
+  assert.equal(one.get("r003")!.offsetM, 0);
+  assert.equal(one.get("r007")!.offsetM, -1);
+  assert.equal(one.get("r010")!.offsetM, -2);
 });
 
 test("추월 중 소스 신선도가 잠시 꺼져도 중앙으로 복귀하지 않는다", () => {
   const motion = new RiderPassingMotion();
-  motion.update([rider("fast", 10, 7), rider("slow", 10.5, 5)], 0);
-  const stale = motion.update([rider("fast", 10, 7), { ...rider("slow", 10.5, 5), fresh: false }], 0.5);
-  assert.equal(stale.get("fast")!.offsetM, -1);
-  const fresh = motion.update([rider("fast", 10.5, 7), rider("slow", 11, 5)], 1 / 30);
-  assert.equal(fresh.get("fast")!.offsetM, -1);
+  motion.update([rider("r007", 10, 7), rider("r003", 10.5, 5)], 0);
+  const stale = motion.update([rider("r007", 10, 7), { ...rider("r003", 10.5, 5), fresh: false }], 0.5);
+  assert.equal(stale.get("r007")!.offsetM, -1);
+  const fresh = motion.update([rider("r007", 10.5, 7), rider("r003", 11, 5)], 1 / 30);
+  assert.equal(fresh.get("r007")!.offsetM, -1);
 });
 
 test("두 화면에서 self/peer 역할을 바꿔도 같은 UID는 같은 위치이며 이름표도 같이 이동한다", () => {
   const at: [number, number] = [127, 37];
   const specsA: RiderGlbModelSpec[] = [
     { id: "live-self", kind: "self", lngLat: at, bearingDeg: 90, speedMps: 7 },
-    { id: "slow", kind: "peer", lngLat: at, bearingDeg: 90, speedMps: 5 },
+    { id: "r003", kind: "peer", lngLat: at, bearingDeg: 90, speedMps: 5 },
   ];
   const specsB: RiderGlbModelSpec[] = [
     { id: "live-self", kind: "self", lngLat: at, bearingDeg: 90, speedMps: 5 },
-    { id: "fast", kind: "peer", lngLat: at, bearingDeg: 90, speedMps: 7 },
+    { id: "r007", kind: "peer", lngLat: at, bearingDeg: 90, speedMps: 7 },
   ];
-  const sourceA = [{ geometry: { coordinates: at }, properties: { id: "slow", displayDistM: 10.5, speedMps: 5, hdg: 90, phaseRev: 0 } }];
-  const sourceB = [{ geometry: { coordinates: at }, properties: { id: "fast", displayDistM: 10, speedMps: 7, hdg: 90, phaseRev: 0 } }];
+  const sourceA = [{ geometry: { coordinates: at }, properties: { id: "r003", displayDistM: 10.5, speedMps: 5, hdg: 90, phaseRev: 0 } }];
+  const sourceB = [{ geometry: { coordinates: at }, properties: { id: "r007", displayDistM: 10, speedMps: 7, hdg: 90, phaseRev: 0 } }];
   const markersA = sourceA.map((f) => ({ ...f, geometry: { ...f.geometry } }));
   const markersB = sourceB.map((f) => ({ ...f, geometry: { ...f.geometry } }));
-  new RiderPassingMotion().apply(specsA, "fast", 10, sourceA, () => true, 0, markersA);
-  new RiderPassingMotion().apply(specsB, "slow", 10.5, sourceB, () => true, 0, markersB);
+  new RiderPassingMotion().apply(specsA, "r007", 10, sourceA, () => true, 0, markersA);
+  new RiderPassingMotion().apply(specsB, "r003", 10.5, sourceB, () => true, 0, markersB);
   assert.deepEqual(specsA[0].lngLat, specsB[1].lngLat);
   assert.deepEqual(specsA[1].lngLat, specsB[0].lngLat);
   assert.deepEqual(markersB[0].geometry.coordinates, specsB[1].lngLat);
@@ -107,30 +108,30 @@ test("두 화면에서 self/peer 역할을 바꿔도 같은 UID는 같은 위치
 test("출발 정지 뒤 속도가 역전되어도 두 라이더가 같은 왼쪽 상한으로 몰리지 않는다", () => {
   for (const fps of [15, 30, 60]) {
     const motion = new RiderPassingMotion();
-    const first = motion.update([rider("self", 10, 0), rider("peer", 10.5, 5)], 0);
-    assert.equal(first.get("peer")!.offsetM, -1);
+    const first = motion.update([rider("r003", 10, 0), rider("r007", 10.5, 5)], 0);
+    assert.equal(first.get("r007")!.offsetM, -1);
     let result = first;
     // 11-28: 옆이격이 감쇠 스프링이라 중앙 복귀 끝이 부드럽게 감속해 약 0.1초 늦다(8초 → 9초까지 관찰).
     for (let frame = 1; frame <= fps * 9; frame++) {
       const t = frame / fps;
-      result = motion.update([rider("self", 10 + 6 * t, 6), rider("peer", 10.5 + 5 * t, 5)], 1 / fps);
+      result = motion.update([rider("r003", 10 + 6 * t, 6), rider("r007", 10.5 + 5 * t, 5)], 1 / fps);
       if (Math.abs(0.5 - t) <= 1.5) {
-        assert.ok(Math.abs(result.get("self")!.offsetM - result.get("peer")!.offsetM) >= 0.85,
-          `${fps}fps t=${t}: self=${result.get("self")!.offsetM}, peer=${result.get("peer")!.offsetM}`);
+        assert.ok(Math.abs(result.get("r003")!.offsetM - result.get("r007")!.offsetM) >= 0.85,
+          `${fps}fps t=${t}: self=${result.get("r003")!.offsetM}, peer=${result.get("r007")!.offsetM}`);
       }
     }
-    assert.ok(Math.abs(result.get("self")!.offsetM) < 0.01);
-    assert.ok(Math.abs(result.get("peer")!.offsetM) < 0.01);
+    assert.ok(Math.abs(result.get("r003")!.offsetM) < 0.01);
+    assert.ok(Math.abs(result.get("r007")!.offsetM) < 0.01);
   }
 });
 
 test("급한 속도 역전 후 같은 속도가 되어도 서로의 차선을 쫓는 순환이 없다", () => {
   const motion = new RiderPassingMotion();
-  motion.update([rider("a", 10, 0), rider("b", 10.5, 5)], 0);
-  motion.update([rider("a", 10.1, 6), rider("b", 10.6, 5)], 1 / 60);
+  motion.update([rider("r003", 10, 0), rider("r007", 10.5, 5)], 0);
+  motion.update([rider("r003", 10.1, 6), rider("r007", 10.6, 5)], 1 / 60);
   for (let frame = 0; frame < 300; frame++) {
-    const result = motion.update([rider("a", 10.1 + frame / 12, 5), rider("b", 10.6 + frame / 12, 5)], 1 / 60);
-    assert.ok(Math.abs(result.get("a")!.offsetM - result.get("b")!.offsetM) >= 0.85);
+    const result = motion.update([rider("r003", 10.1 + frame / 12, 5), rider("r007", 10.6 + frame / 12, 5)], 1 / 60);
+    assert.ok(Math.abs(result.get("r003")!.offsetM - result.get("r007")!.offsetM) >= 0.85);
   }
 });
 
@@ -144,12 +145,12 @@ test("11-28 엄지척 방향: 두 화면에서 상대가 보이는 쪽이 서로
     const t = frame / 30, dt = frame ? 1 / 30 : 0, now = 1_000_000 + frame * 33;
     const fastD = 7 * t, slowD = 12 + 5 * t;
     const feature = (id: string, d: number, v: number) => [{ geometry: { coordinates: at }, properties: { id, displayDistM: d, speedMps: v, hdg: 90, phaseRev: 0 } }];
-    screenA.apply([{ id: "live-self", kind: "self", lngLat: at, bearingDeg: 90, speedMps: 7 }, { id: "slow", kind: "peer", lngLat: at, bearingDeg: 90, speedMps: 5 }],
-      "fast", fastD, feature("slow", slowD, 5), () => true, dt, []);
-    const sideOnA = lateralSideOfPeer("slow", Date.now());
-    screenB.apply([{ id: "live-self", kind: "self", lngLat: at, bearingDeg: 90, speedMps: 5 }, { id: "fast", kind: "peer", lngLat: at, bearingDeg: 90, speedMps: 7 }],
-      "slow", slowD, feature("fast", fastD, 7), () => true, dt, []);
-    const sideOnB = lateralSideOfPeer("fast", Date.now());
+    screenA.apply([{ id: "live-self", kind: "self", lngLat: at, bearingDeg: 90, speedMps: 7 }, { id: "r003", kind: "peer", lngLat: at, bearingDeg: 90, speedMps: 5 }],
+      "r007", fastD, feature("r003", slowD, 5), () => true, dt, []);
+    const sideOnA = lateralSideOfPeer("r003", Date.now());
+    screenB.apply([{ id: "live-self", kind: "self", lngLat: at, bearingDeg: 90, speedMps: 5 }, { id: "r007", kind: "peer", lngLat: at, bearingDeg: 90, speedMps: 7 }],
+      "r003", slowD, feature("r007", fastD, 7), () => true, dt, []);
+    const sideOnB = lateralSideOfPeer("r007", Date.now());
     if (Math.abs(fastD - slowD) < 3 && sideOnA && sideOnB) {
       assert.equal(sideOnB, "left", "추월당한 사람에게 추월자는 왼쪽(빠른 쪽이 왼쪽으로 비켜감)");
       assert.equal(sideOnA, "right", "추월자에게 엄지척한 사람은 오른쪽");
@@ -159,13 +160,13 @@ test("11-28 엄지척 방향: 두 화면에서 상대가 보이는 쪽이 서로
   }
   assert.ok(checked > 10, `나란한 구간에서 방향 판정 ${checked}회`);
   // 반대로 추월자가 오른쪽에 있으면 오른쪽(손도 오른손 클립)으로 향한다.
-  publishRiderLateralOffsets(0, new Map([["peer", 1.2]]), 5000);
-  assert.equal(lateralSideOfPeer("peer", 5100), "right");
-  publishRiderLateralOffsets(0.4, new Map([["peer", -0.8]]), 5000);
-  assert.equal(lateralSideOfPeer("peer", 5100), "left");
-  assert.equal(lateralSideOfPeer("peer", 6500), null, "1초 넘게 낡은 옆 위치는 쓰지 않는다");
-  publishRiderLateralOffsets(0, new Map([["peer", 0.1]]), 7000);
-  assert.equal(lateralSideOfPeer("peer", 7000), null, "옆 간격 0.3m 미만은 판정하지 않는다(기본값 사용)");
+  publishRiderLateralOffsets(0, new Map([["r007", 1.2]]), 5000);
+  assert.equal(lateralSideOfPeer("r007", 5100), "right");
+  publishRiderLateralOffsets(0.4, new Map([["r007", -0.8]]), 5000);
+  assert.equal(lateralSideOfPeer("r007", 5100), "left");
+  assert.equal(lateralSideOfPeer("r007", 6500), null, "1초 넘게 낡은 옆 위치는 쓰지 않는다");
+  publishRiderLateralOffsets(0, new Map([["r007", 0.1]]), 7000);
+  assert.equal(lateralSideOfPeer("r007", 7000), null, "옆 간격 0.3m 미만은 판정하지 않는다(기본값 사용)");
 });
 
 test("11-28 툭툭·각도 요동: 20/30ms 섞인 PC 프레임에서도 진입·진출부 몸 방향이 뒤집히지 않는다", () => {
@@ -177,7 +178,7 @@ test("11-28 툭툭·각도 요동: 20/30ms 섞인 PC 프레임에서도 진입·
     let prev: { h: number; dh: number } | null = null;
     while (t < 60) {
       const dt = frame ? pattern[frame % pattern.length] / 1000 : 0; t += dt; frame++;
-      const out = motion.update([rider("fast", 7 / 3.6 * t, 7 / 3.6), rider("slow", 20 + 5 / 3.6 * t, 5 / 3.6)], dt).get("fast")!;
+      const out = motion.update([rider("r007", 7 / 3.6 * t, 7 / 3.6), rider("r003", 20 + 5 / 3.6 * t, 5 / 3.6)], dt).get("r007")!;
       moved = Math.max(moved, Math.abs(out.offsetM));
       if (prev) {
         const dh = out.headingOffsetDeg - prev.h;
@@ -208,7 +209,7 @@ test("11-28 진입·진출 좌우 흔들림: 속도가 1초마다 출렁여도 �
       if (sinceStep >= 1) { sinceStep = 0; fastV = fastKmh / 3.6 + (r() - 0.5) * amp; slowV = slowKmh / 3.6 + (r() - 0.5) * amp; }
       if (sincePacket >= 0.2) { sincePacket = 0; packetV = slowV; }
       fastD += fastV * dt; slowD += slowV * dt;
-      const out = motion.update([rider("fast", fastD, fastV), rider("slow", slowD, packetV)], dt).get("fast")!;
+      const out = motion.update([rider("r007", fastD, fastV), rider("r003", slowD, packetV)], dt).get("r007")!;
       moved = Math.max(moved, -out.offsetM);
       if (Math.abs(out.headingOffsetDeg) > 0.3) {
         if (sign && Math.sign(out.headingOffsetDeg) !== sign) turns++;
@@ -229,7 +230,7 @@ test("11-29 Chief 실주행 기록 재생: 동행 신선도가 한 프레임씩 
   const motion = new RiderPassingMotion();
   let prevH: number | null = null, prevDh = 0, flips = 0, maxStep = 0, moved = 0;
   for (const [dt, selfD, selfV, peerD, peerV, fresh] of fixture.rows) {
-    const out = motion.update([rider("self", selfD, selfV), { ...rider("peer", peerD, peerV), fresh: fresh === 1 }], dt).get("peer")!;
+    const out = motion.update([rider("r003", selfD, selfV), { ...rider("r007", peerD, peerV), fresh: fresh === 1 }], dt).get("r007")!;
     moved = Math.max(moved, -out.offsetM);
     if (prevH != null) {
       const dh = out.headingOffsetDeg - prevH;

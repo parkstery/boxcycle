@@ -1,0 +1,7 @@
+현장 긴 프레임 각도 예산 제거: 예상대로 FAIL (assertion 확인)
+첫 표시 속도 초기화 제거: 예상대로 FAIL (assertion 확인)
+표시거리 대신 순간속도: 예상대로 FAIL (assertion 확인)
+자리 충돌 검사 제거: 예상대로 FAIL (assertion 확인)
+apply 역할별 순간속도 재도입: 예상대로 FAIL (assertion 확인)
+이름표 이동 제거: 예상대로 FAIL (assertion 확인)
+정지 감지 제거: 예상대로 FAIL (assertion 확인)

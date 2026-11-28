@@ -5,134 +5,167 @@ import { RiderTurnSmoother, RIDER_TURN_HEADING_TAU_ROUTE_S, shortestAngleDeltaDe
 import type { RiderGlbModelSpec } from "./iso2dMarker";
 
 export type PassingRider = { uid: string; distanceM: number; speedMps: number; headingDeg: number; fresh?: boolean };
-type PassingState = { offsetM: number; passingUid: string | null; lateralMps?: number; targetM?: number; speedEmaMps?: number };
-/**
- * 옆 움직임 = 임계 감쇠 스프링(11-28 2차). 등속 켜짐/꺼짐은 시작·끝에서 몸 방향이 5~7° 꺾였고,
- * 「최대 감속」 제어는 목표 근처에서 프레임마다 ±7.3° 뒤집혔다(실앱 기록). 스프링은 목표를 넘지 않고
- * 미끄러지듯 멈추며, 1/60초 소단계로 적분해 프레임 간격(0.03~0.5초)과 무관하게 같은 궤적을 만든다.
- */
+type PassingState = {
+  offsetM: number; targetM: number; lateralMps: number; speedEmaMps: number;
+  distanceM: number; displaySpeedMps: number; lane: number; holdUntil: number; headingOffsetDeg: number; hasDisplaySpeed: boolean;
+};
 const LATERAL_ACCEL_MPS2 = 1.5;
 const LATERAL_SPRING_RAD_S = 6;
 const LATERAL_SUBSTEP_S = 1 / 60;
-/**
- * 차선 판단용 속도 평활(11-28 3차). 목표 차선이 순간 속도 차로 정해지면 센서·경사로 1초마다 출렁이는
- * 속도(±0.4m/s)에 진입·진출 경계가 앞뒤로 움직여 자전거가 좌우로 3~8번 흔들렸다. 판단은 평활 속도로,
- * 한 번의 추월 안에서 목표는 나란해질 때까지 바깥으로만, 지난 뒤에는 안쪽으로만 움직인다.
- */
-const DECISION_SPEED_TAU_S = 1.5;
+const LATERAL_FRAME_ANGLE_BUDGET_RAD = 1.1 * Math.PI / 180;
+const SEATS = [-2, -1, 0, 1] as const;
+const DECISION_INTERVAL_S = 1;
+const MIN_SEAT_HOLD_S = 4;
+const RETURN_MPS = 0.35;
+/** UID만으로 기본 자리를 정한다. self/peer 역할과 입력 순서에 무관하다. */
+function riderBaseSeatM(uid: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < uid.length; i++) hash = Math.imul(hash ^ uid.charCodeAt(i), 16777619);
+  return SEATS[(hash >>> 0) % SEATS.length];
+}
+
+/** 거리순 자리 예약. 각 자리 앞뒤 예약을 O(log n)에 찾아 전체 배정을 O(n log n)으로 제한한다. */
+class SeatReservations {
+  private readonly tree: number[];
+  private readonly size: number;
+  constructor(size: number) { this.size = size; this.tree = Array(size + 1).fill(0); }
+  add(index: number, delta = 1): void {
+    for (let i = index + 1; i <= this.size; i += i & -i) this.tree[i] += delta;
+  }
+  private count(end: number): number {
+    let n = 0;
+    for (let i = end; i > 0; i -= i & -i) n += this.tree[i];
+    return n;
+  }
+  private at(rank: number): number {
+    let index = 0;
+    for (let bit = 2 ** Math.floor(Math.log2(Math.max(1, this.size))); bit; bit = Math.floor(bit / 2)) {
+      const next = index + bit;
+      if (next <= this.size && this.tree[next] < rank) { index = next; rank -= this.tree[next]; }
+    }
+    return index;
+  }
+  neighbors(index: number): number[] {
+    const before = this.count(index), total = this.count(this.size);
+    return [...(before ? [this.at(before)] : []), ...(before < total ? [this.at(before + 1)] : [])];
+  }
+}
 type PeerDisplayFeature = { geometry: { coordinates: LngLat }; properties: {
   id: string; phaseRev: number; hdg: number; speedMps?: number; displayDistM?: number;
 } };
-const smoothstep = (n: number) => { const t = Math.max(0, Math.min(1, n)); return t * t * (3 - 2 * t); };
 const compareUid = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
 /** 위치·속도 패킷은 유지하고 라이더 메시의 옆 위치와 접선 방향만 보정한다. 왼쪽은 음수. */
 export class RiderPassingMotion {
   private readonly states = new Map<string, PassingState>();
 
+  private elapsedS = 0;
+  private nextDecisionS = 0;
+
   update(riders: readonly PassingRider[], dtSec: number): Map<string, { offsetM: number; headingOffsetDeg: number }> {
     const dt = Number.isFinite(dtSec) ? Math.max(0, Math.min(0.5, dtSec)) : 0;
-    const blend = 1 - Math.exp(-dt / DECISION_SPEED_TAU_S);
-    const valid = riders.filter((r) => r.fresh !== false && Number.isFinite(r.distanceM) && Number.isFinite(r.speedMps))
-      .map((r) => {
-        const state = this.states.get(r.uid);
-        const ema = state?.speedEmaMps ?? r.speedMps;
-        const speedMps = ema + (r.speedMps - ema) * blend;
-        if (state) state.speedEmaMps = speedMps;
-        return { ...r, speedMps };
-      });
+    this.elapsedS += dt;
     const live = new Set(riders.map((r) => r.uid));
     for (const uid of this.states.keys()) if (!live.has(uid)) this.states.delete(uid);
-    const targets = new Map<string, number>();
-    // 느린 라이더의 차선을 먼저 정해 다중 추월에서도 결정적인 배치를 만든다.
-    const ordered = [...valid].sort((a, b) => a.speedMps - b.speedMps || compareUid(a.uid, b.uid));
-    for (const me of ordered) {
-      const previous = this.states.get(me.uid);
-      const staleTarget = riders.find((r) => r.uid === previous?.passingUid && r.fresh === false);
-      if (previous && staleTarget && Math.abs(staleTarget.distanceM - me.distanceM) <= 12) {
-        // 잠깐 낡으면 가던 목표를 유지한다. 현재 위치로 목표를 바꾸면 그 프레임에 옆이동이 급제동된다.
-        targets.set(me.uid, previous.targetM ?? previous.offsetM);
-        continue;
+    const added = new Set<string>();
+    const ordered = riders.filter((r) => Number.isFinite(r.distanceM)).slice()
+      .sort((a, b) => a.distanceM - b.distanceM || compareUid(a.uid, b.uid));
+    for (const r of ordered) {
+      let state = this.states.get(r.uid);
+      if (!state) {
+        const base = riderBaseSeatM(r.uid);
+        state = { offsetM: base, targetM: base, lateralMps: 0, speedEmaMps: 0,
+          distanceM: r.distanceM, displaySpeedMps: 0, lane: SEATS.indexOf(base as typeof SEATS[number]), holdUntil: 0, headingOffsetDeg: 0, hasDisplaySpeed: false };
+        this.states.set(r.uid, state); added.add(r.uid);
+      } else if (dt > 0) {
+        // 공통 표시 거리의 변화만 쓴다. 순간 패킷 속도·한 프레임 fresh 변경으로 제동하지 않는다.
+        const speed = Math.max(0, Math.min(30, (r.distanceM - state.distanceM) / dt));
+        state.displaySpeedMps = speed;
+        if (!state.hasDisplaySpeed && speed > 0.05) { state.speedEmaMps = speed; state.hasDisplaySpeed = true; }
+        else state.speedEmaMps += (speed - state.speedEmaMps) * (1 - Math.exp(-dt / 1.5));
       }
-      const retainedTarget = valid.find((r) => r.uid === previous?.passingUid);
-      if (previous && retainedTarget) {
-        const relative = me.speedMps - retainedTarget.speedMps;
-        const yielding = relative < -0.15 || (Math.abs(relative) <= 0.15 && compareUid(me.uid, retainedTarget.uid) < 0);
-        const clearM = Math.max(3, Math.min(8, Math.abs(relative) * 1.5 + 3));
-        if (yielding && Math.abs(retainedTarget.distanceM - me.distanceM) <= clearM) {
-          // 추월 주체가 역전되면 현재 차선에서 양보한다. 서로 상대의 왼쪽을 쫓지 않는다.
-          targets.set(me.uid, previous.offsetM);
-          continue;
+      state.distanceM = r.distanceM;
+    }
+    if (this.elapsedS + 1e-9 >= this.nextDecisionS || added.size) {
+      this.nextDecisionS = Math.floor(this.elapsedS + 1e-9) + DECISION_INTERVAL_S;
+      const seats = SEATS.map(() => new SeatReservations(ordered.length));
+      const indices = new Map(ordered.map((r, i) => [r.uid, i]));
+      const footprints = new Map<string, number[]>();
+      const reserve = (r: PassingRider, lane: number) => {
+        const state = this.states.get(r.uid)!;
+        const occupied: number[] = [];
+        const lo = Math.min(state.offsetM, SEATS[lane]), hi = Math.max(state.offsetM, SEATS[lane]);
+        for (let l = 0; l < SEATS.length; l++) if (SEATS[l] >= lo - 0.85 && SEATS[l] <= hi + 0.85) {
+          occupied.push(l); seats[l].add(indices.get(r.uid)!);
         }
-      }
-      let candidate: PassingRider | null = null;
-      let weight = 0;
-      for (const other of valid) {
-        if (other.uid === me.uid || Math.abs(shortestAngleDeltaDeg(me.headingDeg, other.headingDeg)) > 45) continue;
-        const relative = me.speedMps - other.speedMps;
-        const gap = other.distanceM - me.distanceM;
-        const approaching = relative > 0.15;
-        const tied = Math.abs(relative) <= 0.15 && compareUid(me.uid, other.uid) > 0 && Math.abs(gap) < 1.5;
-        const retained = previous?.passingUid === other.uid;
-        if (!approaching && !tied && !retained) continue;
-        const approachM = Math.max(4, Math.min(12, Math.max(0, relative) * 2 + 2));
-        const clearM = Math.max(3, Math.min(8, Math.max(0, relative) * 1.5 + 3));
-        // 이미 앞서 멀어지는 상대로 새 추월을 시작하지 않는다(진출 경계 출렁임으로 다시 나가는 것 방지).
-        // 진행 중인 추월은 2m 더 멀어져야 놓는다(경계에서 들락날락하며 좌우로 오가지 않게).
-        // 확실히 느려져(1.8km/h 이상) 뒤로 처지거나 상대가 나를 앞질러 가면 바로 놓는다.
-        const holdM = retained && relative > -0.5 ? 2 : 0;
-        if (gap > approachM + holdM || gap < -clearM || (!retained && gap < -1.5)) continue;
-        const strength = tied ? 1 : gap >= 1.5
-          ? smoothstep((approachM - gap) / Math.max(1, (approachM - 1.5) / 2))
-          : gap >= -1.5 ? 1 : smoothstep((clearM + gap) / (clearM - 1.5));
-        const lane = Math.min(targets.get(other.uid) ?? 0, this.states.get(other.uid)?.offsetM ?? 0);
-        const oldLane = candidate ? Math.min(targets.get(candidate.uid) ?? 0, this.states.get(candidate.uid)?.offsetM ?? 0) : 0;
-        if (strength > weight || (retained && !candidate) || (strength === weight && candidate
-          && (lane < oldLane || (lane === oldLane && compareUid(other.uid, candidate.uid) < 0)))) {
-          candidate = other; weight = strength;
+        footprints.set(r.uid, occupied);
+      };
+      // 보이는 메시가 지나가는 자리도 예약한다. 목표만 예약하면 복귀 도중 자리를 빼앗게 된다.
+      for (const r of ordered) if (!added.has(r.uid)) reserve(r, this.states.get(r.uid)!.lane);
+      // 느린 쪽부터 예약하고 빠른 쪽은 빈 왼쪽을 우선한다. 첫 표본은 표시 속도가 없으므로 UID로 정한다.
+      const priority = [...ordered].sort((a, b) => this.states.get(a.uid)!.speedEmaMps - this.states.get(b.uid)!.speedEmaMps
+        || compareUid(a.uid, b.uid));
+      for (const r of priority) {
+        const state = this.states.get(r.uid)!;
+        const index = indices.get(r.uid)!;
+        for (const lane of footprints.get(r.uid) ?? []) seats[lane].add(index, -1);
+        const free = (lane: number, clearance = 2.5, yielding = false, returning = false) => seats[lane].neighbors(index).every((j) => {
+          const other = ordered[j], gap = other.distanceM - r.distanceM;
+          if (Math.abs(gap) > 10 || Math.abs(shortestAngleDeltaDeg(r.headingDeg, other.headingDeg)) > 45) return true;
+          const relative = state.speedEmaMps - this.states.get(other.uid)!.speedEmaMps;
+          if (returning && gap >= -3 && (gap <= 3 || relative >= -0.3)) return false;
+          if (yielding && (relative < -0.15 || (Math.abs(relative) <= 0.15 && compareUid(r.uid, other.uid) < 0))) return true;
+          const closest = relative === 0 ? Math.abs(gap) : Math.abs(gap - relative * Math.max(0, Math.min(6, gap / relative)));
+          return closest > clearance;
+        });
+        const reachable = (lane: number, clearance = 2.5, returning = false) => {
+          if (!free(lane, clearance, false, returning)) return false;
+          if (added.has(r.uid)) return true;
+          for (let l = Math.min(state.lane, lane) + 1; l < Math.max(state.lane, lane); l++) if (!free(l, clearance, false, returning)) return false;
+          return true;
+        };
+        const base = SEATS.indexOf(riderBaseSeatM(r.uid) as typeof SEATS[number]);
+        let lane = state.lane;
+        if (this.elapsedS + 1e-9 >= state.holdUntil) {
+          if (free(lane, 2.5, true)) {
+            if (reachable(base, 3, true)) lane = base;
+          } else {
+            const choices = [...Array(lane).keys()].reverse().concat([...Array(SEATS.length - lane - 1).keys()].map((i) => lane + i + 1));
+            const next = choices.find((l) => reachable(l));
+            lane = next ?? lane; // 빈 자리가 없으면 도로 폭을 넘기지 않고 기존 자리를 유지한다.
+          }
         }
+        if (lane !== state.lane) { state.lane = lane; state.holdUntil = this.elapsedS + MIN_SEAT_HOLD_S; }
+        state.targetM = SEATS[lane];
+        if (added.has(r.uid)) state.offsetM = state.targetM;
+        reserve(r, lane);
       }
-      const occupiedLane = candidate ? Math.min(targets.get(candidate.uid) ?? 0, this.states.get(candidate.uid)?.offsetM ?? 0) : 0;
-      const clearOnRight = previous && candidate && previous.offsetM - occupiedLane >= 0.85;
-      // 이미 오른쪽에서 충분히 떨어져 있으면 상대 레인을 가로질러 왼쪽으로 바꾸지 않는다.
-      let target = clearOnRight ? previous.offsetM : candidate ? Math.max(-2.25, occupiedLane - 1) * weight : 0;
-      if (candidate && !clearOnRight && previous?.passingUid === candidate.uid && previous.targetM != null) {
-        // 같은 추월 안: 나란해지기 전엔 바깥(왼쪽)으로만, 지난 뒤엔 안쪽으로만. 속도 출렁임이 좌우 왕복을 만들지 않는다.
-        target = candidate.distanceM - me.distanceM >= -1.5 ? Math.min(previous.targetM, target) : Math.max(previous.targetM, target);
-      }
-      targets.set(me.uid, target);
-      // 새 메시의 첫 배치는 목표 차선에서 시작한다. 이미 보이는 메시는 절대 순간 이동하지 않는다.
-      const state = previous ?? { offsetM: target, passingUid: null };
-      state.passingUid = candidate?.uid ?? null;
-      state.targetM = target;
-      state.speedEmaMps = me.speedMps;
-      this.states.set(me.uid, state);
     }
     const output = new Map<string, { offsetM: number; headingOffsetDeg: number }>();
-    for (const me of riders) {
-      const state = this.states.get(me.uid) ?? { offsetM: 0, passingUid: null };
-      const target = targets.get(me.uid) ?? (me.fresh === false ? state.targetM ?? state.offsetM : 0);
-      // 정지하면 기존 옆 위치를 유지한다. 제자리에서 미끄러져 중앙으로 돌아가지 않는다.
-      const rate = me.speedMps > 0.05 ? Math.min(0.8, Math.max(0.25, me.speedMps * 0.07)) : 0;
-      // 서서히 출발하고 목표 앞에서 서서히 멈춘다: 남은 거리로 멈출 수 있는 속도를 넘지 않게 하고
-      // 옆속도 변화를 가속도 상한으로 묶는다. 몸 방향은 이 연속 옆속도에서 나오므로 한 프레임에 꺾이지 않는다.
-      let lateral = state.lateralMps ?? 0;
+    for (const me of ordered) {
+      const state = this.states.get(me.uid)!;
+      const target = state.targetM;
+      const speed = state.speedEmaMps;
+      const returning = target === riderBaseSeatM(me.uid);
+      const rate = state.displaySpeedMps > 0.05 ? Math.min(returning ? RETURN_MPS : 0.8, Math.max(0.25, speed * 0.07)) : 0;
+      let lateral = state.lateralMps;
       const steps = dt > 0 ? Math.ceil(dt / LATERAL_SUBSTEP_S - 1e-9) : 0;
       const h = steps > 0 ? dt / steps : 0;
-      // 정지 중에는 끌어당기지 않고(제자리 옆미끄럼 금지) 남은 옆속도만 감쇠한다.
-      const pull = rate > 0 ? LATERAL_SPRING_RAD_S * LATERAL_SPRING_RAD_S : 0;
-      for (let i = 0; i < steps; i++) {
-        const accel = pull * (target - state.offsetM) - 2 * LATERAL_SPRING_RAD_S * lateral;
-        lateral += Math.max(-LATERAL_ACCEL_MPS2, Math.min(LATERAL_ACCEL_MPS2, accel)) * h;
-        const limit = rate > 0 ? rate : Math.abs(lateral);
-        lateral = Math.max(-limit, Math.min(limit, lateral));
+      if (rate === 0) lateral = 0; // 표시 거리가 정지하면 옆미끄럼도 멈춘다.
+      for (let i = 0; i < steps && rate > 0; i++) {
+        const accel = LATERAL_SPRING_RAD_S ** 2 * (target - state.offsetM) - 2 * LATERAL_SPRING_RAD_S * lateral;
+        // 3창 현장 기록은 60~170ms 프레임도 있다. 소단계 적분만으로는 화면 한 장의
+        // 방향 변화가 제한되지 않으므로 실제 횡가속도에도 프레임당 각도 예산을 적용한다.
+        const frameAccel = dt > 0 ? speed * LATERAL_FRAME_ANGLE_BUDGET_RAD / dt : LATERAL_ACCEL_MPS2;
+        const maxAccel = Math.min(LATERAL_ACCEL_MPS2, speed * 0.4, frameAccel);
+        lateral += Math.max(-maxAccel, Math.min(maxAccel, accel)) * h;
+        lateral = Math.max(-rate, Math.min(rate, lateral));
         state.offsetM += lateral * h;
       }
-      if (Math.abs(target - state.offsetM) < 0.002 && Math.abs(lateral) < 0.01) { state.offsetM = target; lateral = 0; }
+      if (rate > 0 && Math.abs(target - state.offsetM) < 0.002 && Math.abs(lateral) < 0.01) { state.offsetM = target; lateral = 0; }
       state.lateralMps = lateral;
-      this.states.set(me.uid, state);
-      output.set(me.uid, { offsetM: state.offsetM, headingOffsetDeg: me.speedMps > 0.05
-        ? Math.atan2(lateral, me.speedMps) * 180 / Math.PI : 0 });
+      state.headingOffsetDeg = speed > 0.05 ? Math.max(-12, Math.min(12, Math.atan2(lateral, speed) * 180 / Math.PI)) : 0;
+      output.set(me.uid, { offsetM: state.offsetM, headingOffsetDeg: state.headingOffsetDeg });
     }
     return output;
   }
@@ -148,7 +181,6 @@ export class RiderPassingMotion {
     });
     const positions = this.update(riders, dt);
     const selfKey = selfUid ?? "local-self";
-    recordPassingFrame(dt, riders, positions, this.states, specs, selfKey);
     publishRiderLateralOffsets(positions.get(selfKey)?.offsetM ?? null,
       new Map([...positions].filter(([uid]) => uid !== selfKey).map(([uid, pose]) => [uid, pose.offsetM])));
     for (const spec of specs) {
@@ -164,23 +196,6 @@ export class RiderPassingMotion {
       if (position) marker.geometry.coordinates = position;
     }
   }
-}
-
-// 11-29 임시 진단(Chief 현장 실측용, 확인 후 제거): ?fps=1 패널이 켜면 프레임별 옆이격 입력·출력을 남긴다.
-type PassLogGlobal = { __spinPassLogOn?: boolean; __spinPassLog?: unknown[] };
-function recordPassingFrame(dt: number, riders: readonly PassingRider[],
-  positions: Map<string, { offsetM: number; headingOffsetDeg: number }>, states: Map<string, PassingState>, specs: RiderGlbModelSpec[], selfKey: string): void {
-  const g = globalThis as PassLogGlobal;
-  if (!g.__spinPassLogOn) return;
-  const log = (g.__spinPassLog ??= []);
-  const r3 = (v: number | undefined) => v == null || !Number.isFinite(v) ? null : Math.round(v * 1000) / 1000;
-  log.push({ t: Math.round(performance.now()), dt: r3(dt), r: riders.map((rider) => {
-    const st = states.get(rider.uid); const pose = positions.get(rider.uid);
-    const spec = specs.find((sp) => sp.id === rider.uid || (sp.id === "live-self" && rider.uid === selfKey));
-    return [rider.uid === selfKey ? "SELF" : rider.uid.slice(0, 6), r3(rider.distanceM), r3(rider.speedMps), r3(st?.speedEmaMps), st?.passingUid?.slice(0, 6) ?? null,
-      r3(st?.targetM), r3(pose?.offsetM), r3(st?.lateralMps), r3(pose?.headingOffsetDeg), r3(spec?.bearingDeg), rider.fresh === false ? 0 : 1];
-  }) });
-  if (log.length > 8000) log.splice(0, log.length - 8000);
 }
 
 /** 동행 조립을 레이어 밖으로 분리해 passing 배선이 MapView 크기 상한을 늘리지 않게 한다. */

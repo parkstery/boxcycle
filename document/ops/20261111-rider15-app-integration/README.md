@@ -60,3 +60,10 @@
 ## S1 기록
 
 구조 감사(`node scripts/rider-preserve/audit-rider-glb-structure.mjs`): 노드 46 · 메시 11 · 재질 2 · 스킨 1 · 관절 33 · 애니메이션 1 · 삼각형 18,868. SHA-256 4개 모두 `candidate.json`과 일치.
+
+
+- 11-29 Codex: [추월 자리 배정 구현·30명 재생·사보타주·Chief 확인 순서](20261129-rider-seat-assignment.md) — 현장 확인/커밋·푸시·배포 승인 대기.
+
+- 11-29 Codex: [ridingman12 3인 현장 기록·긴 프레임 보완](20261129-three-rider-field-check.md) — 실제기록 기준 초과 재생/보완, 현장 재확인 대기.
+
+- 11-29 Codex: [자리 배정 릴리스](20261129-rider-seat-release.md) — Chief 현장 확인/커밋·푸시·Hosting 승인, 임시 기록 제거.
