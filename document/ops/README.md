@@ -1,3 +1,11 @@
+2026-11-29 **LAN 종료 복구·공용 인계 지침 / Codex**: LAN HTTP UUID 미제공 대응·종료 예외 뒤 재시도 보완. 실제 시작/카메라/pause/resume/수동종료 E2E1 PASS, quick1793/0·build PASS·관련lint 오류0경고6. PC·폰 LAN 단일주소·임의UI변경금지·주행 흐름 회귀를 공용3문서 동일 반영. 실폰 재확인 대기·미커밋/미배포, [수정·검증·인계](20261111-rider15-app-integration/20261129-end-record-and-shared-guidance.md).
+
+2026-11-29 **시작/카메라 회귀 복구 / Codex**: 시작staging의paused오판으로시작차단→실제일시정지만중단. 시작3·2·1/running·기존카메라메뉴/3번선택·pause/resume E2E1 PASS, quick1790/0·selector22·타입/build PASS. 기존UI해시동일·미커밋/미배포, [복구·증거](20261111-rider15-app-integration/20261129-start-staging-regression.md).
+
+2026-11-29 **6명 관측·일시정지 표시 중단 / Codex**: PC16GB5명+폰1명 관측·원본 보존. pause 표시루프/동행source 보류·resume 최신적용, quick1789/0·WebGL0tick/0render·타입/build PASS. 로컬 미커밋·미배포, [결과·확인순서](20261111-rider15-app-integration/20261129-six-rider-and-pause.md).
+
+2026-11-29 **스마트폰 표시 부하 절감 / Codex**: 모바일30fps·비가시루프중지·정지재그리기억제·동행화면LOD. quick1786/0·peer25·실제WebGL·build/lint PASS. 로컬 미커밋·미배포, [실행·검증·한계](20261111-rider15-app-integration/20261129-thermal-display.md).
+
 2026-11-28 **카메라2 출발·엄지척 / Codex**: 로컬직접시험준비, 코드미커밋/Hosting미배포·Rules기본/유럽반영. [실행·확인순서](20261111-rider15-app-integration/20261128-camera2-and-thumbs-test.md). Chief가주행시험수행.
 
 2026-11-27 **라이더 동작·출발3초 / Codex**: 911ca9fb까지 푸시·Hosting 완료, quick1729/0·전용출발E2E1/1·운영JS해시일치. 전체진입E2E미통과 이력은 릴리스 참조. 엄지척은 제안만 작성. [현재 인계](HANDOFF.md).

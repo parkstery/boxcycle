@@ -603,4 +603,8 @@ export const SCENARIOS = [
   cmp5hzReconnect,
   cmp10hzJitterGap,
   cmp5hzJitterGap,
+  // 표시만30fps로 줄여도 같은 패킷에서 역행·외삽 상한 계약을 유지한다.
+  ...[s2DepartRamp, s2Cruise30, s2Decel, s2Pause, cmp5hzReconnect, cmp5hzJitterGap].map((scenario) => ({
+    ...scenario, name: `display-30fps-${scenario.name}`, stepIntervalMs: 1000 / 30,
+  })),
 ];

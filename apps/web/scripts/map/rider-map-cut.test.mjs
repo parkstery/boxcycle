@@ -28,7 +28,7 @@ test("production rider render skips pose and draw with riders cut and preserves 
     // The sentinel proves normal rendering reaches the draw path. Cut must not touch it.
   };
   const render = runInNewContext(ts.transpileModule(`({${method.getText(source)}}).render`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
-  const layer = { map: { getZoom: () => 18, getTerrain: () => null }, rig: {}, specs: [{}],
+  const layer = { map: { getZoom: () => 18, getTerrain: () => null, getCanvas: () => ({ clientWidth: 800, clientHeight: 360 }) }, rig: {}, specs: [{}],
     renderer: { resetState: () => { throw Error("draw-path"); } }, lod2State: "ready" };
   render.call(layer, {}, []);
   assert.equal(draws, 0);

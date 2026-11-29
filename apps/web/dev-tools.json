@@ -9,6 +9,36 @@
   ],
   "tools": [
     {
+      "id": "ride-display-check-run",
+      "kind": "script",
+      "path": "apps/web/scripts/rider-preserve/ride-display-check.run.mjs",
+      "class": "permanent",
+      "purpose": "실제 WebGL 표시30/60fps·정지0렌더·비가시복귀·동행LOD 자동 회귀",
+      "enable": "개발서버 실행 후 node apps/web/scripts/rider-preserve/ride-display-check.run.mjs",
+      "bundle": "20261111-rider15-app-integration",
+      "added": "2026-11-29"
+    },
+    {
+      "id": "ride-display-check",
+      "kind": "script",
+      "path": "apps/web/scripts/rider-preserve/ride-display-check.html",
+      "class": "permanent",
+      "purpose": "실제 WebGL 표시30fps·정지·비가시복귀·동행화면LOD 검증. 외부지도/인증 없음",
+      "enable": "개발서버 /scripts/rider-preserve/ride-display-check.html?ridefps=30",
+      "bundle": "20261111-rider15-app-integration",
+      "added": "2026-11-29"
+    },
+    {
+      "id": "q-ridefps",
+      "kind": "query",
+      "key": "ridefps",
+      "class": "permanent",
+      "purpose": "스마트폰 표시30fps/60fps 비교. ride-display-loop.test.ts",
+      "enable": "?ridefps=30 또는 ?ridefps=60 (기본 coarse pointer30, 그 외60)",
+      "bundle": "20261111-rider15-app-integration",
+      "added": "2026-11-29"
+    },
+    {
       "id": "fpsMeter",
       "kind": "module",
       "path": "apps/web/src/lib/debug/fpsMeter.ts",

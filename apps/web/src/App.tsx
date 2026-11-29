@@ -1693,7 +1693,8 @@ export default function App() {
 
   useLayoutEffect(() => {
     handleEndRideRef.current = handleEndRideWithTrailCleanup;
-    if (rideStatus === "idle") rideEndingRef.current = false;
+    // 같은 커밋의 중복 종료만 막는다. 동기 예외 후에도 다음 종료 조작을 영구 차단하지 않는다.
+    rideEndingRef.current = false;
   }, [handleEndRideWithTrailCleanup, rideStatus]);
 
   useEffect(() => {

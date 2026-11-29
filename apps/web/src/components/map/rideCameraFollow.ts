@@ -27,6 +27,7 @@ import {
 } from "./followCameraJump";
 import { noteFollowJumpToValues } from "../../lib/camera/cameraFollowTrace";
 import { noteCameraWrite } from "../../lib/camera/cameraRenderPhase";
+import { cameraFramesEqual } from "../../lib/camera/cameraFrameEquality";
 import {
   getQuickCameraProductTune,
   type QuickCameraSlot,
@@ -407,6 +408,13 @@ function markFollowJumpForRasterAlign(map: mapboxgl.Map): void {
 
 /** jumpTo 직전 계측 + 적용. */
 export function applyFollowCameraJumpTo(map: mapboxgl.Map, jump: FollowCameraJump): void {
+  const pad = map.getPadding();
+  const hasPadding = pad.top !== 0 || pad.bottom !== 0 || pad.left !== 0 || pad.right !== 0;
+  const center = map.getCenter();
+  // 지형 카메라 보정은 종전 경로 유지. 평면 주행은 정지 후 불필요한 move/render를 멈춘다.
+  if (!hasPadding && !map.getTerrain() && !map.isMoving() && cameraFramesEqual({
+    center: [center.lng, center.lat], bearing: map.getBearing(), pitch: map.getPitch(), zoom: map.getZoom(),
+  }, jump)) return;
   noteFollowJumpToValues(jump);
   markFollowJumpForRasterAlign(map);
   noteCameraWrite({
@@ -419,8 +427,6 @@ export function applyFollowCameraJumpTo(map: mapboxgl.Map, jump: FollowCameraJum
   beginFollowCameraJump();
   noteFollowJumpTo();
   try {
-    const pad = map.getPadding();
-    const hasPadding = pad.top !== 0 || pad.bottom !== 0 || pad.left !== 0 || pad.right !== 0;
     map.jumpTo({
       center: jump.center,
       bearing: jump.bearing,

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { IntervalWorkoutTracker, type WorkoutIntensity } from "../lib/ride/intervalWorkout";
+import { createRideRecordId } from "../lib/ride/rideRecordId";
 import {
   copyRideIntervalConfig,
   DEFAULT_RIDE_INTERVAL_CONFIG,
@@ -104,7 +105,7 @@ export function useRideInterval(
     const options = trackingRef.current;
     tracker.finish({ elapsedSec: elapsedRef.current, activeSec: options.activeSecRef.current, signalGap: options.signalGapRef.current, status: selection.enabled ? "reconfigured" : "disabled" });
     if (selection.enabled) tracker.begin({
-      id: crypto.randomUUID(), config, intensity,
+      id: createRideRecordId(), config, intensity,
       elapsedSec: elapsedRef.current, activeSec: options.activeSecRef.current,
       weightKg: options.weightKg,
     });

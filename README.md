@@ -90,17 +90,13 @@ service cloud.firestore {
 }
 ```
 
-3. 브라우저에서 터미널에 표시된 주소로 접속한다.
-   - **이 PC만:** 개발 서버가 출력하는 `localhost` / `127.0.0.1` 주소(기본 포트는 `apps/web`의 Vite 설정을 따름).
-   - **같은 Wi-Fi의 다른 기기:** 터미널에 출력되는 **`Network` — `http://192.168.x.x:…`** 형태의 주소를 사용한다. (`apps/web` 의 Vite 설정이 **LAN 바인딩**을 켜 두었다.)
+3. **PC와 같은 Wi-Fi의 스마트폰 모두 `http://192.168.219.107:5000` 하나로 접속한다**(Chief 2026-11-29 최종 지시). 개발 서버는 LAN 바인딩을 유지하며 사용자 안내에 localhost/127.0.0.1을 섞지 않는다. 자동시험의 격리 에뮬레이터 내부 주소는 별개다.
 
 **LAN 접속이 안 될 때:** Windows **방화벽**에서 Node.js(또는 해당 포트) 허용 여부를 확인한다. 이 PC의 IP는 PowerShell에서 `ipconfig` → **무선 LAN 어댑터 Wi-Fi** 의 **IPv4 주소**를 본다.
 
-**Firebase Google 로그인을 폰에서도 쓸 때:** Firebase Console → Authentication → 설정 → **승인된 도메인**에 `192.168.x.x` 같은 **호스트만** 추가할 수 없고, **정확한 호스트 문자열**이 필요하다. IP가 바뀔 때마다 추가하거나, **ngrok·Cloudflare Tunnel** 등으로 고정 HTTPS 도메인을 쓰는 편이 낫다. (지도·로비만 테스트하고 로그인은 PC만 할 경우는 생략 가능.)
+**Firebase 인증:** `boxcycle-dc2df`의 승인된 도메인에 정확한 호스트 `192.168.219.107`을 추가하고 SDK 설정 조회까지 확인했다(2026-11-29). 도메인 목록에는 프로토콜·포트를 넣지 않는다. IP가 바뀌면 실제 LAN 주소를 확인해 단일 기준 주소·인증 허용 목록·HANDOFF를 함께 갱신한다.
 
-**Mapbox 토큰 URL 제한**을 쓰는 경우: 개발에 쓰는 `http://localhost:…` / `http://127.0.0.1:…` / LAN `http://192.168.…` 를 허용 목록에 넣는다.
-
-**LAN에 열지 않고 이 PC만:** 루트에서 `npm run dev:localhost` (또는 `cd apps/web` 후 동일 스크립트)
+**Mapbox 토큰 URL 제한**을 쓰는 경우: 개발 기준 주소 `http://192.168.219.107:5000`의 허용 여부를 확인한다.
 
 **Trail:** 기본 Trail ID는 `default` 이다. 다른 Trail은 **`http://<호스트>:<포트>/?trail=my-ride`** (또는 `?room=` 호환) 또는 MENU **Trail 이동**으로 전환한다. Firestore 경로는 `trails/{trailId}/members/{uid}` 이다.
 
@@ -108,9 +104,7 @@ service cloud.firestore {
 
 Firebase Console에서 **Authentication → Google** 사용 설정 및 **Authentication → 설정 → 승인된 도메인**을 확인한다.
 
-- **`localhost`와 `127.0.0.1`은 서로 다른 출처입니다.** 브라우저에서 `http://127.0.0.1:…` 으로 열면 콘솔에 **`App domain is unauthorized`** 가 날 수 있다. 해결은 둘 중 하나다.  
-  1. 승인된 도메인에 **`127.0.0.1`** 을 추가하거나  
-  2. 항상 **`http://localhost:…`** 으로만 접속한다.  
+- 사용자 접속은 위 LAN 주소로 통일한다. 다른 호스트로 번갈아 접속하면 브라우저의 인증·저장 출처도 달라진다.
 - **`.env`를 저장한 직후**에는 개발 서버를 한 번 재시작해야 Vite가 환경 변수를 반영한다.
 
 빌드 확인: 루트에서 `npm run build` → 산출물은 `apps/web/dist/` .

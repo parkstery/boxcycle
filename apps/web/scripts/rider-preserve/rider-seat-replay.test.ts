@@ -3,7 +3,7 @@ import test from "node:test";
 import { RiderPassingMotion, type PassingRider } from "../../src/lib/riderPrototype/riderPassingMotion.ts";
 import type { RiderGlbModelSpec } from "../../src/lib/riderPrototype/iso2dMarker.ts";
 
-function replay(packed = false) {
+function replay(packed = false, frameSeconds?: number) {
   const uids = ["r003", "r007", "r010", "r014", "r018", "r021", "r025", "r029", "r032", "r036", "r043", "r047", "r050", "r054", "r058", "r061", "r065", "r069", "r072", "r076", "r083", "r087", "r090", "r094", "r098", "r102", "r106", "r111", "r115", "r119"];
   const a = new RiderPassingMotion(), b = new RiderPassingMotion();
   const distances = Array.from({ length: 30 }, (_, i) => packed ? (29 - i) * 4 : Math.floor(i / 3) * 50 + (2 - i % 3) * 12);
@@ -16,7 +16,7 @@ function replay(packed = false) {
   let worst = {};
   let minShoulderM = Infinity, maxAngleStepDeg = 0, maxViewErrorM = 0, overlaps = 0, alongside = 0;
   for (let frame = 0, t = 0; t < 60; frame++) {
-    const dt = frame % 2 ? 0.03 : 0.02; t += dt;
+    const dt = frameSeconds ?? (frame % 2 ? 0.03 : 0.02); t += dt;
     const send = t + 1e-9 >= nextPacketS;
     if (send) nextPacketS += 0.2;
     const riders: PassingRider[] = distances.map((d, i) => {
@@ -70,6 +70,17 @@ test("30명 혼합: 1초 출렁임·20/30ms·5Hz 지연·한 프레임 낡음·�
     assert.ok(metrics.minShoulderM >= 0.85, `최소 어깨 간격 ${metrics.minShoulderM}m, 위반 ${metrics.overlaps}`);
     assert.ok(Math.max(...metrics.turns) <= 6, `라이더별 좌우 전환 ${metrics.turns}`);
     assert.ok(metrics.p95FrameMs < 5, `30명 p95 ${metrics.p95FrameMs}ms`);
+  }
+});
+
+test("모바일30fps에서도 30명 자리배정의 역할대칭·간격·횡각도 예산 유지", () => {
+  for (const packed of [false, true]) {
+    const metrics = replay(packed, 1 / 30);
+    assert.ok(metrics.alongside > 100);
+    assert.ok(metrics.maxViewErrorM < 1e-9);
+    assert.ok(metrics.maxAngleStepDeg <= 1.2, `각도 ${metrics.maxAngleStepDeg}°`);
+    assert.ok(metrics.minShoulderM >= 0.85, `최소 어깨간격 ${metrics.minShoulderM}m`);
+    assert.ok(Math.max(...metrics.turns) <= 6);
   }
 });
 

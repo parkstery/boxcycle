@@ -3,15 +3,27 @@
 | 항목 | 값 |
 |---|---|
 | 담당 | **Codex** |
-| 갱신 | 11-29 Codex · Chief 현장 확인 후 자리 배정 커밋/푸시/Hosting 완료. |
+| 갱신 | 11-29 Codex · Chief 버튼 복구 확인·커밋 지시. 기존 보완 커밋 후 자원 절약 전략 재수립 중. 미푸시·미배포. |
 | 브랜치 | `main2` · 지형 기본1배 |
 | 마지막 배포 | 11-29 Hosting 코드 `0e56f947` · `77f21592` 포함, 운영 HTML/JS SHA 일치. |
 
 ## 진행 중
 
-**11-29 자리배정 릴리스 완료(Codex)**: Chief 「툭툭이 보이지 않는다. 커밋 푸시 배포해」 확인/승인. 코드0e56f947·증거6e2615ad 및 기존77f21592 main2 푸시·Hosting 배포 완료. UID4자리·1초판단/4초유지·0.35m/s복귀, 긴프레임 횡가속도 예산(실기록 재생1.604→1.100°). 임시 passlog 코드/버튼 제거, 고정fixture·회귀·분석 도구 보존/등록. [릴리스/검증 명령](20261111-rider15-app-integration/20261129-rider-seat-release.md) · [현장 분석](20261111-rider15-app-integration/20261129-three-rider-field-check.md).
-검증: 전용35·사보타주7·tsc/lint/build PASS, pre-push quick1772/0(72.5초)·동행간격/진입22/정련/의존/DB접근/도구등록 PASS(훅우회없음). 첫 push는 시스템시각02→09시/DOM5개시간초과 취소로 차단, 동일 훅 재실행 PASS. 운영 https://boxcycle-dc2df.web.app HTML·JS/CSS8개 HTTP200/로컬SHA 일치. 5000 HTTP200·3000/3001 종료 안 함. 기존 two-view 지표 변경 보존/커밋 제외.
-다음: 운영 새로고침 후 일반 사용. 5명이상 완전나란함의4자리 용량초과는 폭 유지, 확장 미적용. 서버/Rules/DB 변경 없음.
+**11-29 커밋·자원 절약 전략(Codex)**: Chief 종료/대기 스크린샷·버튼복구확인·커밋지시. 기존 표시절감/회귀복구/공용지침만 커밋, two-view기존수정보존. 제품 추가구현은 이번전략제안 범위밖.
+다음: 기존검증diff검토→git커밋→통합README/자원전략문서작성. 비주행지속렌더0·지도조작시재개·관전예외·센서/저장분리·측정기준을정리. 푸시/배포지시없음.
+
+**11-29 LAN 주행 종료 복구·공용지침 반영(Codex)**: Chief 종료눌러도계속주행 제보, pause FPS0확인. LAN HTTP에서 crypto.randomUUID미제공·getRandomValues제공 확인. 종료기록예외→idle미도달·가드잠김 수정: rideRecordId신규·종료/인터벌2훅·App재시도가드. UI유지. UUID호출은5월기존코드지만 LAN전체흐름 검증누락은Codex측.
+다음: [종료/공용지침 기록·명령·증거](20261111-rider15-app-integration/20261129-end-record-and-shared-guidance.md). 전용3·실앱E2E1(3·2·1/카메라/pause/resume/유효거리/수동종료/결과/시간정지)·직렬quick1793/0·build PASS, lint오류0기존경고6. 초기Functions실패/자동완주/낡은이름실패/quick1cancel은보고서보존. AGENTS/CLAUDE/상세에LAN하나·임의UI변경금지·전체주행흐름검증 동일반영·README상충안내정리. 현재주행탭의종료재시도→실폰/센서확인 남음. 커밋/푸시/배포없음.
+
+11-29 시작/카메라복구는 [기록](20261111-rider15-app-integration/20261129-start-staging-regression.md): staging내부paused오판수정·E2E1·quick1790/0. 기존「pause완료」판정의시작검증누락/초기E2E실패보존. App은이후종료가드수정됨.
+11-29 pause표시중단·6명관측은 [기록](20261111-rider15-app-integration/20261129-six-rider-and-pause.md): quick1789/0·WebGL0tick/0render·resume29.27fps. PC16GB5명+폰1명·센서없는폰발열미체감·순간튐원인미확정. 데이터/동기화정책유지.
+
+**11-29 LAN 인증 해제 완료(Codex)**: Chief 지시로 boxcycle-dc2df Auth authorizedDomains에 192.168.219.107만 추가(7→8, 기존7개 보존). 필드한정PATCH·관리API 재조회 및 실제 앱 키/해당 LAN Origin의 SDK 설정API HTTP200·허용포함 PASS. 사용자 데이터/Rules/인증 공급자/앱코드 변경 없음. Google 로그인 완료 자체는 사용자 새로고침 후 확인.
+다음: 기존5000 서버 그대로, http://192.168.219.107:5000/?ridefps=30&fps=1 새로고침 후 로그인 재시도. 배포 불필요. [발열 기록의 LAN 인증 후속](20261111-rider15-app-integration/20261129-thermal-display.md#lan-인증-후속). 기존 발열 변경·two-view 미커밋 보존.
+
+11-29 발열1·2·3 기본 구현/검증은 [기록](20261111-rider15-app-integration/20261129-thermal-display.md). 모바일30fps·비가시중지·재그리기억제·화면LOD, quick1786/0·peer25·WebGL검증. 후속은 위시작/종료회귀기록우선. 운영미배포·기존two-view변경보존.
+
+11-29 자리배정 릴리스는 코드0e56f947·77f21592, 기록ead7fd0d까지main2 푸시/Hosting확인완료. [릴리스·검증](20261111-rider15-app-integration/20261129-rider-seat-release.md) · [현장 분석](20261111-rider15-app-integration/20261129-three-rider-field-check.md). 5명이상 완전나란함4자리용량확장미적용. 기존two-view변경커밋제외.
 
 11-28~27 완료·검증·미확인 원문은 [11-29 보존 기록](20261129-handoff-background.md), 그 이전은 [11-27 보존 기록](20261127-handoff-background.md).
 
@@ -34,6 +46,8 @@
 
 ## 지킬 것
 
+- **Chief 최종 접속 기준(11-29): PC·스마트폰 모두 http://192.168.219.107:5000 하나.** 사용자 안내에localhost/127.0.0.1혼용금지. 격리자동시험 내부루프백은 별개·운영접속금지. AGENTS.md/CLAUDE.md/상세작업규칙에같은지침반영.
+- **UI 임의 변경 금지·주행 전체 흐름 검증**: 시작준비(paused전달)≠실제pause. 시작3·2·1→running→기존카메라선택→pause(FPS0)→resume→종료(idle/결과)까지 확인. 완료/실패/미실행 구분. Chief확인: pause시FPS0, 센서없는폰발열미체감. 다수동시주행튐원인/독립기기·센서비교는미확정.
 - 타인의 변경 보존: `git restore`·`checkout -- .`·`clean`·`stash`·worktree·일괄 되돌리기 금지. 비추적 `.out/`·`cdbox.bat`은 손대지 않는다(`.out/` 안 폴더를 지울 땐 링크부터 끊는다 — 실제 node_modules 로 이어져 있다).
 - imgman 서버(3000·3001) 종료 금지.
 - 파일은 링크 대신 `Start-Process "<절대경로>"`. 사용자 명령: 모든 경로 절대경로·한 줄 독립 실행(11-22).

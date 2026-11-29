@@ -1,5 +1,5 @@
 import { test, expect } from './open-meteo-stub'
-import { guestStart, prepareManualRideInput } from './rideEntryHelpers'
+import { guestStart, prepareManualRideInput, setSpeedKmh } from './rideEntryHelpers'
 
 // 실주행 진입 시퀀스 e2e: 게스트(익명 인증) → 입문 코스 로드 → 주행 시작 → running 확정.
 // 셀렉터는 scripts/ride-verify/entry-contract.mjs 와 동일한 계약을 쓴다 —
@@ -55,27 +55,78 @@ test.describe('실주행 진입 시퀀스', () => {
   test.skip(!LIVE, 'Firebase 준비 필요 — RIDE_VERIFY_LIVE=1 로 실행')
 
   test('출발 3초 카운트다운 뒤 running', async ({ page }, testInfo) => {
-    test.setTimeout(60_000) // 익명 인증·경로 준비와 실제 3초 표시를 포함한다.
+    test.setTimeout(90_000) // 익명 인증·경로 준비·카메라/pause·유효 거리 주행 후 종료까지.
+    const pageErrors: string[] = []
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    // LAN HTTP와 같은 조건: 이 API가 없어도 종료 기록 생성과 idle 전환이 성공해야 한다.
+    await page.addInitScript(() => Object.defineProperty(Crypto.prototype, 'randomUUID', { value: undefined, configurable: true }))
     await page.setViewportSize({ width: 800, height: 360 })
     await enterAsGuest(page)
     const modal = await openBasicCourseModal(page)
-    await modal.locator('button.oc-modal__item').first().click()
+    // 수동 종료 전에 짧은 Basic 1이 자동 완주하지 않도록 기존 2km Basic 4를 쓴다.
+    await modal.locator('button.oc-modal__item').filter({ hasText: '암스테르담 폰델파크' }).click()
     const start = page.getByRole('group', { name: '주행 제어' }).getByRole('button', { name: '주행 시작' })
     await expect(start).toBeEnabled()
+    // 느린 WebGL에서 click 응답 뒤 polling을 시작하면 첫 1초의 '3'을 놓칠 수 있다.
+    // 클릭 전에 실제 DOM 변화를 기록해 3→2→1 및 준비 중 거리/버튼 상태를 검증한다.
+    await page.evaluate(() => {
+      const samples: { value: string; distance: string | null; pausedButton: boolean }[] = []
+      const collect = () => {
+        const node = document.querySelector('[aria-label="출발 카운트다운"]')
+        const value = node?.textContent?.match(/[321]/)?.[0]
+        if (!value || samples.at(-1)?.value === value) return
+        samples.push({ value, distance: document.querySelector('[aria-label="주행 누적 거리"]')?.textContent ?? null,
+          pausedButton: document.querySelector('button[aria-label="일시정지"]') != null })
+      }
+      const observer = new MutationObserver(collect)
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true })
+      Object.assign(window, { __rideStartSamples: samples, __stopRideStartObserver: () => observer.disconnect() })
+    })
     await start.click()
     const countdown = page.getByRole('status', { name: '출발 카운트다운' })
-    await expect(countdown).toContainText('3', { timeout: 20_000 })
+    const readSamples = () => page.evaluate(() => (window as unknown as {
+      __rideStartSamples: { value: string; distance: string | null; pausedButton: boolean }[]
+    }).__rideStartSamples)
+    await expect.poll(async () => (await readSamples()).map((s) => s.value), { timeout: 20_000 }).toEqual(['3', '2', '1'])
     const camera = page.getByRole('group', { name: 'Quick Camera' }).locator('.camera-view-menu__trigger')
     await expect(camera.locator('.camera-view-menu__item-num')).toHaveText('2')
-    const distanceLabel = page.getByLabel('주행 누적 거리', { exact: true })
-    const distanceBefore = await distanceLabel.count() ? await distanceLabel.textContent() : null
-    await expect(countdown).toContainText('2')
-    await page.screenshot({ path: testInfo.outputPath('countdown-landscape.png') })
-    await expect(countdown).toContainText('1')
-    if (distanceBefore != null) await expect(page.getByLabel('주행 누적 거리', { exact: true })).toHaveText(distanceBefore)
-    await expect(page.getByRole('button', { name: '일시정지' })).not.toBeVisible()
+    const samples = await readSamples()
+    expect(samples.every((s) => !s.pausedButton)).toBe(true)
+    expect(new Set(samples.map((s) => s.distance)).size).toBe(1)
+    await page.evaluate(() => (window as unknown as { __stopRideStartObserver: () => void }).__stopRideStartObserver())
     await expect(countdown).toBeHidden()
     await expect(page.getByRole('button', { name: '주행 종료' })).toBeEnabled()
+    // 시작 준비도 내부적으로는 paused다. 실제 시작→카메라UI→pause/resume을 함께 확인한다.
+    await expect(camera).toBeVisible()
+    await camera.click()
+    const cameraMenu = page.getByRole('menu', { name: '카메라 선택' })
+    await expect(cameraMenu.getByRole('group', { name: '평면 카메라 높이' })).toBeVisible()
+    await expect(cameraMenu.locator('[data-camera-slot]')).toHaveCount(5)
+    await cameraMenu.locator('[data-camera-slot="3"]').click()
+    await expect(camera.locator('.camera-view-menu__item-num')).toHaveText('3')
+    await page.getByRole('button', { name: '일시정지', exact: true }).click()
+    await expect(page.getByRole('button', { name: '재개', exact: true })).toBeVisible()
+    await expect(camera).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('paused-camera-ui.png') })
+    await page.getByRole('button', { name: '재개', exact: true }).click()
+    await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible()
+    await expect(camera.locator('.camera-view-menu__item-num')).toHaveText('3')
+    await page.screenshot({ path: testInfo.outputPath('running-camera-ui.png') })
+    await setSpeedKmh(page, 45)
+    await expect.poll(async () => Number.parseFloat(await page.getByLabel('주행 누적 거리', { exact: true }).innerText()),
+      { timeout: 25_000 }).toBeGreaterThan(0.11)
+    await page.getByRole('button', { name: '주행 종료', exact: true }).click()
+    await expect(page.getByRole('region', { name: '주행 결과', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeHidden()
+    await expect(page.getByRole('button', { name: '주행 종료', exact: true })).toBeHidden()
+    // 결과 표시 중 기존 HUD의 종료 시점 값을 유지한다. HUD를 숨기는 계약으로 바꾸지 않는다.
+    const hud = page.getByRole('group', { name: '주행 지표', exact: true })
+    const endedTime = (await hud.innerText()).match(/시간\s*([\d:]+)/)?.[1]
+    expect(endedTime).toBeTruthy()
+    await page.waitForTimeout(1100)
+    expect((await hud.innerText()).match(/시간\s*([\d:]+)/)?.[1]).toBe(endedTime)
+    await page.screenshot({ path: testInfo.outputPath('ended-result-without-randomuuid.png') })
+    expect(pageErrors).toEqual([])
   })
 
   test('게스트 → 주행 입력 준비 → 입문 코스 → 주행 시작 → running', async ({ page }) => {

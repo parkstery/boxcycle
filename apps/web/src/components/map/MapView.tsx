@@ -72,6 +72,7 @@ import {
   noteSyncActivityMs,
 } from "../../lib/debug/mapTickProbe";
 import { isFollowCameraJump } from "./followCameraJump";
+import { browserRideDisplayHost, resolveRideDisplayFps, shouldPauseRideDisplay, startRideDisplayLoop } from "../../lib/map/rideDisplayLoop";
 import {
   attachMapRenderProbe,
   noteRenderingDiagnostic,
@@ -583,6 +584,7 @@ export function MapView({
   const syncActivityWorldLayersOnMapRef = useRef<(map: mapboxgl.Map) => void>(() => {});
   syncActivityWorldLayersOnMapRef.current = (map) => {
     if (!map.style) return;
+    if (shouldPauseRideDisplay(liveRiderMotionRef.current?.sessionStatus, rideStartStagingRef.current)) return;
     const t0 = performance.now();
     const raw = activityWorldRawRef.current;
     syncCourseActivityLayers(map, raw.pulseRoutes, raw.heatRoutes);
@@ -604,7 +606,7 @@ export function MapView({
   const liveMarkerNametagRef = useRef<HTMLDivElement | null>(null);
   const prevLiveForBearingRef = useRef<LngLat | null>(null);
   const liveCrankPhaseRevRef = useRef(0);
-  const peerRidersRafRef = useRef<number | null>(null);
+  const rideDisplayLoopRef = useRef<ReturnType<typeof startRideDisplayLoop> | null>(null);
   const peerDomMarkersRef = useRef(new Map<string, mapboxgl.Marker>());
   const glbLiveNametagMarkerRef = useRef<mapboxgl.Marker | null>(null);
   const glbLiveNametagElRef = useRef<HTMLDivElement | null>(null);
@@ -1861,10 +1863,6 @@ export function MapView({
       liveMarkerPedalSpriteRef.current = null;
       liveMarkerNametagRef.current = null;
       popupRef.current = null;
-      if (peerRidersRafRef.current != null) {
-        cancelAnimationFrame(peerRidersRafRef.current);
-        peerRidersRafRef.current = null;
-      }
       for (const m of peerDomMarkersRef.current.values()) {
         try {
           m.remove();
@@ -2980,18 +2978,29 @@ export function MapView({
         tickBody(now);
       } catch {
         /* noop — 다음 프레임 재시도 */
-      } finally {
-        peerRidersRafRef.current = requestAnimationFrame(tick);
       }
     };
-    peerRidersRafRef.current = requestAnimationFrame(tick);
+    const element = containerRef.current;
+    if (!element) return;
+    const fps = resolveRideDisplayFps(window.location.search, window.matchMedia("(pointer: coarse)").matches);
+    const loop = startRideDisplayLoop(browserRideDisplayHost(element), fps, tick, () => {
+      // 숨긴 시간은 표시 애니메이션 dt에 누적하지 않는다. 위치는 최신 epoch로 샘플링.
+      lastTs = performance.now();
+      cameraSmoothRef.current.lastTs = null;
+    }, shouldPauseRideDisplay(liveRiderMotionRef.current?.sessionStatus, rideStartStagingRef.current));
+    rideDisplayLoopRef.current = loop;
     return () => {
-      if (peerRidersRafRef.current != null) {
-        cancelAnimationFrame(peerRidersRafRef.current);
-      }
-      peerRidersRafRef.current = null;
+      loop();
+      if (rideDisplayLoopRef.current === loop) rideDisplayLoopRef.current = null;
     };
   }, [mapLoaded]);
+
+  useEffect(() => {
+    const paused = shouldPauseRideDisplay(liveRiderMotion?.sessionStatus, rideStartStaging);
+    // 본인만 멈추면 움직이는 동행이 지도 전체를 다시 그리므로 표시 루프를 함께 멈춘다.
+    rideDisplayLoopRef.current?.setPaused(paused);
+    if (paused) mapRef.current?.stop();
+  }, [mapLoaded, liveRiderMotion?.sessionStatus, rideStartStaging]);
 
   /** GLB 네임태그·self-location — 3D terrain·카메라 이동 시 DOM 마커 재투영 */
   useEffect(() => {
@@ -3191,6 +3200,7 @@ export function MapView({
     if (!map || !mapLoaded) return;
 
     const syncOverlays = () => {
+      if (shouldPauseRideDisplay(liveRiderMotionRef.current?.sessionStatus, rideStartStagingRef.current)) return;
       if (!map.isStyleLoaded()) return;
       syncLiveOverlayLayersOnMap(
         map,
@@ -3205,7 +3215,7 @@ export function MapView({
     return () => {
       map.off("style.load", syncOverlays);
     };
-  }, [mapLoaded, trailSpectatorDots, trailSpectatorRoutes, globalPresenceDots]);
+  }, [mapLoaded, trailSpectatorDots, trailSpectatorRoutes, globalPresenceDots, liveRiderMotion?.sessionStatus, rideStartStaging]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -3229,6 +3239,8 @@ export function MapView({
     activityWorldRaw?.heatDots.length ?? 0,
     activityWorldRaw?.pulseRoutes.length ?? 0,
     activityWorldRaw?.heatRoutes.length ?? 0,
+    liveRiderMotion?.sessionStatus,
+    rideStartStaging,
   ]);
 
   const hasActivityDots =

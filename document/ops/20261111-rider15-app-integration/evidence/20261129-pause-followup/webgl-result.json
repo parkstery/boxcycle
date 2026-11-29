@@ -1,0 +1,105 @@
+{
+  "moving30": {
+    "ticks": 60,
+    "renders": 60,
+    "tickFps": 29.940119760479043,
+    "mapFps": 29.940119760479043
+  },
+  "paused": {
+    "ticks": 0,
+    "renders": 0,
+    "tickFps": 0,
+    "mapFps": 0
+  },
+  "pausedAfterViewportReturn": {
+    "ticks": 0,
+    "renders": 0,
+    "tickFps": 0,
+    "mapFps": 0
+  },
+  "resumed": {
+    "ticks": 30,
+    "renders": 31,
+    "tickFps": 29.26829268292683,
+    "mapFps": 30.243902439024392
+  },
+  "stopped": {
+    "ticks": 30,
+    "renders": 0,
+    "tickFps": 29.55665024630542,
+    "mapFps": 0
+  },
+  "hiddenViewport": {
+    "ticks": 0,
+    "renders": 0,
+    "tickFps": 0,
+    "mapFps": 0
+  },
+  "near": {
+    "fps": 30,
+    "ticks": 227,
+    "renders": 176,
+    "loadState": "ready",
+    "loadError": null,
+    "hasRig": true,
+    "hasSpec": true,
+    "lod2State": "ready",
+    "renderStats": {
+      "detailed": 1,
+      "static": 0,
+      "culled": 0
+    }
+  },
+  "far": {
+    "fps": 30,
+    "ticks": 230,
+    "renders": 180,
+    "loadState": "ready",
+    "loadError": null,
+    "hasRig": true,
+    "hasSpec": true,
+    "lod2State": "ready",
+    "renderStats": {
+      "detailed": 0,
+      "static": 1,
+      "culled": 0
+    }
+  },
+  "outside": {
+    "fps": 30,
+    "ticks": 233,
+    "renders": 184,
+    "loadState": "ready",
+    "loadError": null,
+    "hasRig": true,
+    "hasSpec": true,
+    "lod2State": "ready",
+    "renderStats": {
+      "detailed": 0,
+      "static": 0,
+      "culled": 1
+    }
+  },
+  "mixed": {
+    "fps": 30,
+    "ticks": 244,
+    "renders": 203,
+    "loadState": "ready",
+    "loadError": null,
+    "hasRig": true,
+    "hasSpec": true,
+    "lod2State": "ready",
+    "renderStats": {
+      "detailed": 1,
+      "static": 1,
+      "culled": 0
+    }
+  },
+  "moving60": {
+    "ticks": 113,
+    "renders": 112,
+    "tickFps": 55.91291439881247,
+    "mapFps": 55.41810984661059
+  },
+  "errors": []
+}

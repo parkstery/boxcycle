@@ -1,5 +1,13 @@
 # rider15 앱 통합
 
+11-29 Codex 후속: [LAN 종료 기록 호환·공용 인계 지침](20261129-end-record-and-shared-guidance.md) — LAN HTTP의 randomUUID 미제공 대응·종료 재시도 가드 보완. 시작/카메라/pause/resume/수동 종료 E2E1 PASS, quick1793/0·build PASS. PC·폰 LAN 단일주소·임의UI변경금지·전체 주행 흐름 검증을 공용 지침3곳에 동일 반영. 로컬 미커밋·미배포.
+
+11-29 Codex 재보완: [시작 준비 pause 오판 회귀 복구](20261129-start-staging-regression.md) — staging도paused인 App 계약을 구분하지 못한 오류 수정. 실제 시작/카메라메뉴/시점선택/pause·resume E2E1 PASS, quick1790/0. 기존UI 구성·스타일 유지. 로컬 미커밋·미배포.
+
+11-29 Codex 후속: [6명 현장 관측·일시정지 표시 중단](20261129-six-rider-and-pause.md) — PC16GB5명+폰1명 시험 한계 보존, pause에서도 동행 표시/지도source 갱신이 계속되던 경로 중단. 로컬 미커밋·미배포.
+
+11-29 Codex: [스마트폰 표시 부하 절감1·2·3](20261129-thermal-display.md) — 모바일30fps·비가시중지·정지재그리기억제·동행화면LOD, quick1786/0·실제WebGL 검증. 로컬 미커밋·미배포, 실폰 발열 비교 전.
+
 11-27 최신: rider15 V3.0 기본 활성. [커브/전신 롤 후속](20261127-cornering-roll-followup.md)·[출발3초](20261127-start-countdown.md)·[추월 엄지척 제안](20261127-overtake-thumbs-up-proposal.md). 아래 초기 단계 표는 당시 기록.
 
 - 시작: 2026-11-11 · 수퍼바이저 Claude Code · 구현 DeepSeek(`dsh` headless, 모델 `deepseek-flash`)

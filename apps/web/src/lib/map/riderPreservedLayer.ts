@@ -12,6 +12,8 @@ import {
 } from "../debug/perfLabFacade";
 import { isMapCutKeyActive } from "./mapCut";
 import { shouldAnimateRiderPose, shouldUseRiderLod2 } from "../rider/riderDetailLod";
+import { projectRiderScreenBounds, shouldAnimateScreenRider } from "../rider/riderScreenLod";
+import { RiderRepaintGate } from "./riderRepaint";
 import { MercatorCoordinate } from "mapbox-gl";
 import {
   AmbientLight,
@@ -87,6 +89,9 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
   private rig: PreservedRiderHandle | null = null;
   private lod2: PreservedRiderStatic | null = null;
   private specs: readonly RiderGlbModelSpec[] = [];
+  private readonly repaintGate = new RiderRepaintGate();
+  private readonly detailedRiders = new Map<string, boolean>();
+  private renderStats = { detailed: 0, static: 0, culled: 0 };
   private readonly wheelMotion = new RiderWheelMotion(2.105);
   private readonly swayEnvelope = new RiderSwayEnvelope();
   private readonly swaySpeed = new RiderSwaySpeedFollow();
@@ -205,18 +210,11 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     for (const spec of specs) this.wheelMotion.update(spec.id, spec.speedMps ?? 0, nowMs);
     this.specs = specs.slice();
     this.riderRoot.visible = specs.length > 0;
-    /*
-     * 원거리 LOD2 는 리그를 숨기고, render() 도 그 줌에서는 setPhase 를 부르지 않는다.
-     * 여기서까지 매 프레임 IK 를 풀면 화면에 없는 자세에 틱을 쓴다.
-     * 리그가 보이는 줌이거나 LOD2 가 아직 없으면 종전대로 위상을 반영한다.
-     */
-    const animatePose = shouldAnimateRiderPose(this.map?.getZoom() ?? null);
-    const lod2Showing = shouldUseRiderLod2(
-      this.lod2State === "ready" && this.lod2 != null,
-      animatePose,
-    );
-    if (!lod2Showing && specs[0] && this.rig) this.rig.setPhase(specs[0].phaseRev ?? 0, this.wheelMotion.get(specs[0].id));
-    this.map?.triggerRepaint();
+    // 자세는 render에서만 푼다. setSpecs에서 첫 라이더를 중복 계산하지 않는다.
+    const animating = specs.some((spec) => currentThumbGesture(spec.id, nowMs) != null);
+    if (this.repaintGate.needsRepaint(specs, nowMs, animating) && !isMapCutKeyActive("riders")) {
+      this.map?.triggerRepaint();
+    }
   }
 
   getDebugState(): {
@@ -225,6 +223,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     hasRig: boolean;
     hasSpec: boolean;
     lod2State: "none" | "loading" | "ready" | "error";
+    renderStats: { detailed: number; static: number; culled: number };
   } {
     return {
       loadState: this.loadState,
@@ -232,6 +231,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
       hasRig: this.rig != null,
       hasSpec: this.specs.length > 0,
       lod2State: this.lod2State,
+      renderStats: { ...this.renderStats },
     };
   }
 
@@ -241,6 +241,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     const rig = this.rig;
     if (!map || !renderer || !rig) return;
     const renderCut = isMapCutKeyActive("riders");
+    this.renderStats = { detailed: 0, static: 0, culled: 0 };
     if (isPerfLabEnabled()) noteRenderingDiagnostic("rider-render", renderCut ? "skipped-by-mapcut" : "enabled");
     if (renderCut) return;
     if (this.specs.length === 0) {
@@ -254,8 +255,8 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     /*
      * 2026-09-27 — 이 한 프레임의 비용을 잰다.
      * DEV 또는 `?perflab=1` 일 때만 누적하고, 그 외 운영은 콜백만 부른다.
-     * 아래 루프는 **라이더 한 명마다 전체 장면을 한 번씩** 그린다. 점으로만 보이는
-     * 줌에서도 그대로 돈다 — 아낄 여지를 감으로 정하지 않기 위해 먼저 재는 것이다.
+     * 아래 루프는 보이는 라이더마다 해당 모델 장면을 한 번씩 그린다.
+     * 화면 밖 동행은 생략하고 작은 동행은 정적 LOD2를 쓴다.
      */
     installRiderRenderCostProbe();
     /*
@@ -264,19 +265,18 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
      * 위상·위치 같은 상태는 바깥에서 계속 돌므로 가까이 가면 다음 프레임에 바로 맞는다.
      */
     const zoom = map.getZoom();
-    const animatePose = shouldAnimateRiderPose(zoom);
+    const zoomAllowsPose = shouldAnimateRiderPose(zoom);
     const nowMs = performance.now();
     const swayDisabledByQuery = isRiderSwayDisabledByQuery();
-    const enabled = animatePose && !swayDisabledByQuery;
-    const liveIds = new Set<string>();
+    const liveIds = new Set(this.specs.map((spec) => spec.id));
+    const canvas = map.getCanvas();
     const terrainEnabled = map.getTerrain() != null;
     const elevationAt = (lngLat: { lng: number; lat: number }) =>
       map.queryTerrainElevation(lngLat, { exaggerated: true });
     /*
-     * envelope 감쇠는 이 render 안에서만 적분한다. MapView 주행 틱(rAF)이
-     * 매 프레임 syncRiderPreservedModels → setSpecs → triggerRepaint 하므로,
-     * 위상이 멈춘 뒤에도 지도는 계속 다시 그려진다. 여기서 triggerRepaint 를
-     * 또 부르지 않는다.
+     * envelope 감쇠는 이 render 안에서만 적분한다.
+     * setSpecs의 repaintGate가 정지 후 감쇠 시간 동안만 재그리기를 요청한다.
+     * render 안에서는 다음 프레임을 예약하지 않는다.
      */
     measureRiderRenderFrame(this.specs.length, () => {
     renderer.resetState();
@@ -296,6 +296,26 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
       const terrainPitch = this.terrainSlope.update(
         spec.id, spec.lngLat, spec.bearingDeg, nowMs, terrainEnabled, elevationAt,
       );
+      const local = new Matrix4()
+        .makeTranslation(coordinate.x, coordinate.y, coordinate.z)
+        .scale(new Vector3(meterScale, -meterScale, meterScale))
+        .multiply(new Matrix4().makeRotationX(Math.PI / 2))
+        .multiply(new Matrix4().makeRotationY(yaw));
+      const bounds = projectRiderScreenBounds(
+        new Matrix4().fromArray(matrix).multiply(local)
+          .multiply(riderTerrainRotation(terrainPitch, lean)).elements,
+        canvas.clientWidth, canvas.clientHeight,
+      );
+      // 본인 프레이밍은 유지. 화면 밖 동행·페이서는 자세/키트/그리기 모두 생략한다.
+      if ((spec.kind ?? "self") !== "self" && !bounds.visible) {
+        this.renderStats.culled++;
+        continue;
+      }
+      const animatePose = (spec.kind ?? "self") === "self"
+        ? zoomAllowsPose
+        : shouldAnimateScreenRider(bounds.sizePx, this.detailedRiders.get(spec.id) ?? true);
+      this.detailedRiders.set(spec.id, animatePose);
+      const enabled = animatePose && !swayDisabledByQuery;
       if (rig.setRidePosture) rig.setRidePosture(this.ridePosture.update(spec.id, spec.ridePosture, nowMs));
       let thumb = currentThumbGesture(spec.id, nowMs);
       if (!animatePose || Math.abs(spec.leanDeg ?? 0) >= 15) {
@@ -305,14 +325,16 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
       const gestureKey = thumb ? (thumb.kind === "hi" ? (`hi-${thumb.side}` as const) : thumb.side) : null;
       rig.setThumbGesture?.(gestureKey, thumb ? (nowMs - thumb.startedAtMs) / 1000 : 0, thumb?.id);
       if (animatePose) measureRiderPose(() => rig.setPhase(spec.phaseRev ?? 0, this.wheelMotion.get(spec.id)));
-      // 공용 rig 1개와 LOD2 정적 메시를 self/peer 순으로 그린다. 줌 < 19 이고 LOD2 가 있으면 정적 1콜.
+      // 공용 rig 1개와 LOD2 정적 메시. 본인은 줌, 동행은 화면 크기로 선택한다.
       const staticRider = this.lod2;
       const useLod2 = shouldUseRiderLod2(this.lod2State === "ready" && staticRider != null, animatePose);
       if (useLod2 && staticRider) {
+        this.renderStats.static++;
         rig.object.visible = false;
         staticRider.object.visible = true;
         staticRider.setVisualKind(spec.kind ?? "self");
       } else {
+        this.renderStats.detailed++;
         if (staticRider) staticRider.object.visible = false;
         rig.object.visible = true;
         rig.setVisualKind(spec.kind ?? "self");
@@ -322,13 +344,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
       const sway = computeRiderSway(spec.phaseRev ?? 0, rig.crankPhaseR, env * factor);
       rig.setSway({ shaderRollRad: sway.shaderRollRad, bobM: sway.bobM });
       const bikeRoll = rig.supportsSway ? sway.bikeRollRad : 0;
-      const local = new Matrix4()
-        .makeTranslation(coordinate.x, coordinate.y, coordinate.z)
-        .scale(new Vector3(meterScale, -meterScale, meterScale))
-        .multiply(new Matrix4().makeRotationX(Math.PI / 2))
-        .multiply(new Matrix4().makeRotationY(yaw))
-        .multiply(riderTerrainRotation(terrainPitch, lean + bikeRoll));
-      liveIds.add(spec.id);
+      local.multiply(riderTerrainRotation(terrainPitch, lean + bikeRoll));
       this.camera.projectionMatrix.fromArray(matrix).multiply(local);
       this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
       renderer.render(this.scene, this.camera);
@@ -338,6 +354,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     this.swaySpeed.prune(liveIds);
     this.ridePosture.prune(liveIds);
     this.terrainSlope.prune(liveIds);
+    for (const id of this.detailedRiders.keys()) if (!liveIds.has(id)) this.detailedRiders.delete(id);
   }
 
   private async loadApprovedCandidate(generation: number): Promise<void> {
@@ -548,6 +565,7 @@ export function getRiderPreservedDebugState(map: MapboxMap): {
   hasRig: boolean;
   hasSpec: boolean;
   lod2State: "none" | "loading" | "ready" | "error";
+  renderStats: { detailed: number; static: number; culled: number };
 } | null {
   return layerByMap.get(map)?.getDebugState() ?? null;
 }

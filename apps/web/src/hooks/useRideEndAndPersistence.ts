@@ -36,6 +36,7 @@ import { cutQuickIntervalRoute } from "../lib/ride/quickIntervalRoute";
 import type { IntervalWorkoutRecord } from "../lib/ride/intervalWorkout";
 import { MAX_ROUTE_WAYPOINTS } from "../lib/geo/routeWaypoints";
 import { safeRideSpeechCancel } from "../lib/ride/rideSpeech";
+import { createRideRecordId } from "../lib/ride/rideRecordId";
 import { loadRideSessions, saveRideSessions, type StoredRideSession } from "../lib/ride/rideSessionsStorage";
 import { isRouteCompletion, resolveRideEndDisposition } from "../lib/ride/rideRecordPolicy";
 import { resolveSavedRouteProgressUpdate } from "../lib/route/savedRouteProgressPolicy";
@@ -265,7 +266,7 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
     const record: StoredRideSession = {
       ownerUid: user?.uid ?? null,
       intervalWorkouts,
-      id: crypto.randomUUID(),
+      id: createRideRecordId(),
       endedAt: new Date().toISOString(),
       elapsedSec,
       distanceMeters: sessionDistanceMeters,
