@@ -38,7 +38,8 @@ export function useAppMapCameraState() {
     const centerLng = (viewport.west + viewport.east) / 2;
     const centerLat = (viewport.south + viewport.north) / 2;
     if (Number.isFinite(centerLng) && Number.isFinite(centerLat)) {
-      setMapViewportCenterLngLat([centerLng, centerLat]);
+      setMapViewportCenterLngLat((previous) =>
+        previous[0] === centerLng && previous[1] === centerLat ? previous : [centerLng, centerLat]);
     }
   }, []);
   const onMapLodViewport = useCallback((spanKm: number, zoom: number) => {

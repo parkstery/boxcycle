@@ -1,6 +1,7 @@
 # 디바이스 자원 절약 전략 재수립
 
 - 담당 Codex · 2026-11-29 · Chief 요청에 대한 **전략 제안**. 이 문서의 후속 정책은 아직 제품 코드에 구현하지 않았다.
+- 후속 실행 지시: Chief가 발열 측정을 선행 조건으로 삼지 말고 제안 순서대로 불필요한 연산을 줄이라고 지시했다. 아래 전략 원문은 당시 제안이며, 현재 구현·검증은 마지막 「실행 결과」를 따른다.
 - 복구·기존 절감 기준 커밋: `1cb21912`. Chief 버튼 복구 확인. quick1793/0·실앱 진입/카메라/pause/resume/수동종료 E2E1·build PASS. pre-commit lint 오류0·기존 경고16. 푸시·배포 없음.
 - Chief 현장 증거: [결과 화면 FPS4](evidence/20261129-resource-strategy/field-result.png) · [대기 화면 FPS5](evidence/20261129-resource-strategy/field-idle.png). 두 정지 이미지로 지속 시간이나 재그리기 원인까지 확정하지 않는다.
 - 사용자 접속: PC·폰 모두 `http://192.168.219.107:5000`. UI·버튼·카메라 view 구성 보존. 통신·저장 의미 변경은 별도 Chief 결정 대상이다.
@@ -83,7 +84,7 @@
 - [Mapbox 성능 모델](https://docs.mapbox.com/help/troubleshooting/mapbox-gl-js-performance/): 소스·레이어·정점과 소스 재처리 비용. 라이더 삼각형만으로 전체 비용을 설명할 수 없다.
 - [Mapbox Map API](https://docs.mapbox.com/mapbox-gl-js/api/map/): 지도 조작·데이터/스타일·render/idle/triggerRepaint 등 실행 경로. 웹 최신 문서 기능을 현재 설치 버전에 바로 적용하지 않는다.
 - [Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API): 화면이 보이지 않을 때 불필요한 작업을 중단하는 근거. 브라우저 자체 제한과 앱 정책은 별개다.
-- 다음 담당 Codex: Chief가 전략의 실행을 지시하면 먼저 1단계의 상태 정책·비주행0렌더와 계수만 좁게 구현한다. 제품/데이터 의미가 바뀌는 단계는 구체적 차이를 제시한 뒤 결정한다. 현재는 전략 제안이며 idle0렌더를 구현 완료했다고 보고하지 않는다.
+- 다음 담당 Codex: Chief의 후속 실행 지시에 따라 아래 첫 구현 묶음을 진행했다. 제품/데이터 의미가 바뀌는 단계는 구체적 차이를 제시한 뒤 결정한다. 계측이나 발열 측정을 불필요 연산 제거의 선행 조건으로 삼지 않는다. 모든 비주행 화면의 실제0렌더를 단위시험만으로 완료 판정하지 않는다.
 
 실행 폴더 `C:\20.HDev\boxcycle`. 인계/기존 회귀 확인 명령:
 
@@ -91,3 +92,27 @@
 node "C:\20.HDev\boxcycle\scripts\handoff-check.mjs" --check
 npm --prefix "C:\20.HDev\boxcycle\apps\web" run test:quick
 ```
+
+## 실행 결과 — 11-29 Codex
+
+1. 비주행: `shouldStopContinuousRideDisplay`를 분리해 idle/null·실제pause의 반복 표시 예약을 취소한다. 시작 준비는 계속 허용한다. 데이터 이벤트용 pause 조건은 확장하지 않아 대기에서 경로/접속 정보 갱신은 유지한다. Mapbox stop은 실제pause에만 적용해 비주행의 초기 카메라 연출·지도 입력을 막지 않는다. 기존 종료 시 모델/마커 정리 효과를 유지한다.
+2. 주행: `useVirtualRideSession`의 UI용 경로 좌표 계산을 매 프레임에서 기존200ms 공개 시점으로 이동했다. 매 프레임 거리/속도 적분·목적지의 최종 좌표 공개·송신/표시 샘플러는 유지한다. 기존 경로 길이 WeakMap 캐시와 HUD200ms 게이트는 이미 있어 중복 구현하지 않았다.
+3. 수명/중복 작업: `useWorldPublicationPresenceOverlay`의 느린 폴링 요청이 완료되기 전 다음 주기에서 같은 조회를 겹쳐 시작하지 않는다. 성공/실패 후 가드를 해제하고 unmount 후 요청을 시작하지 않는다. 기존 구독/heartbeat/센서/저장 의미와 폴링 주기는 유지한다. 코칭 running 게이트, 관전의 stale 제거 타이머, 지형 가드의 활성/숨김 조건 및 모델 dispose 경로는 필요한 역할이 있어 보존했다.
+
+검증: 전체quick1796/0(87.4초), selector22 PASS, build PASS, 관련lint 오류0·기존MapView경고10. 추가 시험은 비주행60초 가상시계 tick0/재개, 실제 주행훅120걸음의 거리 동일·좌표계산8~10회, 실제 폴링효과의 중복/종료 후 요청 차단을 확인한다. 첫 실앱 E2E1 PASS(125.6초)는 시작/카메라/pause/resume/종료 확인. 결과 렌더 assertion을 추가한 두 번째는3·2·1 중3을 놓쳐 종료검증 전 FAIL(94.4초). 기준을 완화하지 않고 직렬 재실행 중이다. 결과 정착 후1.5초 실제Mapbox render0 및 지도 이동 후 render재개를 추가 검증한다.
+
+UI·버튼·카메라 선택지·동기화 알고리즘·센서 수집 주기·기록 경로·Rules·GLB 변경 없음. 실폰·실센서와 모든 화면의60초 실제렌더 측정은 미실행이며 이번 기본 연산 정리의 선행 조건으로 삼지 않았다. 이 실행은 전략의 첫 구현 묶음으로 전체 전략의 모든 장기 항목 완료를 뜻하지 않는다. 신규 커밋·푸시·배포 없음.
+
+추가 시험 이력: 직렬 재실행은 running의0.45km/57초까지 진행했지만 종료 버튼 locator가90초 timeout됐다. 처음에는 스냅샷의 메뉴/사용자정보 DOM을 열린 패널로 오판해 닫기 조작을 추가했고, 다음 시험이 inert 상태의 닫기 버튼 클릭에서 다시 실패했다. 소스 확인 결과 패널은 닫혀도 DOM에 남으며, 주행 조작은 별도로5초 뒤 자동 숨김된다. 잘못된 닫기 조작을 제거하고 기존 keydown의 wake 동작을 정상 Shift 입력으로 호출한 뒤 종료하도록 시험을 바로잡았다. 제품 UI는 수정하지 않았다. 보완한 실앱 시험 결과는 아래에 확정한다.
+
+실제 렌더 추적: Shift 보완 후 결과 구간에 도달했으나1.5초9render로 FAIL. 시험 안에서만 Map `_update`를 임시 래핑하고 finally에 복원해 호출 스택을 조사했다. `applyConquestEmphasis`의 동일 opacity/width 재설정이 반복됐다. `useAppMapCameraState`의 동일 중심 배열 재할당을 막았으나 이것만으로도9render가 남아 별도 문제임을 구분했다. `routeConquestLayers`는 현재 paint와 같으면 SDK 재설정을 생략하고, 도로망3소스는 소스 객체별 동일 데이터의 setData를 생략하도록 추가 수정했다. 소스 교체·값 변경·동기 실패 후 재시도는 유지한다. 중심 상태/paint/소스 수명 계약을 회귀로 고정하고 실제 결과0render 시험을 다시 실행한다.
+
+### 최종 확인
+
+- **실앱 E2E1 PASS(1.3분)**:3·2·1→running→기존카메라/3번선택→pause/resume→유효거리→수동종료→결과/시간정지→지도렌더정착→추가1.5초render0→지도pan 후render재개. pageerror0. Firebase 에뮬레이터 격리. 모든 화면의 실제60초 검증까지 했다는 뜻은 아니다.
+- 소스/paint 중복 억제 후 첫 고정 대기 시험은4render로 FAIL. 호출 추적은 늦게 도착한 GeoJSON 처리 응답을 가리켰다. 최종 시험은 최대10초 안에1초 무렌더로 정착해야 하고, 그 뒤 별도1.5초에도0이어야 한다. 연속 렌더가 남으면 정착 단계에서 실패한다. 추가 검증 시간을 포함하도록 테스트 제한90→120초, 래퍼240초 유지. 기대0을 허용 오차로 완화하지 않았다.
+- 최종 **quick1799/0(82.8초)·build·의존방향 PASS**. 관련lint 오류0·기존MapView경고10. UI selector22 PASS. 기본quick의 에뮬레이터/하네스8파일 제외는 유지한다.
+- 기존HUD200ms·경로 WeakMap 캐시·관전/센서/음악/정리 경로를 점검해 필요한 동작은 보존했다. 모든 장기 항목의 완료나 실폰 발열 절감률을 주장하지 않는다. 열 측정은 구현/완료 판정의 선행 조건으로 삼지 않았다.
+- 공용3지침에도 「불필요한 연산 제거는 기본, 발열·전력 측정을 착수 선행 조건으로 삼지 않음」을 동일 반영했다. 이번 후속 변경은 미커밋·미푸시·미배포. 기존 two-view 타인 변경 보존.
+
+11-29 Chief30fps재지시: PC기본60을남긴오류를수정해 PC/폰 모두표시30fps, 과거ridefps=60으로도상한상승불가. 지도관련263/0. Mapbox독립타일/스타일/조작렌더까지포함한전체30상한은보장하지않으며별도과제다. 설치SDK에공개animationFrameProvider옵션없음을d.ts확인. 미커밋/미배포.

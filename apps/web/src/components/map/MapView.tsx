@@ -72,7 +72,7 @@ import {
   noteSyncActivityMs,
 } from "../../lib/debug/mapTickProbe";
 import { isFollowCameraJump } from "./followCameraJump";
-import { browserRideDisplayHost, resolveRideDisplayFps, shouldPauseRideDisplay, startRideDisplayLoop } from "../../lib/map/rideDisplayLoop";
+import { browserRideDisplayHost, resolveRideDisplayFps, shouldPauseRideDisplay, shouldStopContinuousRideDisplay, startRideDisplayLoop } from "../../lib/map/rideDisplayLoop";
 import {
   attachMapRenderProbe,
   noteRenderingDiagnostic,
@@ -223,6 +223,7 @@ import {
 import {
   addRouteLine,
   applyConquestEmphasis,
+  setConquestSourceData,
   CONQUEST_LIVE_GLOW_LAYER,
   CONQUEST_LIVE_LAYER,
   CONQUEST_LIVE_SRC,
@@ -2340,7 +2341,7 @@ export function MapView({
         const fc = { type: "FeatureCollection" as const, features };
         const src = map.getSource(CONQUEST_TRACES_SRC) as mapboxgl.GeoJSONSource | undefined;
         if (src) {
-          src.setData(fc);
+          setConquestSourceData(src, fc);
         } else {
           map.addSource(CONQUEST_TRACES_SRC, { type: "geojson", data: fc });
         }
@@ -2410,7 +2411,7 @@ export function MapView({
         const fc = { type: "FeatureCollection" as const, features };
         const src = map.getSource(CONQUEST_RECENT_NEW_SRC) as mapboxgl.GeoJSONSource | undefined;
         if (src) {
-          src.setData(fc);
+          setConquestSourceData(src, fc);
         } else {
           map.addSource(CONQUEST_RECENT_NEW_SRC, { type: "geojson", data: fc, maxzoom: RIDE_LIVE_LINE_MAX_TILE_ZOOM });
         }
@@ -2493,7 +2494,7 @@ export function MapView({
       };
       const src = map.getSource(CONQUEST_LIVE_SRC) as mapboxgl.GeoJSONSource | undefined;
       if (src) {
-        src.setData(fc);
+        setConquestSourceData(src, fc);
       } else {
         map.addSource(CONQUEST_LIVE_SRC, { type: "geojson", data: fc, maxzoom: RIDE_LIVE_LINE_MAX_TILE_ZOOM });
       }
@@ -2987,7 +2988,7 @@ export function MapView({
       // 숨긴 시간은 표시 애니메이션 dt에 누적하지 않는다. 위치는 최신 epoch로 샘플링.
       lastTs = performance.now();
       cameraSmoothRef.current.lastTs = null;
-    }, shouldPauseRideDisplay(liveRiderMotionRef.current?.sessionStatus, rideStartStagingRef.current));
+    }, shouldStopContinuousRideDisplay(liveRiderMotionRef.current?.sessionStatus, rideStartStagingRef.current));
     rideDisplayLoopRef.current = loop;
     return () => {
       loop();
@@ -2996,10 +2997,10 @@ export function MapView({
   }, [mapLoaded]);
 
   useEffect(() => {
-    const paused = shouldPauseRideDisplay(liveRiderMotion?.sessionStatus, rideStartStaging);
+    const paused = shouldStopContinuousRideDisplay(liveRiderMotion?.sessionStatus, rideStartStaging);
     // 본인만 멈추면 움직이는 동행이 지도 전체를 다시 그리므로 표시 루프를 함께 멈춘다.
     rideDisplayLoopRef.current?.setPaused(paused);
-    if (paused) mapRef.current?.stop();
+    if (shouldPauseRideDisplay(liveRiderMotion?.sessionStatus, rideStartStaging)) mapRef.current?.stop();
   }, [mapLoaded, liveRiderMotion?.sessionStatus, rideStartStaging]);
 
   /** GLB 네임태그·self-location — 3D terrain·카메라 이동 시 DOM 마커 재투영 */

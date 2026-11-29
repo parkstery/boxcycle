@@ -7,6 +7,10 @@ body[data-ride-controls="hidden"] .map-hud__rail {
   opacity: 0; transform: translateX(calc(100% + 16px)); visibility: hidden;
   transition: opacity .3s ease, transform .3s ease, visibility 0s linear .3s;
 }
+body[data-ride-controls="hidden"] .map-hud__rail,
+body[data-ride-controls="hidden"] .map-hud__rail * {
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
   body[data-ride-controls="hidden"] .map-hud__rail { transition: none; }
 }

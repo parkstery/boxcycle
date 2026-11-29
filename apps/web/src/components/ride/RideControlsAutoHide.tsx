@@ -109,6 +109,12 @@ export function RideControlsAutoHide({ active }: { active: boolean }) {
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       const target = e.target instanceof Element ? e.target : null;
+      // 표고 조작 도중 레일을 깨우면 손가락 아래에 다른 버튼이 나타난다.
+      // 표고 버튼의 한 번의 탭은 끝까지 표고 조작으로 유지한다.
+      if (target?.closest(".elevation-overlay")) {
+        if (!hiddenRef.current) arm();
+        return;
+      }
       const map = !target?.closest(INTERACTIVE_SELECTOR);
       if (taps.size > 0) multi = true;
       taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp, map });

@@ -3,14 +3,18 @@
 | 항목 | 값 |
 |---|---|
 | 담당 | **Codex** |
-| 갱신 | 11-29 Codex · Chief 버튼복구확인, 기존 보완1cb21912커밋. 자원전략재수립 제안 작성. 미푸시·미배포. |
+| 갱신 | 11-29 Codex · 자원정책 첫구현 quick1799/0·실앱 결과0render 검증. 후속커밋묶음반영·미푸시·미배포. |
 | 브랜치 | `main2` · 지형 기본1배 |
 | 마지막 배포 | 11-29 Hosting 코드 `0e56f947` · `77f21592` 포함, 운영 HTML/JS SHA 일치. |
 
 ## 진행 중
 
-**11-29 커밋·자원 절약 전략(Codex)**: Chief 버튼복구확인·커밋지시→1cb21912에기존표시절감/회귀복구/공용지침50파일커밋. precommit lint오류0기존경고16, 기존quick1793/0·E2E1·build PASS. two-view기존수정보존. 푸시/배포없음.
-다음: [통합전략제안·기준·현장증거](20261111-rider15-app-integration/20261129-device-resource-strategy.md). 결과/대기4~5FPS제보, idle/null은현재표시루프중단대상아님. 1상태별비주행0렌더/계수→2주행프레임비용/HUD→3센서/통신/메모리순서. 제안만작성, idle0렌더추가구현없음. Chief실행지시후1단계부터. UI/센서기록/동기화의미임의변경금지.
+표고터치보완완료(Codex): [기록](20261111-rider15-app-integration/20261129-elevation-touch.md). 표고탭 레일wake방지·숨긴레일자손터치차단. map264/0·build·lint PASS. 실폰미확인·미커밋/미배포.
+
+**11-29 자원정책 첫 구현 완료(Codex)**: Chief 측정선행금지·제안순실행지시. PC/폰표시30공통(60쿼리무시)·비주행예약취소/시작준비보존→UI좌표200ms계산→presence중복조회차단. 동일지도중심상태유지·도로망3소스/paint중복생략. 실제결과9~10render추적후해결.
+다음: [구현/실패이력/검증](20261111-rider15-app-integration/20261129-device-resource-strategy.md#실행-결과--11-29-codex). quick1799/0·build·의존방향·selector22·실앱E2E1 PASS(정착후1.5초render0/지도이동재개/전체주행조작), lint오류0기존경고10. 전체화면60초실측/실폰센서는미실행. UI/센서/저장/동기화보존·이번후속미커밋/미배포. 공용3지침에측정선행금지반영.
+
+기존커밋: 1cb21912(복구/표시절감)·691b7325(전략). Chief후속커밋지시로 이번자원/30fps/표고터치수정도커밋묶음에포함. 아래미커밋표기는검증당시기록. 푸시/배포없음.
 
 **11-29 LAN 주행 종료 복구·공용지침 반영(Codex)**: Chief 종료눌러도계속주행 제보, pause FPS0확인. LAN HTTP에서 crypto.randomUUID미제공·getRandomValues제공 확인. 종료기록예외→idle미도달·가드잠김 수정: rideRecordId신규·종료/인터벌2훅·App재시도가드. UI유지. UUID호출은5월기존코드지만 LAN전체흐름 검증누락은Codex측.
 다음: [종료/공용지침 기록·명령·증거](20261111-rider15-app-integration/20261129-end-record-and-shared-guidance.md). 전용3·실앱E2E1(3·2·1/카메라/pause/resume/유효거리/수동종료/결과/시간정지)·직렬quick1793/0·build PASS, lint오류0기존경고6. 초기Functions실패/자동완주/낡은이름실패/quick1cancel은보고서보존. AGENTS/CLAUDE/상세에LAN하나·임의UI변경금지·전체주행흐름검증 동일반영·README상충안내정리. 현재주행탭의종료재시도→실폰/센서확인 남음. 커밋/푸시/배포없음.

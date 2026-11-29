@@ -13,7 +13,33 @@ import {
   RTW_TRACE_ACCUMULATED_PAINT,
   rtwAccumulatedWidthExpression,
 } from "../../src/lib/map/rtwMapConfig.ts";
-import { applyConquestEmphasis } from "../../src/components/map/routeConquestLayers.ts";
+import { applyConquestEmphasis, setConquestSourceData } from "../../src/components/map/routeConquestLayers.ts";
+
+it("동일 도로망 데이터는 재전달하지 않고 소스 교체·실패 후에는 적용한다", () => {
+  const data = { type: "FeatureCollection" as const, features: [] };
+  let calls = 0, fail = true;
+  const source = { setData() { calls++; if (fail) throw Error("retry"); } } as unknown as Parameters<typeof setConquestSourceData>[0];
+  assert.throws(() => setConquestSourceData(source, data));
+  fail = false; setConquestSourceData(source, data); setConquestSourceData(source, { ...data });
+  assert.equal(calls, 2);
+  setConquestSourceData({ setData() { calls++; } } as unknown as typeof source, data);
+  assert.equal(calls, 3);
+});
+
+it("도로망 paint가 같으면 SDK 재설정을 생략하고 외부 변경은 복구한다", () => {
+  const paint = new Map<string, unknown>();
+  let writes = 0;
+  const map = {
+    getStyle: () => ({ layers: [] }), getLayer: () => ({}),
+    getPaintProperty: (_layer: string, property: string) => paint.get(property),
+    setPaintProperty: (_layer: string, property: string, value: unknown) => { writes++; paint.set(property, value); },
+  } as unknown as Parameters<typeof applyConquestEmphasis>[0];
+  const emphasis = conquestLayerEmphasis({ rideActive: false, hasRoute: true });
+  applyConquestEmphasis(map, emphasis); assert.equal(writes, 2);
+  applyConquestEmphasis(map, emphasis); assert.equal(writes, 2);
+  paint.set("line-opacity", -1);
+  applyConquestEmphasis(map, emphasis); assert.equal(writes, 3);
+});
 
 /** 경로선은 줌과 무관하게 4px 고정(MapView `ROUTE_LINE_WIDTH`) */
 const ROUTE_LINE_WIDTH = 4;

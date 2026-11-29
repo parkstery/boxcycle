@@ -1,13 +1,19 @@
 /** 표시 전용 주기. 센서·주행 저장·네트워크 타이머에는 적용하지 않는다. */
+export function shouldStopContinuousRideDisplay(session: "running" | "paused" | null | undefined, staging: boolean): boolean {
+  // 비주행도 반복 위치/자세 계산은 필요 없다. 지도 입력·데이터 이벤트는 별도로 반영한다.
+  return !staging && session !== "running";
+}
+
 export function shouldPauseRideDisplay(session: "running" | "paused" | null | undefined, staging: boolean): boolean {
   // App은 시작 전 모델/카메라 준비 중에도 paused를 전달한다. 그때는 표시가 필요하다.
   return session === "paused" && !staging;
 }
 
 export function resolveRideDisplayFps(search: string, coarsePointer: boolean): number {
-  const requested = new URLSearchParams(search).get("ridefps");
-  if (requested === "30" || requested === "60") return Number(requested);
-  return coarsePointer ? 30 : 60;
+  // PC·스마트폰 공통 상한. 과거의 ridefps=60 비교 쿼리로도 우회하지 않는다.
+  void search;
+  void coarsePointer;
+  return 30;
 }
 
 export interface RideDisplayLoopHost {

@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
-import { resolveRideDisplayFps, shouldPauseRideDisplay, startRideDisplayLoop, type RideDisplayLoopHost } from "../../src/lib/map/rideDisplayLoop.ts";
+import { resolveRideDisplayFps, shouldPauseRideDisplay, shouldStopContinuousRideDisplay, startRideDisplayLoop, type RideDisplayLoopHost } from "../../src/lib/map/rideDisplayLoop.ts";
 
 function fixture(fps = 30, failFirst = false, initialPaused = false) {
   let callback: ((now: number) => void) | null = null;
@@ -30,10 +30,11 @@ function fixture(fps = 30, failFirst = false, initialPaused = false) {
   };
 }
 
-test("모바일 기본30·데스크톱60, 비교 쿼리는 30/60만 인정", () => {
+test("PC·스마트폰 모두30, 과거 비교 쿼리도 상한을 올리지 못한다", () => {
   assert.equal(resolveRideDisplayFps("", true), 30);
-  assert.equal(resolveRideDisplayFps("", false), 60);
-  assert.equal(resolveRideDisplayFps("?ridefps=60", true), 60);
+  assert.equal(resolveRideDisplayFps("", false), 30);
+  assert.equal(resolveRideDisplayFps("?ridefps=60", true), 30);
+  assert.equal(resolveRideDisplayFps("?ridefps=60", false), 30);
   assert.equal(resolveRideDisplayFps("?ridefps=30", false), 30);
   for (const value of ["0", "120", "NaN", ""]) assert.equal(resolveRideDisplayFps(`?ridefps=${value}`, true), 30);
 });
@@ -132,7 +133,7 @@ test("제품 MapView 효과가 실제 paused 전환을 구독하고 표시 루�
   let stops = 0;
   const context = {
     liveRiderMotion: { sessionStatus: "paused" }, mapLoaded: true, rideStartStaging: true,
-    shouldPauseRideDisplay,
+    shouldPauseRideDisplay, shouldStopContinuousRideDisplay,
     rideDisplayLoopRef: { current: { setPaused: f.pause } },
     mapRef: { current: { stop: () => { stops++; } } },
     useEffect: (_run: () => void, _deps: unknown[]) => {},
@@ -163,7 +164,7 @@ test("제품 MapView 효과가 실제 paused 전환을 구독하고 표시 루�
   const overlayContext = {
     mapLoaded: true, liveRiderMotion: { sessionStatus: "paused" },
     liveRiderMotionRef: { current: { sessionStatus: "paused" } },
-    rideStartStaging: false, rideStartStagingRef: { current: false }, shouldPauseRideDisplay,
+    rideStartStaging: false, rideStartStagingRef: { current: false }, shouldPauseRideDisplay, shouldStopContinuousRideDisplay,
     mapRef: { current: { isStyleLoaded: () => true, on() {}, off() {} } },
     trailSpectatorDots: [{ id: "peer", distance: 1 }], trailSpectatorRoutes: [], globalPresenceDots: [],
     syncLiveOverlayLayersOnMap: (_map: unknown, dots: unknown) => { updates.push(dots); },
@@ -191,4 +192,19 @@ test("시작 준비의 paused와 실제 사용자 일시정지를 구별한다",
     assert.equal(shouldPauseRideDisplay(status, false), false);
     assert.equal(shouldPauseRideDisplay(status, true), false);
   }
+});
+
+test("대기·결과의 반복 표시는 중단하고 데이터 이벤트용 pause 조건은 유지한다", () => {
+  for (const status of [null, undefined, "paused"] as const) {
+    const f = fixture(30, false, shouldStopContinuousRideDisplay(status, false));
+    for (let frame = 0; frame < 3600; frame++) f.frame(frame * 1000 / 60);
+    assert.equal(f.pending(), false);
+    assert.equal(f.ticks.length, 0);
+    assert.equal(shouldStopContinuousRideDisplay(status, true), false, "출발 준비 허용");
+    f.pause(shouldStopContinuousRideDisplay("running", false));
+    f.frame(60_000);
+    assert.deepEqual(f.ticks, [60_000]);
+    f.stop();
+  }
+  assert.equal(shouldPauseRideDisplay(null, false), false, "비주행 데이터 이벤트는 차단하지 않음");
 });

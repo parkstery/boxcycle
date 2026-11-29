@@ -140,11 +140,13 @@ export function useVirtualRideSession(options: UseVirtualRideSessionOptions) {
         return false;
       }
 
-      const live = geom ? getPointOnRouteByDistance(geom, capDist) : null;
-
       const forceFull =
         lastUiTsRef.current == null || ts - lastUiTsRef.current >= METRICS_UI_MS;
-      flushUi(ts, live, forceFull);
+      // UI용 좌표는200ms 공개 시점에만 필요하다. 거리·속도 적분은 매 프레임 유지한다.
+      if (forceFull) {
+        const live = geom ? getPointOnRouteByDistance(geom, capDist) : null;
+        flushUi(ts, live, true);
+      }
       return true;
     };
 

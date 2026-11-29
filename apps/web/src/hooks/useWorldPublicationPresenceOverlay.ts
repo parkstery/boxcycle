@@ -155,7 +155,10 @@ export function useWorldPublicationPresenceOverlay(opts: UseWorldPublicationPres
     }
 
     let cancelled = false;
+    let fetching = false;
     const tick = async () => {
+      if (cancelled || fetching) return;
+      fetching = true;
       try {
         const { rows: list, activeQueryError, closedQueryError } =
           await fetchPublicPublicationPresencesDetailed();
@@ -182,6 +185,8 @@ export function useWorldPublicationPresenceOverlay(opts: UseWorldPublicationPres
           setRows([]);
           setLastFetchError(msg);
         });
+      } finally {
+        fetching = false;
       }
     };
 

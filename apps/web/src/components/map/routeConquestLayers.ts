@@ -108,6 +108,15 @@ function orderConquestLayers(map: mapboxgl.Map, aboveRoute: boolean): void {
   }
 }
 
+const conquestSourceData = new WeakMap<object, string>();
+
+export function setConquestSourceData(source: mapboxgl.GeoJSONSource, data: GeoJSON.FeatureCollection): void {
+  const signature = JSON.stringify(data);
+  if (conquestSourceData.get(source) === signature) return;
+  source.setData(data);
+  conquestSourceData.set(source, signature);
+}
+
 /** 단계 판정을 실제 레이어에 적용 — 순서 + 내 도로망 불투명도 */
 export function applyConquestEmphasis(
   map: mapboxgl.Map,
@@ -120,12 +129,15 @@ export function applyConquestEmphasis(
     if (map.getLayer(CONQUEST_TRACES_LAYER)) {
       // 신규 도로만 모드도 기존 도로망을 숨기거나 흐리게 하지 않는다.
       // 신규 도로 자체의 고채도 색·glow로 차이를 만든다.
-      map.setPaintProperty(CONQUEST_TRACES_LAYER, "line-opacity", emphasis.accumulatedOpacity);
-      map.setPaintProperty(
-        CONQUEST_TRACES_LAYER,
-        "line-width",
-        rtwAccumulatedWidthExpression(emphasis.accumulatedMinWidthPx ?? undefined),
-      );
+      if (typeof map.getPaintProperty !== "function" ||
+        map.getPaintProperty(CONQUEST_TRACES_LAYER, "line-opacity") !== emphasis.accumulatedOpacity) {
+        map.setPaintProperty(CONQUEST_TRACES_LAYER, "line-opacity", emphasis.accumulatedOpacity);
+      }
+      const width = rtwAccumulatedWidthExpression(emphasis.accumulatedMinWidthPx ?? undefined);
+      if (typeof map.getPaintProperty !== "function" ||
+        JSON.stringify(map.getPaintProperty(CONQUEST_TRACES_LAYER, "line-width")) !== JSON.stringify(width)) {
+        map.setPaintProperty(CONQUEST_TRACES_LAYER, "line-width", width);
+      }
     }
   } catch {
     /* noop */
