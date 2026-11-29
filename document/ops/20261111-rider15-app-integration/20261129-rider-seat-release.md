@@ -8,7 +8,13 @@
 
 앞선 최종 코드 검사는 전용35/35, quick1772/0, 사보타주7종, tsc/lint/tidy/dep 및 peer5종 통과. 프로덕션 빌드에는 기존 큰 청크 경고만 있다. 훅 우회나 기준 완화는 하지 않는다.
 
-커밋·푸시·Hosting 배포 및 운영 index/JS SHA 검증: 진행 중. 배포가 끝나면 아래에 코드 커밋과 검증 결과를 추가한다.
+배포 완료. 코드 커밋 `0e56f947`, 재생 증거 `6e2615ad`와 기존 `77f21592`를 main2로 푸시했다. pre-commit eslint PASS. pre-push 전체 게이트는 시스템 시각이 02시대에서 09시대로 넘어간 첫 실행에서 DOM5개가 시간초과 취소되어 차단됐고, 훅 그대로 재실행해 quick1772/0(72.5초) 및 나머지 해당 게이트 모두 PASS로 푸시 완료했다. `--no-verify`는 사용하지 않았다.
+
+루트 `npm run deploy:hosting`에서 tsc/Vite 빌드와 Firebase Hosting 배포가 종료0으로 완료됐다(275파일 중 새9파일 업로드). Rules·Functions·DB 배포는 하지 않았다.
+
+운영 HTML 및 참조 JS/CSS7개+FPS 동적 JS1개를 HTTP200으로 읽어 로컬과 SHA-256/바이트 일치를 확인했다. index-BQrCuPOS.js·app-DllFy8q-.js·FpsPanel-D_iUopjZ.js가 반영됐다. 임시 `__spinPassLog`와 「추월기록 저장」 문자열이 로컬 JS에서 제거되었고 동일 FPS JS가 운영에 올라간 것을 확인했다. [운영 검증 JSON](20261129-seat-evidence/hosting-verification.json). 기존5000 개발 서버 HTTP200 유지. 기존 two-view 지표 변경은 포함하지 않고 보존했다.
+
+수행 결과: 승인 범위의 커밋·푸시·Hosting 배포·운영 반영 확인 완료. 다음은 운영 앱 새로고침 후 일반 사용이며 별도 현장 재측정 요청은 없다.
 
 재실행 명령:
 

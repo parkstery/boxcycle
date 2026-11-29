@@ -36,14 +36,14 @@ test at scripts\rider-preserve\rider-seat-replay.test.ts:76:1
 ✖ 30명 apply: 순간 속도가 다른 두 화면에서 UID별 메시·이름표 배치가 같다 (6.1381ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
   + actual - expected
-  
+
     [
   +   127,
   +   37
   -   127.00000000000003,
   -   37.00000000242888
     ]
-  
+
       at TestContext.<anonymous> (file:///C:/20.HDev/boxcycle/apps/web/scripts/rider-preserve/rider-seat-replay.test.ts:96:14)
       at Test.runInAsyncScope (node:async_hooks:227:14)
       at Test.run (node:internal/test_runner/test:1402:25)

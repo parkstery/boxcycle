@@ -1,0 +1,81 @@
+{
+  "verifiedAt": "2026-11-29T00:18:23.953491+00:00",
+  "url": "https://boxcycle-dc2df.web.app",
+  "codeCommit": "0e56f947",
+  "pushedCommit": "6e2615ad615597958a49337f1f51e238f48a5a55",
+  "html": {
+    "status": 200,
+    "sha256": "cc0d6aa11794bde800f59f47c2c96c1e0bb33deb60146b7a2a36fbe5091dca01",
+    "localSha256": "cc0d6aa11794bde800f59f47c2c96c1e0bb33deb60146b7a2a36fbe5091dca01",
+    "match": true,
+    "cacheControl": "no-cache, max-age=0, must-revalidate"
+  },
+  "assets": [
+    {
+      "path": "/assets/app-DllFy8q-.js",
+      "status": 200,
+      "bytes": 499088,
+      "sha256": "011fe8d2816693e8dcb0bf89d581381c5e05ad071d3b65000b4845124f63240f",
+      "localSha256": "011fe8d2816693e8dcb0bf89d581381c5e05ad071d3b65000b4845124f63240f",
+      "match": true
+    },
+    {
+      "path": "/assets/camera1Mode-81jLZCNb.js",
+      "status": 200,
+      "bytes": 1744429,
+      "sha256": "2d8210d5b82b7b12b68a033885bc9c06d167e65337d4d4918c7d3de815c05d81",
+      "localSha256": "2d8210d5b82b7b12b68a033885bc9c06d167e65337d4d4918c7d3de815c05d81",
+      "match": true
+    },
+    {
+      "path": "/assets/geo-B78yN0a8.js",
+      "status": 200,
+      "bytes": 5081,
+      "sha256": "575cf3950c1854149251d5eb0448250c6f5bc7a47270544b3fc8bd20b0ca741f",
+      "localSha256": "575cf3950c1854149251d5eb0448250c6f5bc7a47270544b3fc8bd20b0ca741f",
+      "match": true
+    },
+    {
+      "path": "/assets/index-BQrCuPOS.js",
+      "status": 200,
+      "bytes": 1732451,
+      "sha256": "59e27c47adced33c2223026d5ecc8120b855dde1607d02ae6d59d72d5f82a76d",
+      "localSha256": "59e27c47adced33c2223026d5ecc8120b855dde1607d02ae6d59d72d5f82a76d",
+      "match": true
+    },
+    {
+      "path": "/assets/index-d7IkV-0j.css",
+      "status": 200,
+      "bytes": 300392,
+      "sha256": "6e63da4fb2c01e8b46de8373b0608e9474ef80ce3518ba1e3bc1439661efc33b",
+      "localSha256": "6e63da4fb2c01e8b46de8373b0608e9474ef80ce3518ba1e3bc1439661efc33b",
+      "match": true
+    },
+    {
+      "path": "/assets/jsx-runtime-QUjkQcTq.js",
+      "status": 200,
+      "bytes": 977,
+      "sha256": "ebbbc54e26e97693425ce9abeabfb5b87c89e7a2d5aa4e2903727522b4f7715a",
+      "localSha256": "ebbbc54e26e97693425ce9abeabfb5b87c89e7a2d5aa4e2903727522b4f7715a",
+      "match": true
+    },
+    {
+      "path": "/assets/react-dA9wtOGr.js",
+      "status": 200,
+      "bytes": 7527,
+      "sha256": "bdf474361d2a63d906850cfd35b8b6768331fa83a0239240ad3d4e345168c947",
+      "localSha256": "bdf474361d2a63d906850cfd35b8b6768331fa83a0239240ad3d4e345168c947",
+      "match": true
+    },
+    {
+      "path": "/assets/FpsPanel-D_iUopjZ.js",
+      "status": 200,
+      "bytes": 4235,
+      "sha256": "93bea2f5bd1eb8021322eeaa9c2b75f3b5a30684cdfade7a520f4b6bf4bbc83b",
+      "localSha256": "93bea2f5bd1eb8021322eeaa9c2b75f3b5a30684cdfade7a520f4b6bf4bbc83b",
+      "match": true
+    }
+  ],
+  "temporaryRecorderRemoved": true,
+  "ok": true
+}

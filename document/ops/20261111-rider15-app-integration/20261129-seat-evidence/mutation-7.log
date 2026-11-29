@@ -14,11 +14,11 @@ test at scripts\rider-preserve\rider-seat-replay.test.ts:104:1
 ✖ 이동 중 표시 거리가 정지하면 옆미끄럼이 없다 (6.3261ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
   + actual - expected
-  
+
   + -0.1852430948459003
   - -0.1771666666666666
         ^
-  
+
       at TestContext.<anonymous> (file:///C:/20.HDev/boxcycle/apps/web/scripts/rider-preserve/rider-seat-replay.test.ts:119:12)
       at Test.runInAsyncScope (node:async_hooks:227:14)
       at Test.run (node:internal/test_runner/test:1402:25)

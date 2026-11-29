@@ -3,17 +3,15 @@
 | 항목 | 값 |
 |---|---|
 | 담당 | **Codex** |
-| 갱신 | 11-29 Codex · 자리 배정 구현/재생 검증 완료, 현장 확인 대기. |
+| 갱신 | 11-29 Codex · Chief 현장 확인 후 자리 배정 커밋/푸시/Hosting 완료. |
 | 브랜치 | `main2` · 지형 기본1배 |
-| 마지막 배포 | 11-28 Hosting `674f8514`(앞선 묶음 포함) · `77f21592` 로컬 커밋/미배포. |
+| 마지막 배포 | 11-29 Hosting 코드 `0e56f947` · `77f21592` 포함, 운영 HTML/JS SHA 일치. |
 
 ## 진행 중
 
-**11-29 자리배정 릴리스(Codex, 승인됨)**: Chief 「툭툭이 보이지 않는다. 커밋 푸시 배포해」. 임시 passlog 코드/버튼 제거 후 기존77f21592와 자리배정·긴프레임 보완 묶음 커밋·main2 푸시·Hosting 배포. 파일: riderPassingMotion.ts·FpsPanel.tsx·시험/fixture/작업 문서.
-다음 명령: 제거 후 tsc/lint/quick/build → 명시 파일 git add/commit → Git Bash PATH 복구 후 push(게이트 유지) → 루트 npm run deploy:hosting → 운영 index/JS 해시 확인. 기존 two-view 지표 변경 제외·5000/3000/3001 유지.
-
-**11-29 현장 확인 완료(Codex)**: Chief 「툭툭이 보이지 않는다」·커밋/푸시/배포 승인. UID4자리·1초 판단/4초 유지·0.35m/s 복귀와 긴 프레임 각도 예산(실기록 재생1.604→1.100°). 임시 기록 함수/저장 버튼 제거, fixture·회귀·분석 도구 보존. [설계](20261111-rider15-app-integration/20261129-rider-seat-assignment.md) · [현장 분석](20261111-rider15-app-integration/20261129-three-rider-field-check.md) · [릴리스](20261111-rider15-app-integration/20261129-rider-seat-release.md).
-검사: 앞선전용35·quick1772·사보타주7·peer5·tidy/dep PASS. 기록제거후 tsc/lint/build PASS. quick 병렬1차 DOM2개90초취소→단독2/2 PASS, pre-push에서 전체 재검. dev-tools 누락2개 등록 후 PASS. 기존 two-view 변경 제외·5000/3000/3001 유지. 5명 완전 나란함의4자리 용량 초과는 폭 유지, 확장 미적용.
+**11-29 자리배정 릴리스 완료(Codex)**: Chief 「툭툭이 보이지 않는다. 커밋 푸시 배포해」 확인/승인. 코드0e56f947·증거6e2615ad 및 기존77f21592 main2 푸시·Hosting 배포 완료. UID4자리·1초판단/4초유지·0.35m/s복귀, 긴프레임 횡가속도 예산(실기록 재생1.604→1.100°). 임시 passlog 코드/버튼 제거, 고정fixture·회귀·분석 도구 보존/등록. [릴리스/검증 명령](20261111-rider15-app-integration/20261129-rider-seat-release.md) · [현장 분석](20261111-rider15-app-integration/20261129-three-rider-field-check.md).
+검증: 전용35·사보타주7·tsc/lint/build PASS, pre-push quick1772/0(72.5초)·동행간격/진입22/정련/의존/DB접근/도구등록 PASS(훅우회없음). 첫 push는 시스템시각02→09시/DOM5개시간초과 취소로 차단, 동일 훅 재실행 PASS. 운영 https://boxcycle-dc2df.web.app HTML·JS/CSS8개 HTTP200/로컬SHA 일치. 5000 HTTP200·3000/3001 종료 안 함. 기존 two-view 지표 변경 보존/커밋 제외.
+다음: 운영 새로고침 후 일반 사용. 5명이상 완전나란함의4자리 용량초과는 폭 유지, 확장 미적용. 서버/Rules/DB 변경 없음.
 
 11-28~27 완료·검증·미확인 원문은 [11-29 보존 기록](20261129-handoff-background.md), 그 이전은 [11-27 보존 기록](20261127-handoff-background.md).
 

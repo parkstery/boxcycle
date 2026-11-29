@@ -66,4 +66,4 @@
 
 - 11-29 Codex: [ridingman12 3인 현장 기록·긴 프레임 보완](20261129-three-rider-field-check.md) — 실제기록 기준 초과 재생/보완, 현장 재확인 대기.
 
-- 11-29 Codex: [자리 배정 릴리스](20261129-rider-seat-release.md) — Chief 현장 확인/커밋·푸시·Hosting 승인, 임시 기록 제거.
+- 11-29 Codex: [자리 배정 릴리스](20261129-rider-seat-release.md) — Chief 현장 확인 후 main2 푸시·Hosting 배포 완료(코드0e56f947·77f21592 포함), 운영 HTML/8개 assets 해시 일치·임시 기록 제거.
