@@ -1,5 +1,7 @@
 # rider15 앱 통합
 
+11-29 Chief 버튼복구확인 후 기존 보완 **`1cb21912` 커밋 완료**(미푸시·미배포). [디바이스 자원 절약 전략 재수립](20261129-device-resource-strategy.md)은 결과/대기0렌더·상태별 실행 정책·주행CPU/GPU·센서/통신/메모리·실기기 측정을 묶은 후속 **제안**이다. 아직 추가 제품 구현 없음. 아래 미커밋 표기는 당시 이력이며 최신 상태는 HANDOFF를 따른다.
+
 11-29 Codex 후속: [LAN 종료 기록 호환·공용 인계 지침](20261129-end-record-and-shared-guidance.md) — LAN HTTP의 randomUUID 미제공 대응·종료 재시도 가드 보완. 시작/카메라/pause/resume/수동 종료 E2E1 PASS, quick1793/0·build PASS. PC·폰 LAN 단일주소·임의UI변경금지·전체 주행 흐름 검증을 공용 지침3곳에 동일 반영. 로컬 미커밋·미배포.
 
 11-29 Codex 재보완: [시작 준비 pause 오판 회귀 복구](20261129-start-staging-regression.md) — staging도paused인 App 계약을 구분하지 못한 오류 수정. 실제 시작/카메라메뉴/시점선택/pause·resume E2E1 PASS, quick1790/0. 기존UI 구성·스타일 유지. 로컬 미커밋·미배포.
