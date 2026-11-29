@@ -20,5 +20,14 @@ import type { UserTier } from "../account/userTier";
  */
 export type RouteUserLabelLookup = (uids: readonly string[]) => Promise<Map<string, string>>;
 
+/**
+ * 서버 스냅샷에 담긴 이름 원천(nickname·displayName) → 표시 이름. 사용자 저장소의 포맷 함수를 꽂는다.
+ * 같은 포맷을 써야 스냅샷 경로와 개별 조회 경로의 이름이 같다(2026-11-30 카탈로그 스냅샷).
+ */
+export type RouteUserLabelFormatter = (
+  uid: string,
+  source: { nickname: string | null; displayName: string | null } | null,
+) => string;
+
 /** uid → 등급. 문서가 없거나 값이 이상하면 `null`(원본 계약과 동일). */
 export type RouteUserTierLookup = (uid: string) => Promise<UserTier | null>;

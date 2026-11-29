@@ -17,6 +17,7 @@ import {
   where,
 } from "firebase/firestore";
 import { getFirebaseFirestore } from "../../firebase/app";
+import { createKeyedInflight } from "../../firebase/readInflight";
 import type { ConquestRidePayload } from "../../conquest/conquestTiles";
 import { buildRideCanonicalWriteFields, resolveRideRouteId } from "../rideDocFields";
 import type { RouteRideEntry } from "../../route/routePublicationResolve";
@@ -278,6 +279,25 @@ export async function loadRecentRideSessionsFromFirestore(
   limitCount = 50,
 ): Promise<StoredRideSession[]> {
   return loadRideSessionsForStatsFromFirestore(userId, limitCount);
+}
+
+/**
+ * 최근 주행 목록 조회 — **uid 기준 in-flight 공유**.
+ *
+ * 왜 (2026-11-30 · 07-entry-read-task B) —
+ * 접속 시 read 봉우리는 같은 경로의 중복 조회에서 생긴다. 같은 계정·같은 조건의
+ * 조회가 **동시에** 시작하면 서버를 한 번만 치게 한다.
+ * 끝난 요청은 지운다 — 「주행 종료 뒤의 정당한 갱신」이 막히면 안 된다.
+ */
+const recentRideSessionsInflight = createKeyedInflight<StoredRideSession[]>();
+
+export function loadRecentRideSessionsShared(
+  userId: string,
+  limitCount = 50,
+): Promise<StoredRideSession[]> {
+  return recentRideSessionsInflight.run(userId, () =>
+    loadRecentRideSessionsFromFirestore(userId, limitCount),
+  );
 }
 
 function parseRideSessionDoc(id: string, data: Partial<RideDoc>): StoredRideSession {

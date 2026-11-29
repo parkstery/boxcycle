@@ -1,8 +1,9 @@
 import type { User } from "firebase/auth";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   backfillRideSessionsToFirestore,
   loadRecentRideSessionsFromFirestore,
+  loadRecentRideSessionsShared,
 } from "../lib/ride/repo/firestoreRides";
 import {
   loadRideSessions,
@@ -23,14 +24,23 @@ export type UseRecentRideSessionsOptions = {
 
 /**
  * 최근 주행 세션 목록(로컬 + 로그인 시 Firestore 동기·백필).
+ *
+ * 조회 effect 의 deps 는 `[configured, uid]` 다 — **user 객체·trailId·profile 이 아니다.**
+ *
+ * 왜 (2026-11-30 · 07-entry-read-task B) —
+ * `rides` 50건 조회는 접속 시 한 번이면 충분한데, 옛 deps 는 `trailId`·`profile` 을
+ * 포함했다. 둘은 **백필(쓰기) 전용 값**이라 경로를 하나 불러오거나 Trail 에 합류할 때마다
+ * 같은 계정·같은 조건의 `rides` 조회가 다시 서버를 친다(접속 봉우리).
+ * `user` 객체도 dep 에 둘 필요가 없다 — 조회 대상은 uid 다.
  */
 export function useRecentRideSessions(options: UseRecentRideSessionsOptions) {
   const { configured, user, trailId, profile } = options;
+  const uid = user?.uid ?? null;
 
   const [recentSessions, setRecentSessions] = useState<StoredRideSession[]>(() => loadRideSessions());
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   // 첫 지도는 현재 계정의 서버 기록 병합이 끝난 뒤 목적지를 결정한다.
-  const recentSessionsLoading = Boolean(configured && user && loadedUserId !== user.uid);
+  const recentSessionsLoading = Boolean(configured && user && loadedUserId !== uid);
 
   const [prevUser, setPrevUser] = useState(user);
   if (user !== prevUser) {
@@ -41,39 +51,52 @@ export function useRecentRideSessions(options: UseRecentRideSessionsOptions) {
     }
   }
 
+  /**
+   * 조회 effect 를 다시 돌리지 않으면서도 **최신 값**을 읽기 위한 ref.
+   *
+   * deps 를 uid 로 좁힌 만큼 trailId·profile 은 dep 이 아니다. 그런데 백필(쓰기)은
+   * 최신 trailId·profile 을 써야 한다 → ref 로 읽는다(읽는 시점의 값이 곧 최신값).
+   */
+  const latestRef = useRef({ user, trailId, profile });
+  useLayoutEffect(() => {
+    latestRef.current = { user, trailId, profile };
+  }, [user, trailId, profile]);
+
   const reloadRecentSessionsFromLocalStorage = useCallback(() => {
     setRecentSessions(loadRideSessions());
   }, []);
 
   useEffect(() => {
-    if (!user || !configured) return;
+    if (!uid || !configured) return;
     let cancelled = false;
-    const ownRows = (rows: StoredRideSession[]) => rows.map((r) => ({ ...r, ownerUid: user.uid }));
-    void loadRecentRideSessionsFromFirestore(user.uid, 50)
+    const ownRows = (rows: StoredRideSession[]) => rows.map((r) => ({ ...r, ownerUid: uid }));
+    void loadRecentRideSessionsShared(uid)
       .then(async (rows) => {
         if (cancelled) return;
         if (rows.length > 0) {
           // 서버 응답이 로컬보다 한 세대 뒤일 수 있다(주행 종료 직후 Firestore 쓰기는
           // fire-and-forget). 덮어쓰지 않고 최신 우선으로 합친다 — 결함 ⑦.
-          const merged = mergeRecentRideSessions(ownRows(rows), rideSessionsVisibleTo(loadRideSessions(), user.uid));
-          saveRideSessions(merged, user);
+          const merged = mergeRecentRideSessions(ownRows(rows), rideSessionsVisibleTo(loadRideSessions(), uid));
+          saveRideSessions(merged, latestRef.current.user);
           setRecentSessions(merged);
           return;
         }
-        const localRows = rideSessionsVisibleTo(loadRideSessions(), user.uid);
-        const toBackfill = rideSessionsToBackfill(localRows, user.uid);
+        const localRows = rideSessionsVisibleTo(loadRideSessions(), uid);
+        const toBackfill = rideSessionsToBackfill(localRows, uid);
         if (toBackfill.length > 0) {
           try {
+            const latest = latestRef.current;
             await backfillRideSessionsToFirestore({
-              userId: user.uid,
-              trailId,
-              profile,
+              userId: uid,
+              trailId: latest.trailId,
+              profile: latest.profile,
               sessions: toBackfill,
             });
-            const synced = await loadRecentRideSessionsFromFirestore(user.uid, 50);
+            // 백필은 서버 상태를 바꿨으므로 **새로** 읽는다(위 in-flight 결과는 재사용하지 않는다).
+            const synced = await loadRecentRideSessionsFromFirestore(uid, 50);
             if (!cancelled && synced.length > 0) {
-              const merged = mergeRecentRideSessions(ownRows(synced), rideSessionsVisibleTo(loadRideSessions(), user.uid));
-              saveRideSessions(merged, user);
+              const merged = mergeRecentRideSessions(ownRows(synced), rideSessionsVisibleTo(loadRideSessions(), uid));
+              saveRideSessions(merged, latest.user);
               setRecentSessions(merged);
               return;
             }
@@ -89,12 +112,12 @@ export function useRecentRideSessions(options: UseRecentRideSessionsOptions) {
         }
       })
       .finally(() => {
-        if (!cancelled) setLoadedUserId(user.uid);
+        if (!cancelled) setLoadedUserId(uid);
       });
     return () => {
       cancelled = true;
     };
-  }, [configured, user, trailId, profile]);
+  }, [configured, uid]);
 
   return {
     recentSessions,

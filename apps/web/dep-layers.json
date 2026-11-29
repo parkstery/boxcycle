@@ -175,7 +175,8 @@
       "firebase/authPersistence.ts",
       "firebase/app.ts",
       "firebase/converters.ts",
-      "firebase/functionsEmulatorUrl.ts"
+      "firebase/functionsEmulatorUrl.ts",
+      "firebase/readInflight.ts"
     ],
     "geo": [
       "geo/bounds.ts",

@@ -14,18 +14,20 @@ import {
   BASIC_INTRO_HUB_ROUTE_REVISION,
 } from "../basicIntroHubRouteGeometries";
 import { getFirebaseFirestore } from "../../firebase/app";
+import { createKeyedInflight } from "../../firebase/readInflight";
 import { noteVisibilityOneShot } from "../../debug/visibilityReadMeters";
 import {
   findPublishedRoutePublicationById,
   listPublishedPublicationListings,
   listPublishedRoutePublications,
+  loadPublicCatalogSnapshot,
   mergePublicationPresenceEnabled,
   ROUTE_PUBLICATIONS_COLLECTION,
   type RoutePublicationRow,
   type RoutePublicationSummaryRow,
 } from "./firestoreRoutePublications";
 import { lastSeenAtToMillis } from "../../firebase/converters";
-import type { RouteUserLabelLookup } from "../routeIdentityPort";
+import type { RouteUserLabelFormatter, RouteUserLabelLookup } from "../routeIdentityPort";
 import { getDistanceMeters, type LineStringGeometry, type LngLat } from "../../geo/geo";
 import { boundsFromLineStringGeometry as boundsFromLineStringGeometryImpl } from "../../geo/bounds";
 import { computeRouteFingerprint } from "../routeFingerprint";
@@ -176,18 +178,33 @@ async function listPublicationSummariesWithFallback(
 }
 
 /**
- * 퍼블릭 카탈로그 — 요약 목록 `publicationListings`(G2), 없으면 `routePublications`.
+ * 퍼블릭 카탈로그 — 서버 스냅샷 1문서(2026-11-30) → 요약 목록 `publicationListings`(G2) → `routePublications`.
+ * `formatLabel` 을 주면 스냅샷에 담긴 이름 원천으로 표시 이름을 만들어 `users/{uid}` 개별 조회를 건너뛴다.
+ * 스냅샷에 원천이 없는 uid 만 `lookupUserLabels` 로 조회한다.
  */
 export async function listPublishedPublicCourses(
   lookupUserLabels: RouteUserLabelLookup,
   max = 40,
+  formatLabel?: RouteUserLabelFormatter,
 ): Promise<PublishedPublicCourseSummary[]> {
   const cap = Math.min(80, Math.max(1, max));
-  const pubs = await listPublicationSummariesWithFallback(cap);
+  const snapshot = formatLabel ? await loadPublicCatalogSnapshot(cap) : null;
+  const pubs: PublicationSummaryInput[] =
+    snapshot && snapshot.rows.length > 0
+      ? snapshot.rows.sort((a, b) => a.publicTitle.localeCompare(b.publicTitle, "ko"))
+      : await listPublicationSummariesWithFallback(cap);
   const rows = pubs.map(summaryFromPublication);
-  const labelByUid = await lookupUserLabels(
-    rows.map((r) => r.applicantUid).filter((uid): uid is string => Boolean(uid)),
-  );
+  const labelByUid = new Map<string, string>();
+  const missing: string[] = [];
+  for (const uid of rows.map((r) => r.applicantUid).filter((u): u is string => Boolean(u))) {
+    if (labelByUid.has(uid)) continue;
+    const source = snapshot?.labelSources.get(uid);
+    if (formatLabel && snapshot && snapshot.labelSources.has(uid)) labelByUid.set(uid, formatLabel(uid, source ?? null));
+    else missing.push(uid);
+  }
+  if (missing.length > 0) {
+    for (const [uid, label] of await lookupUserLabels(missing)) labelByUid.set(uid, label);
+  }
   return rows.map((r) => ({
     ...r,
     publisherNickname: r.applicantUid
@@ -283,6 +300,16 @@ export function getBasicHubCoursePayload(courseId: string): CourseRoutePayload {
   };
 }
 
+/**
+ * 공개 지문 조회 — **청크 키 in-flight 공유**.
+ *
+ * 왜 (2026-11-30 · 07-entry-read-task B) —
+ * 「공개 코스」 탭과 「내 경로」 탭이 같은 지문 목록을 물으면 같은 쿼리가 두 번 서버를 친다.
+ * 같은 청크의 조회는 **동시에** 시작하면 하나가 되게 한다.
+ * 끝난 요청은 지운다 — 새 공개가 올라온 뒤의 재조회가 막히면 안 된다.
+ */
+const publishedFingerprintInflight = createKeyedInflight<ReadonlySet<string>>();
+
 export async function findPublishedPublicFingerprintsAmong(
   candidates: readonly string[],
 ): Promise<Set<string>> {
@@ -293,17 +320,22 @@ export async function findPublishedPublicFingerprintsAmong(
   const chunkSize = 30;
   for (let i = 0; i < uniq.length; i += chunkSize) {
     const chunk = uniq.slice(i, i + chunkSize);
-    const qy = query(
-      collection(db, ROUTE_PUBLICATIONS_COLLECTION),
-      where("routeFingerprint", "in", chunk),
-      where("status", "==", "published"),
-      limit(chunkSize),
-    );
-    const snap = await getDocs(qy);
-    snap.forEach((docSnap) => {
-      const fp = (docSnap.data() as { routeFingerprint?: unknown }).routeFingerprint;
-      if (typeof fp === "string" && chunk.includes(fp)) out.add(fp);
+    const hit = await publishedFingerprintInflight.run(chunk.join(","), async () => {
+      const qy = query(
+        collection(db, ROUTE_PUBLICATIONS_COLLECTION),
+        where("routeFingerprint", "in", chunk),
+        where("status", "==", "published"),
+        limit(chunkSize),
+      );
+      const snap = await getDocs(qy);
+      const found = new Set<string>();
+      snap.forEach((docSnap) => {
+        const fp = (docSnap.data() as { routeFingerprint?: unknown }).routeFingerprint;
+        if (typeof fp === "string" && chunk.includes(fp)) found.add(fp);
+      });
+      return found;
     });
+    for (const fp of hit) out.add(fp);
   }
   return out;
 }

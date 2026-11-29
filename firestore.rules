@@ -600,6 +600,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    /** 공개 카탈로그 스냅샷(서버 생성, publicationListings 묶음). 읽기 공개·쓰기 Functions 전용. 2026-11-30 */
+    match /catalogSnapshots/{docId} {
+      allow read: if docId == 'publicationListings';
+      allow write: if false;
+    }
+
     match /publicationSessions/{publicationId}/members/{userId} {
       allow read: if isSignedIn() && isPublicationSharedPresenceAllowed(publicationId);
       allow create, update: if isSelfWriter(userId) && isPublicationSharedPresenceAllowed(publicationId)

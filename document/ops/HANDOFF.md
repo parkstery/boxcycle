@@ -2,28 +2,30 @@
 
 | 항목 | 값 |
 |---|---|
-| 담당 | **Codex** |
-| 갱신 | 11-29 Codex · 자원정책 첫구현 quick1799/0·실앱 결과0render 검증. 후속커밋묶음반영·미푸시·미배포. |
+| 담당 | **Claude Code**(11-30 Codex 토큰 소진 인계) |
+| 갱신 | 11-30 밀집표시 14 감리PASS(Claude). |
 | 브랜치 | `main2` · 지형 기본1배 |
 | 마지막 배포 | 11-29 Hosting 코드 `0e56f947` · `77f21592` 포함, 운영 HTML/JS SHA 일치. |
 
 ## 진행 중
 
+11-30 접속 read: MiniMax 실측+중복제거 구현PASS, 접속봉우리 효과작음(에뮬레이터 빈 컬렉션). [09감리](20261119-firestore-read-audit/09-entry-read-review.md).
+TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·실앱E2E PASS). 공개목록 스냅샷 1문서(Functions·Rules·앱) 구현·검증 완료(fn307/0·emu8/8·quick1826/0·E2E). 다음: 커밋·푸시·배포(Functions2+Rules+Hosting) Chief 승인 대기, 배포 후 스케줄 1회 실행·콘솔 그래프 확인.
+
+11-30 밀집표시(5명+4열) 14 감리PASS(Claude, MiniMax구현): [15감리](20261111-rider15-app-integration/15-dense-newborn-review.md). 전용36/0·실앱E2E1 PASS. 남음: 6명 실앱·실폰 미확인, MapView 경로길이 재계산, ride-entry 정착render 간헐. 커밋/배포없음.
+
 표고터치보완완료(Codex): [기록](20261111-rider15-app-integration/20261129-elevation-touch.md). 표고탭 레일wake방지·숨긴레일자손터치차단. map264/0·build·lint PASS. 실폰미확인·미커밋/미배포.
 
-**11-29 자원정책 첫 구현 완료(Codex)**: Chief 측정선행금지·제안순실행지시. PC/폰표시30공통(60쿼리무시)·비주행예약취소/시작준비보존→UI좌표200ms계산→presence중복조회차단. 동일지도중심상태유지·도로망3소스/paint중복생략. 실제결과9~10render추적후해결.
-다음: [구현/실패이력/검증](20261111-rider15-app-integration/20261129-device-resource-strategy.md#실행-결과--11-29-codex). quick1799/0·build·의존방향·selector22·실앱E2E1 PASS(정착후1.5초render0/지도이동재개/전체주행조작), lint오류0기존경고10. 전체화면60초실측/실폰센서는미실행. UI/센서/저장/동기화보존·이번후속미커밋/미배포. 공용3지침에측정선행금지반영.
+**11-29 자원정책 첫 구현(Codex)**: Chief 측정선행금지·제안순실행지시. 표시30공통(60쿼리무시)·비주행예약취소/시작준비보존→UI좌표200ms→presence중복조회차단. [기록](20261111-rider15-app-integration/20261129-device-resource-strategy.md#실행-결과--11-29-codex). quick1799/0·build·의존방향·실앱E2E1 PASS. 전체화면60초실측/실폰미실행. UI/센서/저장/동기화보존·미커밋/미배포.
 
-기존커밋: 1cb21912(복구/표시절감)·691b7325(전략). Chief후속커밋지시로 이번자원/30fps/표고터치수정도커밋묶음에포함. 아래미커밋표기는검증당시기록. 푸시/배포없음.
+후속커밋: 1cb21912·691b7325·21c0a4d4(자원/주행제어/표고). 로컬3앞·미푸시/미배포. 아래미커밋표시는당시기록.
 
-**11-29 LAN 주행 종료 복구·공용지침 반영(Codex)**: Chief 종료눌러도계속주행 제보, pause FPS0확인. LAN HTTP에서 crypto.randomUUID미제공·getRandomValues제공 확인. 종료기록예외→idle미도달·가드잠김 수정: rideRecordId신규·종료/인터벌2훅·App재시도가드. UI유지. UUID호출은5월기존코드지만 LAN전체흐름 검증누락은Codex측.
-다음: [종료/공용지침 기록·명령·증거](20261111-rider15-app-integration/20261129-end-record-and-shared-guidance.md). 전용3·실앱E2E1(3·2·1/카메라/pause/resume/유효거리/수동종료/결과/시간정지)·직렬quick1793/0·build PASS, lint오류0기존경고6. 초기Functions실패/자동완주/낡은이름실패/quick1cancel은보고서보존. AGENTS/CLAUDE/상세에LAN하나·임의UI변경금지·전체주행흐름검증 동일반영·README상충안내정리. 현재주행탭의종료재시도→실폰/센서확인 남음. 커밋/푸시/배포없음.
+**11-29 LAN 주행 종료 복구·공용지침(Codex)**: 종료눌러도계속주행 제보·pause FPS0확인. LAN HTTP에서 crypto.randomUUID미제공 확인→종료기록예외→idle미도달 수정(rideRecordId신규·종료/인터벌2훅·App재시도가드). UI유지. [기록](20261111-rider15-app-integration/20261129-end-record-and-shared-guidance.md). 전용3·실앱E2E1(3·2·1/카메라/pause/resume/종료/결과)·quick1793/0·build PASS. LAN하나·임의UI변경금지·전체주행흐름검증 공용지침 반영. 종료재시도→실폰확인 남음. 커밋/푸시/배포없음.
 
 11-29 시작/카메라복구는 [기록](20261111-rider15-app-integration/20261129-start-staging-regression.md): staging내부paused오판수정·E2E1·quick1790/0. 기존「pause완료」판정의시작검증누락/초기E2E실패보존. App은이후종료가드수정됨.
 11-29 pause표시중단·6명관측은 [기록](20261111-rider15-app-integration/20261129-six-rider-and-pause.md): quick1789/0·WebGL0tick/0render·resume29.27fps. PC16GB5명+폰1명·센서없는폰발열미체감·순간튐원인미확정. 데이터/동기화정책유지.
 
-**11-29 LAN 인증 해제 완료(Codex)**: Chief 지시로 boxcycle-dc2df Auth authorizedDomains에 192.168.219.107만 추가(7→8, 기존7개 보존). 필드한정PATCH·관리API 재조회 및 실제 앱 키/해당 LAN Origin의 SDK 설정API HTTP200·허용포함 PASS. 사용자 데이터/Rules/인증 공급자/앱코드 변경 없음. Google 로그인 완료 자체는 사용자 새로고침 후 확인.
-다음: 기존5000 서버 그대로, http://192.168.219.107:5000/?ridefps=30&fps=1 새로고침 후 로그인 재시도. 배포 불필요. [발열 기록의 LAN 인증 후속](20261111-rider15-app-integration/20261129-thermal-display.md#lan-인증-후속). 기존 발열 변경·two-view 미커밋 보존.
+**11-29 LAN 인증 해제(Codex)**: boxcycle-dc2df Auth authorizedDomains에 192.168.219.107만 추가(7→8, 기존7개 보존). 필드한정PATCH·관리API 재조회·LAN Origin SDK 설정API HTTP200 PASS. 사용자 데이터/Rules/인증/앱코드 변경 없음. [후속](20261111-rider15-app-integration/20261129-thermal-display.md#lan-인증-후속): 기존5000 서버 그대로 http://192.168.219.107:5000/?ridefps=30&fps=1 새로고침 후 로그인 재시도. 배포 불필요.
 
 11-29 발열1·2·3 기본 구현/검증은 [기록](20261111-rider15-app-integration/20261129-thermal-display.md). 모바일30fps·비가시중지·재그리기억제·화면LOD, quick1786/0·peer25·WebGL검증. 후속은 위시작/종료회귀기록우선. 운영미배포·기존two-view변경보존.
 

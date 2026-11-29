@@ -3,6 +3,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { resolveGeoRegion } from "./geoRegion/geoRegionData.js";
 import { publicationWriteAffectsListing } from "./publicationListingCore.js";
 import { recomputePublicationListing } from "./publicationListingStore.js";
+import { rebuildPublicCatalogSnapshot } from "./publicCatalogSnapshot.js";
 import { REGION } from "./region.js";
 
 /**
@@ -20,7 +21,9 @@ export const publicationListingOnPublicationWritten = onDocumentWritten(
     if (!publicationId) return;
     if (!publicationWriteAffectsListing(event.data?.before?.data(), event.data?.after?.data())) return;
     try {
-      await recomputePublicationListing(getFirestore(), publicationId, resolveGeoRegion);
+      const result = await recomputePublicationListing(getFirestore(), publicationId, resolveGeoRegion);
+      // 목록이 실제로 바뀐 경우만 카탈로그 스냅샷을 다시 묶는다(접속자 1 read 용).
+      if (result === "upserted" || result === "removed") await rebuildPublicCatalogSnapshot(getFirestore());
     } catch (e) {
       console.warn("[publicationListing] recompute failed", publicationId, e);
     }

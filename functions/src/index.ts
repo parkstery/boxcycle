@@ -568,3 +568,4 @@ export {
 } from "./openTrailListingProjection.js";
 export { openTrailListingsSweep } from "./openTrailListingsSweep.js";
 export { publicationListingOnPublicationWritten } from "./publicationListingProjection.js";
+export { publicCatalogSnapshotSweep } from "./publicCatalogSnapshot.js";

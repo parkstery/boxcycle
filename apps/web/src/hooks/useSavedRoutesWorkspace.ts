@@ -3,9 +3,8 @@ import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { assertCanPersistAppData, canPersistAppData } from "../lib/storage/clientPersistencePolicy";
 import {
-  backfillSavedRoutesExpiresAt,
   deleteSavedRouteFromFirestore,
-  loadSavedRoutesFromFirestore,
+  loadSavedRoutesFromFirestoreShared,
   migrateLocalRoutesToFirestore,
   promoteSavedRouteInFirestore,
   renameSavedRouteInFirestore,
@@ -121,7 +120,22 @@ export function useSavedRoutesWorkspace(options: UseSavedRoutesWorkspaceOptions)
   const [lastEndedWasAdhoc, setLastEndedWasAdhoc] = useState<LastEndedAdhocState | null>(null);
   /** 로드·백필 apply 가드 — 로그아웃 렌더 직후 effect cleanup 전 경합 방지 */
   const activeSavedRoutesUidRef = useRef<string | null>(user?.uid ?? null);
+  /**
+   * 마이그레이션(쓰기)에 쓰는 현재 user 객체 — 조회 effect 의 dep 에서는 뺀다.
+   *
+   * 왜 (2026-11-30 · 07-entry-read-task B) —
+   * 조회 대상은 uid 다. `user` **객체**를 dep 에 두면 같은 계정인데도 객체가 새로
+   * 만들어질 때마다 `savedRoutes` 50건 조회가 다시 서버를 친다.
+   */
+  const currentUserRef = useRef(user);
 
+  const uid = user?.uid ?? null;
+
+  /**
+   * uid 기준 in-flight 공유 — 같은 계정의 **동시** 조회는 서버를 한 번만 친다.
+   *
+   * 끝난 요청은 지운다 — 「저장·삭제 뒤의 갱신」이 막히면 안 된다.
+   */
   const clearLoadedRouteAndAdhoc = useCallback(() => {
     loadedSavedRouteIdRef.current = null;
     loadedSavedRouteNameRef.current = null;
@@ -139,31 +153,32 @@ export function useSavedRoutesWorkspace(options: UseSavedRoutesWorkspaceOptions)
   // 렌더 직후·passive effect 전에 uid 가드 동기화(로드 apply 경합 방지).
   useLayoutEffect(() => {
     activeSavedRoutesUidRef.current = user?.uid ?? null;
+    currentUserRef.current = user;
   }, [user]);
 
   useEffect(() => {
-    if (!configured || !user) {
+    if (!configured || !uid) {
       return;
     }
-    const uid = user.uid;
     let cancelled = false;
     const stillActive = () => !cancelled && activeSavedRoutesUidRef.current === uid;
     void (async () => {
       setSavedRoutesLoading(true);
       try {
+        const authUser = currentUserRef.current;
         const localPending = exportLocalRoutesForMigration();
         console.info(
-          `[savedRoutes] 마이그레이션·로드 시작 uid=${uid} isAnonymous=${user.isAnonymous} 로컬보류=${localPending.length}건`,
+          `[savedRoutes] 마이그레이션·로드 시작 uid=${uid} isAnonymous=${authUser?.isAnonymous} 로컬보류=${localPending.length}건`,
         );
-        if (localPending.length > 0) {
+        if (localPending.length > 0 && authUser) {
           await migrateLocalRoutesToFirestore({
             userId: uid,
-            authUser: user,
+            authUser,
             routes: localPending.map((r) => ({ ...r, userId: uid })),
           });
           clearSavedRoutesLocal();
         }
-        const rows = await loadSavedRoutesFromFirestore(uid, 50);
+        const rows = await loadSavedRoutesFromFirestoreShared(uid);
         if (stillActive()) setSavedRoutes(rows);
       } catch (e) {
         console.error("[savedRoutes] 로드/마이그레이션 실패 → localStorage 폴백", e);
@@ -174,25 +189,14 @@ export function useSavedRoutesWorkspace(options: UseSavedRoutesWorkspaceOptions)
           setSavedRoutesLoaded(true);
         }
       }
-      const backfillKey = `boxcycle_saved_routes_ttl_backfill_v1_${uid}`;
-      if (stillActive() && !localStorage.getItem(backfillKey)) {
-        try {
-          const result = await backfillSavedRoutesExpiresAt({ userId: uid });
-          console.info("[savedRoutes] expiresAt 백필 완료", result);
-          localStorage.setItem(backfillKey, new Date().toISOString());
-          if (result.updated > 0) {
-            const rows = await loadSavedRoutesFromFirestore(uid, 50);
-            if (stillActive()) setSavedRoutes(rows);
-          }
-        } catch (e) {
-          console.warn("[savedRoutes] expiresAt 백필 실패(다음 진입 시 재시도)", e);
-        }
-      }
+      // 2026-11-30: 접속 시 expiresAt 일회성 백필(최대 500건 검사) 제거.
+      //   05-13 도입 이관 작업이며 이후 저장분은 생성 시 expiresAt 을 갖는다. 플래그가 기기별이라
+      //   새 브라우저·Guest 접속마다 다시 읽어 접속 read 봉우리를 키웠다. 남은 옛 문서는 TTL 미적용(보존)일 뿐 손실 없음.
     })();
     return () => {
       cancelled = true;
     };
-  }, [configured, user]);
+  }, [configured, uid]);
 
   const handleSaveCurrentRoute = useCallback(
     async (name: string, confirmUpdate = false) => {

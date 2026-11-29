@@ -14,6 +14,7 @@ import {
   where,
 } from "firebase/firestore";
 import { getFirebaseFirestore } from "../../firebase/app";
+import { createKeyedInflight } from "../../firebase/readInflight";
 import {
   clampProgressRatio,
   preserveDedupedSavedRouteState,
@@ -592,6 +593,27 @@ export async function loadSavedRoutesFromFirestore(
   return out;
 }
 
+/**
+ * 저장 경로 목록 조회 — **uid 기준 in-flight 공유**.
+ *
+ * 왜 (2026-11-30 · 07-entry-read-task B) —
+ * 접속 시 read 봉우리는 같은 경로의 중복 조회에서 생긴다. 같은 계정·같은 조건의
+ * 조회가 **동시에** 시작하면 서버를 한 번만 치게 한다.
+ *
+ * ⚠️ 끝난 요청은 지운다 — 「저장·삭제 뒤의 정당한 갱신」이 막히면 안 된다.
+ *    TTL 백필 뒤의 재조회는 **공유하지 않는다**(백필이 서버 문서를 바꿨다).
+ */
+const savedRoutesListInflight = createKeyedInflight<SavedRoute[]>();
+
+export function loadSavedRoutesFromFirestoreShared(
+  userId: string,
+  limitCount = 50,
+): Promise<SavedRoute[]> {
+  return savedRoutesListInflight.run(userId, () =>
+    loadSavedRoutesFromFirestore(userId, limitCount),
+  );
+}
+
 export async function renameSavedRouteInFirestore(
   userId: string,
   routeId: string,
@@ -610,57 +632,6 @@ export async function renameSavedRouteInFirestore(
 export async function deleteSavedRouteFromFirestore(routeId: string): Promise<void> {
   const db = getFirebaseFirestore();
   await deleteDoc(doc(db, SAVED_ROUTES_COLLECTION, routeId));
-}
-
-/**
- * 기존 문서에 expiresAt 필드를 일회성으로 백필.
- * - completed === 1 인 문서 → 건너뜀(영구 보존)
- * - 이미 expiresAt 이 있는 문서 → 건너뜀
- * - 그 외 → 「지금 + 7일」 로 설정(이미 만든 경로에도 7일 유예를 새로 부여)
- *
- * 필드가 한 번이라도 채워지면 Firebase Console TTL 설정 UI 에서
- * `savedRoutes.expiresAt` 으로 인식·등록 가능해진다.
- * 호출자(App.tsx)가 사용자별 localStorage 플래그로 중복 실행을 막는다.
- */
-export async function backfillSavedRoutesExpiresAt(input: {
-  userId: string;
-}): Promise<{ scanned: number; updated: number; skipped: number; failed: number }> {
-  const db = getFirebaseFirestore();
-  const q = query(
-    collection(db, SAVED_ROUTES_COLLECTION),
-    where("userId", "==", input.userId),
-    limit(500),
-  );
-  const snap = await getDocs(q);
-  let updated = 0;
-  let skipped = 0;
-  let failed = 0;
-  for (const d of snap.docs) {
-    const data = d.data() as Partial<SavedRouteDoc>;
-    if (data.completed === 1) {
-      skipped++;
-      continue;
-    }
-    if (data.expiresAt instanceof Timestamp) {
-      skipped++;
-      continue;
-    }
-    const expiresAtDate = new Date(Date.now() + SAVED_ROUTE_EXPIRY_MS);
-    try {
-      await updateDoc(doc(db, SAVED_ROUTES_COLLECTION, d.id), {
-        userId: input.userId,
-        completed: data.completed === 1 ? 1 : 0,
-        completedAt: data.completedAt ?? null,
-        expiresAt: Timestamp.fromDate(expiresAtDate),
-        lastRideId: typeof data.lastRideId === "string" ? data.lastRideId : null,
-        updatedAt: serverTimestamp(),
-      });
-      updated++;
-    } catch {
-      failed++;
-    }
-  }
-  return { scanned: snap.size, updated, skipped, failed };
 }
 
 /**

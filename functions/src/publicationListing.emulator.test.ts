@@ -15,6 +15,7 @@ import { geoQuadkeyAt } from "./geoRegion/geoRegionCore.js";
 import { resolveGeoRegion } from "./geoRegion/geoRegionData.js";
 import { PUBLICATION_LISTINGS_COLLECTION, ROUTE_PUBLICATIONS_COLLECTION } from "./publicationListingCore.js";
 import { recomputePublicationListing } from "./publicationListingStore.js";
+import { CATALOG_SNAPSHOTS_COLLECTION, PUBLIC_CATALOG_SNAPSHOT_DOC, rebuildPublicCatalogSnapshot } from "./publicCatalogSnapshot.js";
 import { OPEN_TRAIL_LISTINGS_COLLECTION, recomputeOpenTrailListing } from "./openTrailListingCore.js";
 
 const PROJECT_ID = "boxcycle-dc2df";
@@ -132,5 +133,31 @@ describe("publicationListings 에뮬레이터", () => {
     assert.equal(write.status, 403, await write.text());
     const del = await fetch(`${base}/paris`, { method: "DELETE" });
     assert.equal(del.status, 403, await del.text());
+  });
+  it("카탈로그 스냅샷: 공개 목록 최근순 + 등록자 이름 원천, 1문서", async () => {
+    await db.collection("users").doc("u1").set({ nickname: "Rider One", displayName: "R1" });
+    const n = await rebuildPublicCatalogSnapshot(db);
+    const snap = await db.collection(CATALOG_SNAPSHOTS_COLLECTION).doc(PUBLIC_CATALOG_SNAPSHOT_DOC).get();
+    const data = snap.data() as { schemaVersion: number; rows: Record<string, unknown>[] };
+    const live = await listings().orderBy("createdAt", "desc").limit(80).get();
+    assert.equal(data.schemaVersion, 1);
+    assert.equal(n, live.size);
+    assert.deepEqual(data.rows.map((r) => r.publicationId), ids(live));
+    assert.deepEqual(data.rows[0]!.publisherLabel, { nickname: "Rider One", displayName: "R1" });
+    assert.ok(data.rows.every((r) => r.status === "published" && typeof r.publicTitle === "string"));
+  });
+
+  it("카탈로그 스냅샷 Rules: 로그인 없이 읽기 허용, 다른 문서·쓰기 거부", async () => {
+    const base = `http://${FS_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/${CATALOG_SNAPSHOTS_COLLECTION}`;
+    const read = await fetch(`${base}/${PUBLIC_CATALOG_SNAPSHOT_DOC}`);
+    assert.equal(read.status, 200, await read.text());
+    const other = await fetch(`${base}/other`);
+    assert.equal(other.status, 403, await other.text());
+    const write = await fetch(`${base}/${PUBLIC_CATALOG_SNAPSHOT_DOC}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fields: { schemaVersion: { integerValue: "1" } } }),
+    });
+    assert.equal(write.status, 403, await write.text());
   });
 });

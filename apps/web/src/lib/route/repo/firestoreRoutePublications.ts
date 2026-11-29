@@ -18,6 +18,10 @@ import type { RouteProfile } from "../../../services/mapboxDirections";
 export const ROUTE_PUBLICATIONS_COLLECTION = "routePublications";
 /** 서버 트리거가 published Publication 을 좌표 없이 투영한 요약 목록(G2, functions/src/publicationListingCore.ts) */
 const PUBLICATION_LISTINGS_COLLECTION = "publicationListings";
+/** 서버(Functions `publicCatalogSnapshot.ts`)가 묶어 두는 카탈로그 문서 — 접속자 1 read. */
+const CATALOG_SNAPSHOTS_COLLECTION = "catalogSnapshots";
+const PUBLIC_CATALOG_SNAPSHOT_DOC = "publicationListings";
+const PUBLIC_CATALOG_SNAPSHOT_SCHEMA = 1;
 
 export type RoutePublicationStatus = "published" | "archived";
 
@@ -236,6 +240,55 @@ export async function listPublishedPublicationListings(
     if (row) rows.push(row);
   }
   return rows;
+}
+
+export type PublisherLabelSource = { nickname: string | null; displayName: string | null };
+
+/**
+ * 카탈로그 스냅샷 1문서 읽기(2026-11-30 접속 read 봉우리). 목록 50문서 + 등록자 N문서 대신 1 read.
+ * 문서가 없거나·형식이 다르거나·읽기 실패면 `null` — 호출부가 기존 목록 쿼리로 돌아간다.
+ * 행 순서는 서버가 `createdAt desc` 로 맞춘다(`listPublishedPublicationListings` 와 같은 순서).
+ */
+export async function loadPublicCatalogSnapshot(max = 50): Promise<{
+  rows: RoutePublicationSummaryRow[];
+  labelSources: Map<string, PublisherLabelSource | null>;
+} | null> {
+  noteVisibilityOneShot("catalogSnapshot");
+  try {
+    const snap = await getDoc(doc(getFirebaseFirestore(), CATALOG_SNAPSHOTS_COLLECTION, PUBLIC_CATALOG_SNAPSHOT_DOC));
+    if (!snap.exists()) return null;
+    const data = snap.data() as Record<string, unknown>;
+    if (data.schemaVersion !== PUBLIC_CATALOG_SNAPSHOT_SCHEMA || !Array.isArray(data.rows)) return null;
+    const rows: RoutePublicationSummaryRow[] = [];
+    const labelSources = new Map<string, PublisherLabelSource | null>();
+    const cap = Math.min(80, Math.max(1, max));
+    for (const raw of data.rows as unknown[]) {
+      if (rows.length >= cap) break;
+      if (!raw || typeof raw !== "object") continue;
+      const rec = raw as Record<string, unknown>;
+      const id = typeof rec.publicationId === "string" ? rec.publicationId : "";
+      if (!id) continue;
+      const row = parsePublicationListingRow(id, rec);
+      if (!row) continue;
+      rows.push(row);
+      if (row.applicantUid) {
+        const lab = rec.publisherLabel as Record<string, unknown> | null | undefined;
+        labelSources.set(
+          row.applicantUid,
+          lab && typeof lab === "object"
+            ? {
+                nickname: typeof lab.nickname === "string" ? lab.nickname : null,
+                displayName: typeof lab.displayName === "string" ? lab.displayName : null,
+              }
+            : null,
+        );
+      }
+    }
+    return { rows, labelSources };
+  } catch (e) {
+    console.warn("[catalog] snapshot read failed, falling back to listings", e);
+    return null;
+  }
 }
 
 /** @deprecated shim — {@link findPublishedRoutePublicationById} (doc id = publicationId) */

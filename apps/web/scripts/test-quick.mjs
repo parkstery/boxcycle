@@ -49,7 +49,7 @@ const GROUPS = {
     "sensor-cadence",
   ],
   route: ["distance-auto-route", "quick-interval", "route-token", "geo"],
-  map: ["map", "focus-read-spike"],
+  map: ["map", "focus-read-spike", "entry-read-audit"],
   peer: ["peer-sync", "trail"],
   meters: ["traffic", "s42", "s43"],
   tools: ["e2e", ".", "tools"],

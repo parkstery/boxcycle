@@ -57,7 +57,7 @@ test('actual history and entry hooks prefer latest endpoint without geolocation,
  const server=await createServer({cacheDir:(process.env.TEMP||"/tmp")+"/vite-quick-"+process.pid+"-"+Math.random().toString(36).slice(2),logLevel:'error',server:{host:'127.0.0.1',port:0},plugins:[{
   name:'last-ride-entry',enforce:'pre',
   resolveId(id){if(id==='/last-entry.js')return '\0last-entry';if(id.endsWith('/repo/firestoreRides'))return '\0history-mock';},
-  load(id){if(id==='\0last-entry')return fixture;if(id==='\0history-mock')return `export function loadRecentRideSessionsFromFirestore(){return new Promise(resolve=>{window.historyReads=(window.historyReads||0)+1;window.resolveHistory=resolve;});} export async function backfillRideSessionsToFirestore(){}`;},
+  load(id){if(id==='\0last-entry')return fixture;if(id==='\0history-mock')return `export function loadRecentRideSessionsFromFirestore(){return new Promise(resolve=>{window.historyReads=(window.historyReads||0)+1;window.resolveHistory=resolve;});} export function loadRecentRideSessionsShared(){return loadRecentRideSessionsFromFirestore();} export async function backfillRideSessionsToFirestore(){}`;},
   configureServer(s){s.middlewares.use(async(req,res,next)=>{
    if(req.url!=='/last-entry')return next();
    res.setHeader('Content-Type','text/html');res.end(await s.transformIndexHtml('/last-entry','<html><body><div id="root"></div><script type="module" src="/last-entry.js"></script></body></html>'));

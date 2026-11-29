@@ -25,6 +25,8 @@ export type VisibilityOneShotPath =
   | "activityWorldRouteActivityGetDoc"
   | "catalogPublications"
   | "catalogLabels"
+  /** 카탈로그 스냅샷 1문서 getDoc (2026-11-30) */
+  | "catalogSnapshot"
   | "routeGeometryGapFill";
 
 export type VisibilityListenerMeter = {
@@ -68,6 +70,7 @@ const ONE_SHOT_PATHS: readonly VisibilityOneShotPath[] = [
   "activityWorldRouteActivityGetDoc",
   "catalogPublications",
   "catalogLabels",
+  "catalogSnapshot",
   "routeGeometryGapFill",
 ] as const;
 
@@ -106,7 +109,7 @@ function emptyOneShots(): Record<VisibilityOneShotPath, number> {
     activityWorldBatchInvocation: 0,
     activityWorldRouteActivityGetDoc: 0,
     catalogPublications: 0,
-    catalogLabels: 0,
+    catalogLabels: 0, catalogSnapshot: 0,
     routeGeometryGapFill: 0,
   };
 }

@@ -14,7 +14,7 @@ import {
   type PublishedPublicCourseSummary,
 } from "../lib/route/repo/firestoreCourses";
 import type { LineStringGeometry, LngLat } from "../lib/geo/geo";
-import { getUserPublicLabelsByUid } from "../lib/identity/repo/firestoreUser";
+import { formatUserPublicLabel, getUserPublicLabelsByUid } from "../lib/identity/repo/firestoreUser";
 import {
   createInflightDeduper,
   decidePublishedCatalogRefresh,
@@ -133,7 +133,7 @@ export function usePublicationCatalogHub(options: UsePublicationCatalogHubOption
          * 동시 자동 refresh 는 in-flight 하나로 합친다.
          */
         const rows = await catalogInflightRef.current.run(() =>
-          listPublishedPublicCourses(getUserPublicLabelsByUid, 50),
+          listPublishedPublicCourses(getUserPublicLabelsByUid, 50, formatUserPublicLabel),
         );
         catalogLastSuccessAtMsRef.current = Date.now();
         setPublishedPublicCourses(rows);
@@ -165,20 +165,46 @@ export function usePublicationCatalogHub(options: UsePublicationCatalogHubOption
     ReadonlySet<string>
   >(() => new Set());
 
+  /**
+   * 지문 조회 effect 의 **입력 키** — 배열 identity 가 아니라 내용이다.
+   *
+   * 왜 (2026-11-30 · 07-entry-read-task B) —
+   * 옛 deps 는 `savedRoutes`·`publishedPublicCourses`·`pendingPublicRouteIds` 의
+   * **배열 identity** 였다. 내용이 같아도 새 배열이 오면 effect 가 다시 돌며
+   * 같은 `routePublications` 지문 쿼리를 서버에 다시 친다. 내용 키로 바꾸면
+   * 「실제로 바뀐 것」으로만 다시 돈다 — 결과는 같고 조회는 줄어든다.
+   */
+  const publishedFingerprintCandidates = useMemo(
+    () =>
+      savedRoutes
+        .filter((r) => r.completed === 1)
+        .map((r) =>
+          fingerprintFromCanonicalSync(
+            encodeCanonicalRouteGeometryProfile(r.geometry, r.profile),
+          ),
+        ),
+    [savedRoutes],
+  );
+  const fingerprintCandidatesKey = useMemo(
+    () => [...new Set(publishedFingerprintCandidates)].sort().join(","),
+    [publishedFingerprintCandidates],
+  );
+  const publishedCatalogKey = useMemo(
+    () => publishedPublicCourses.map((c) => c.id).sort().join(","),
+    [publishedPublicCourses],
+  );
+  const pendingPublicRouteIdsKey = useMemo(
+    () => [...pendingPublicRouteIds].sort().join(","),
+    [pendingPublicRouteIds],
+  );
+
   useEffect(() => {
     let cancelled = false;
     if (!configured || !user) {
       setPublishedPublicRouteFingerprints(new Set());
       return;
     }
-    const fps = savedRoutes
-      .filter((r) => r.completed === 1)
-      .map((r) =>
-        fingerprintFromCanonicalSync(
-          encodeCanonicalRouteGeometryProfile(r.geometry, r.profile),
-        ),
-      );
-    void findPublishedPublicFingerprintsAmong(fps)
+    void findPublishedPublicFingerprintsAmong(publishedFingerprintCandidates)
       .then((hit) => {
         if (!cancelled) setPublishedPublicRouteFingerprints(hit);
       })
@@ -188,7 +214,14 @@ export function usePublicationCatalogHub(options: UsePublicationCatalogHubOption
     return () => {
       cancelled = true;
     };
-  }, [configured, user, savedRoutes, publishedPublicCourses, pendingPublicRouteIds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 입력은 아래 내용 키로 대표한다(배열 identity 는 의도적으로 제외).
+  }, [
+    configured,
+    user?.uid,
+    fingerprintCandidatesKey,
+    publishedCatalogKey,
+    pendingPublicRouteIdsKey,
+  ]);
 
   useEffect(() => {
     if (!user) {
