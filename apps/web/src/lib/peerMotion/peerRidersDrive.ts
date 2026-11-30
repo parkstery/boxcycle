@@ -2,6 +2,9 @@ import type { LineStringGeometry, LngLat } from "../geo/geo";
 import { lineStringLengthMeters } from "../geo/geo";
 import { getPeerMotionRegistry, type PeerMotionRegistry } from "./index";
 import { getPeerSyncSelfDistM } from "./peerSyncDebug";
+import { publishCompanionDistances } from "./companionDistanceStore";
+
+let lastCompanionDistanceAt = -Infinity;
 
 /** DEV 전용 — self distM 과 peer distM 을 한 줄 평문으로 (펼치지 않아도 보이게) */
 let peerDriveDevLogAt = 0;
@@ -57,6 +60,8 @@ export function stepPeerDriveAndBuildGeoJson(
      * 0 이면 경로 선 위·구간 방위 — peerMotion 이 rider 모듈을 직접 보지 않게 호출부가 넘긴다.
      */
     headingHalfSpanM?: number;
+    /** 주행 중 본인 표시 거리. null이면 HUD를 비우고, 생략하면 거리를 갱신하지 않는다. */
+    companionSelfDistM?: number | null;
   },
 ): {
   type: "FeatureCollection";
@@ -76,6 +81,13 @@ export function stepPeerDriveAndBuildGeoJson(
   const registry = getPeerMotionRegistry();
   registry.pruneInactive(nowMs);
   registry.step(dtSec, routeGeometry, nowMs);
+  const selfDistM = opts?.companionSelfDistM;
+  if (selfDistM !== undefined && nowMs - lastCompanionDistanceAt >= 500) {
+    lastCompanionDistanceAt = nowMs;
+    publishCompanionDistances(selfDistM != null && Number.isFinite(selfDistM)
+      ? registry.nearestCompanionDistances(selfDistM, nowMs)
+      : null);
+  }
   // 길이는 **DEV 로그가 실제로 찍을 때만** 잰다 — 인자로 넘기면 운영에서도 매 프레임 O(n) 이 돈다.
   peerDriveDevLog(registry, nowMs, () => (routeGeometry ? lineStringLengthMeters(routeGeometry) : 0));
   if (opts?.buildFeatures === false) return { type: "FeatureCollection", features: [] };

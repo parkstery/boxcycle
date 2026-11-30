@@ -20,6 +20,7 @@ import { CameraViewMenu } from "./CameraViewMenu";
 import { CadenceMetricCell, type CadenceChipBinding } from "./CadenceHudChip";
 import { sensorChipSlot } from "../../lib/route/sensorChipSlot";
 import "./MapHud.css";
+import "./CompanionDistanceLine.css";
 import "./MapToolbar.css";
 import "./CameraViewMenu.css";
 import "./CloudMapControls.css";

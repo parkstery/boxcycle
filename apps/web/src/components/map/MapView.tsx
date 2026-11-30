@@ -2752,7 +2752,6 @@ export function MapView({
       };
       return features;
     };
-    let lastCompanionDistanceAt = -Infinity;
     const tickBody = (now: number) => {
       const tickClock = openFrameBreakdownTick();
       try {
@@ -2773,9 +2772,7 @@ export function MapView({
       const sampled = sampleFn?.(epochMs) ?? liveLngLatRef.current;
       const prevForBearing = prevLiveForBearingRef.current;
       const routeForDisplay = routeGeometryRef.current;
-      const distForDisplay = sampled && routeForDisplay
-        ? (sampleLiveDistMRef.current?.(epochMs) ?? null)
-        : null;
+      const distForDisplay = sampled && routeForDisplay ? (sampleLiveDistMRef.current?.(epochMs) ?? null) : null;
       if (sampled) {
         const displayLl =
           routeForDisplay && distForDisplay != null
@@ -2829,7 +2826,7 @@ export function MapView({
         );
       }
       tickClock?.mark("self");
-
+      const companionSelfDistM = liveRiderMotionRef.current?.sessionStatus === "running" ? distForDisplay : undefined;
       const showPeerSprites = mapZoomRef.current > MAP_PEER_SPRITE_MIN_ZOOM;
       /*
        * 2026-09-27 — 종전에는 계산을 다 하고 결과만 버렸다(`showPeerSprites ? fc : EMPTY`).
@@ -2842,14 +2839,8 @@ export function MapView({
         getBearing,
         routeGeometryRef.current,
         epochMs,
-        { buildFeatures: showPeerSprites, headingHalfSpanM: RIDER_CURVE_HALF_SPAN_M },
+        { buildFeatures: showPeerSprites, headingHalfSpanM: RIDER_CURVE_HALF_SPAN_M, companionSelfDistM },
       );
-      if (liveRiderMotionRef.current?.sessionStatus === "running" && now - lastCompanionDistanceAt >= 500) {
-        lastCompanionDistanceAt = now;
-        publishCompanionDistances(distForDisplay != null && Number.isFinite(distForDisplay)
-          ? getPeerMotionRegistry().nearestCompanionDistances(distForDisplay, epochMs)
-          : null);
-      }
       tickClock?.mark("peer");
       const pacerFeatures = stepPacersForFrame(dt, showPeerSprites, epochMs);
       tickClock?.mark("pacer");
