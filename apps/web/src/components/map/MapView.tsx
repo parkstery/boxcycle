@@ -617,6 +617,7 @@ export function MapView({
   const liveRiderNametagRef = useRef(liveRiderNametag);
   const liveRiderUidRef = useRef(liveRiderUid);
   const passingMotionRef = useRef(new RiderPassingMotion());
+  const denseRouteRef = useRef<{ geometry: LineStringGeometry; lengthM: number } | null>(null);
   const popupRef = useRef<mapboxgl.Popup | null>(null);
   const mapShellRef = useRef<HTMLDivElement>(null);
   const routePickDockLayerRef = useRef<HTMLDivElement>(null);
@@ -2762,6 +2763,9 @@ export function MapView({
       lastTs = now;
       // Date.now() 와 같은 epoch 축. 표시 시계·거리 캐시·동행 step 이 이 값 하나를 쓴다.
       const epochMs = performance.timeOrigin + now;
+      // 카메라 tick 용 이번 프레임 self 위치(raw / 밀집 보정 후). 매 프레임 초기화.
+      let frameRawSelfLngLat: [number, number] | null = null;
+      let frameAppliedSelfLngLat: [number, number] | null = null;
 
       const sampleFn = sampleLiveLngLatRef.current;
       const sampled = sampleFn?.(epochMs) ?? liveLngLatRef.current;
@@ -2774,6 +2778,7 @@ export function MapView({
             ? (smoothedRoutePoint(routeForDisplay, distForDisplay, RIDER_CURVE_HALF_SPAN_M) ?? sampled)
             : sampled;
         liveLngLatRef.current = displayLl;
+        frameRawSelfLngLat = displayLl;
         if (liveMarkerRef.current && !RIDER_PROTOTYPE_IS_3D) {
           setMarkerLngLatIfChanged(liveMarkerRef.current, displayLl);
         }
@@ -2791,26 +2796,6 @@ export function MapView({
           prefersReducedMotionRef.current,
         );
         tickClock?.mark("self");
-        // 종료 hold·비주행: follow tick 금지 — App followMode 복원(left 등)이 카메라를 덮지 않게.
-        const session = liveRiderMotionRef.current?.sessionStatus;
-        const rideSessionLive = session === "running" || session === "paused";
-        if (rideSessionLive && !holdCameraAfterRideEndRef.current) {
-          tickRideCameraFollow(map, displayLl, {
-            followMode: followModeRef.current,
-            mapZoom: mapZoomRef.current,
-            rideCameraDistanceM: rideCameraDistanceMRef.current,
-            lockBaseHeading: lockBaseHeadingRef.current,
-            activeQuickCamera: activeQuickCameraRef.current,
-            spanFloorMode: rideCameraSpanFloorModeRef.current,
-            sessionStatus: session,
-            routeGeometry: routeGeometryRef.current,
-            prevLiveRef: prevLiveRef,
-            smooth: cameraSmoothRef.current,
-            suppressUntilMs: suppressCameraFollowUntilRef.current,
-            nowMs: now,
-          });
-        }
-        tickClock?.mark("camera");
         if (selfLocationMarkerRef.current) {
           const geoBearingDeg = resolveRiderBearingDeg(
             routeGeometryRef.current,
@@ -2940,8 +2925,15 @@ export function MapView({
         }
         publishOvertakeDisplayFrame(selfPathDistM, specs.find((spec) => spec.id === "live-self"), fc.features,
           (uid) => getPeerMotionRegistry().getOvertakeEvidence(uid, epochMs));
-        passingMotionRef.current.apply(specs, liveRiderUidRef.current, selfPathDistM, fc.features,
-          (uid) => getPeerMotionRegistry().getOvertakeEvidence(uid, epochMs)?.fresh === true, turnDt, markerFeatures);
+        const routeGeom = routeGeometryRef.current;
+        if (routeGeom && denseRouteRef.current?.geometry !== routeGeom) {
+          denseRouteRef.current = { geometry: routeGeom, lengthM: lineStringLengthMeters(routeGeom) };
+        }
+        const denseRoute = routeGeom ? (denseRouteRef.current ?? undefined) : undefined;
+        const denseApplied = passingMotionRef.current.apply(specs, liveRiderUidRef.current, selfPathDistM, fc.features,
+          (uid) => getPeerMotionRegistry().getOvertakeEvidence(uid, epochMs)?.fresh === true, turnDt, markerFeatures,
+          denseRoute);
+        frameAppliedSelfLngLat = denseApplied.selfLngLat;
         syncRideStartLine(map, rideStartStagingRef.current ? specs.find((spec) => spec.id === "live-self") ?? null : null);
         noteRiderJitterFrame(now, selfPathDistM, fc.features, pacerFeatures);
         tickClock?.mark("spec");
@@ -2957,6 +2949,22 @@ export function MapView({
           glbLiveNametagElRef,
         );
         tickClock?.mark("nametag");
+      }
+      // 밀집 보정 후 self(없으면 raw) 위치로 카메라 tick. 옵션·hold·session 조건은 기존 그대로.
+      {
+        const session = liveRiderMotionRef.current?.sessionStatus;
+        const rideSessionLive = session === "running" || session === "paused";
+        const cameraSelfLngLat = frameAppliedSelfLngLat ?? frameRawSelfLngLat;
+        if (rideSessionLive && !holdCameraAfterRideEndRef.current && cameraSelfLngLat) {
+          tickRideCameraFollow(map, cameraSelfLngLat, {
+            followMode: followModeRef.current, mapZoom: mapZoomRef.current,
+            rideCameraDistanceM: rideCameraDistanceMRef.current, lockBaseHeading: lockBaseHeadingRef.current,
+            activeQuickCamera: activeQuickCameraRef.current, spanFloorMode: rideCameraSpanFloorModeRef.current,
+            sessionStatus: session, routeGeometry: routeGeometryRef.current, prevLiveRef: prevLiveRef,
+            smooth: cameraSmoothRef.current, suppressUntilMs: suppressCameraFollowUntilRef.current, nowMs: now,
+          });
+        }
+        tickClock?.mark("camera");
       }
       syncPeerDomMarkers(map, markerFeatures, peerDomMarkersRef);
       if (didTurn) {
