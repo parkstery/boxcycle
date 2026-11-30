@@ -5,6 +5,46 @@ import { Rider15Rig } from "../../src/lib/riderPrototype/rider15Rig.ts";
 import { getRiderModelProfile } from "../../src/lib/riderPrototype/riderModelProfile.ts";
 import { attachRider15PaletteStubMaps, loadPreservedTestGlb } from "./rider-glb-test-loader.ts";
 
+test("Fighting_R은 왼손 접점과 페달 위상을 유지하며 오른손 주먹을 들었다가 Hoods로 돌아온다", async () => {
+  const gestures = await loadPreservedTestGlb("20261130-144134-e497c9cf", "rider-gestures.glb");
+  attachRider15PaletteStubMaps(gestures.scene);
+  const rig = new Rider15Rig(gestures, getRiderModelProfile("rider15"));
+  rig.installThumbClips(gestures.animations);
+  const duration = rig.getGestureDuration("fighting")!;
+  const node = (name: string) => rig.object.getObjectByName(name)!;
+  const mesh = node("P176_Rider_Morph") as import("three").Mesh;
+  const weight = (name: string) => mesh.morphTargetInfluences![mesh.morphTargetDictionary![name]];
+  try {
+    assert.ok(duration > 2.7 && duration < 2.8);
+    for (const phase of [0.15, 0.65]) {
+      rig.setThumbGesture(null, 0);
+      rig.setPhase(phase, phase);
+      rig.object.updateMatrixWorld(true);
+      const names = ["wrist_L", "hip_L", "hip_R", "knee_L", "knee_R", "crank", "wheel_front", "wheel_rear"];
+      const base = names.map((name) => node(name).matrixWorld.clone());
+      const right = node("wrist_R").matrixWorld.clone();
+      const leftGrip = weight("L_Fingers_Curl");
+      for (const elapsed of [0.3, 1.2, 2.4]) {
+        rig.setThumbGesture("fighting", elapsed);
+        rig.setPhase(phase, phase);
+        rig.object.updateMatrixWorld(true);
+        names.forEach((name, i) => assert.deepEqual(node(name).matrixWorld.elements, base[i].elements, name));
+        assert.equal(weight("L_Fingers_Curl"), leftGrip);
+      }
+      rig.setThumbGesture("fighting", 1.2);
+      rig.setPhase(phase, phase);
+      rig.object.updateMatrixWorld(true);
+      assert.ok(!node("wrist_R").matrixWorld.equals(right));
+      assert.ok(weight("Correct_Fighting_R_21") > 0.9);
+      rig.setThumbGesture("fighting", duration);
+      rig.setPhase(phase, phase);
+      rig.object.updateMatrixWorld(true);
+      assert.ok(node("wrist_R").matrixWorld.equals(right));
+      assert.equal(weight("Correct_Fighting_R_21"), 0);
+    }
+  } finally { rig.dispose(); }
+});
+
 test("좌우 엄지척은 팔을 움직이면서 다리·크랭크·바퀴 페달 위상을 보존한다", async () => {
   const id = "20261130-144134-e497c9cf";
   const gltf = await loadPreservedTestGlb(id);

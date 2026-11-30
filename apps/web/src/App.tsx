@@ -209,6 +209,7 @@ import { useAppMapHudControls } from "./app/useAppMapHudControls";
 import { useRideLeftPanels } from "./app/useRideLeftPanels";
 import { useAppRideInputReadiness } from "./app/useAppRideInputReadiness";
 import { useAutomaticRidePosture } from "./app/useAutomaticRidePosture";
+import { RideHalfwayCheer } from "./lib/riderPrototype/rideHalfwayCheer";
 import { computeAppHudValues } from "./app/appHudValues";
 import { getMapDebugPhase } from "./lib/debug/mapDebugPhase";
 import {
@@ -592,6 +593,12 @@ export default function App() {
     rpm: bleCrankRpm.crankRpm,
     speedKmh: rideMetrics.appliedSpeedKmh,
   });
+  const [halfwayCheer] = useState(() => new RideHalfwayCheer());
+  const rideDistanceM = rideMetrics.virtualDistanceMeters;
+  useLayoutEffect(() => {
+    halfwayCheer.update(rideStatus, routeDistanceMeters, sessionStartOffsetMeters, rideDistanceM, performance.now());
+  }, [halfwayCheer, rideStatus, routeDistanceMeters, sessionStartOffsetMeters, rideDistanceM]);
+  const readHalfwayCheer = useCallback((nowMs: number) => halfwayCheer.read(nowMs), [halfwayCheer]);
   const { enabled: pacerEnabled, setEnabled: setPacerEnabled } = usePacerPreference(user);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
   /** uid 切替 시 이전 계정 활동초·스냅샷이 남지 않게 렌더 중 ref 정렬 */
@@ -3252,6 +3259,7 @@ export default function App() {
                       speedKmh: rideStartStaging ? 0 : rideMetrics.appliedSpeedKmh,
                       crankRpmFromSensor: bleCrankRpm.crankRpm,
                       readRidePosture,
+                      readHalfwayCheer,
                     },
               liveRiderNametag: resolvedLiveRiderNametag,
               liveRiderUid: user?.uid,

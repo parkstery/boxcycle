@@ -102,7 +102,7 @@ export class Rider15Rig implements PreservedRiderHandle {
   private readonly gestureBones: { target: Object3D; sample: Object3D; base: Quaternion; basePos: Vector3; baseScale: Vector3 }[] = [];
   private gestureActions = new Map<RiderGestureKey, { action: AnimationAction; bones: ReadonlySet<string> }>();
   /** 손·팔 보정 모프(11-28). 같은 메시(동작 파일 모델)일 때만 짝이 생긴다. */
-  private readonly gestureMorphs: { target: number[]; sample: number[]; base: number[] }[] = [];
+  private readonly gestureMorphs: { target: number[]; sample: number[]; base: number[]; leftHand: ReadonlySet<number> }[] = [];
   private gestureSide: RiderGestureKey | null = null;
   private gestureElapsed = 0;
   private readonly gestureAcceptance = new Map<string, boolean>();
@@ -241,20 +241,28 @@ export class Rider15Rig implements PreservedRiderHandle {
     // 클립의 손·팔 보정 모프도 함께 쓴다. 주행 파일(rider.glb)은 보정 모프가 적어 개수가 다르면 짝을 만들지 않는다
     // (뼈만 적용 — 팔꿈치가 쪼그라든다). 레이어는 동작 파일이 오면 그 모델로 리그를 바꿔 끼운다.
     this.root.traverse((node) => {
-      const influences = (node as Mesh).morphTargetInfluences;
+      const mesh = node as Mesh;
+      const influences = mesh.morphTargetInfluences;
       if (!influences?.length) return;
       const sample = (this.gestureRoot!.getObjectByName(node.name) as Mesh | undefined)?.morphTargetInfluences;
-      if (sample && sample.length === influences.length) this.gestureMorphs.push({ target: influences, sample, base: [...influences] });
+      if (sample && sample.length === influences.length) {
+        const leftHand = new Set(Object.entries(mesh.morphTargetDictionary ?? {})
+          .filter(([name]) => name.startsWith("L_")).map(([, index]) => index));
+        this.gestureMorphs.push({ target: influences, sample, base: [...influences], leftHand });
+      }
     });
     const variants: [RiderGestureKey, string, boolean][] = [
       ["left", "LookThumb_Left", false], ["right", "LookThumb_Right", false],
       ["hi-left", "LookHi_Left", true], ["hi-right", "LookHi_Right", true],
+      ["fighting", "Fighting_R", false],
     ];
     let morphsUsed = false;
     for (const [key, clipName, withTorso] of variants) {
       const clip = clips.find((value) => value.name === clipName);
       if (!clip) continue;
-      const uses = (bone: string) => arms.test(bone) || (withTorso && torso.test(bone));
+      // 오른손으로 응원하는 동안 왼손과 상체는 Hoods의 핸들 접점을 유지한다.
+      const uses = (bone: string) => (arms.test(bone) && (key !== "fighting" || !bone.endsWith("_L")))
+        || (withTorso && torso.test(bone));
       const morphCount = this.gestureMorphs[0]?.base.length ?? 0;
       // 클립 모프 트랙의 키당 값 개수가 리그 메시 모프 개수와 같을 때만(같은 모델) 쓴다.
       const boneTrack = (name: string) => name.endsWith(".quaternion") || name.endsWith(".position") || name.endsWith(".scale");
@@ -267,6 +275,10 @@ export class Rider15Rig implements PreservedRiderHandle {
       this.gestureActions.set(key, { action, bones: new Set(tracks.filter((track) => boneTrack(track.name)).map((track) => track.name.split(".")[0])) });
     }
     if (!morphsUsed) this.gestureMorphs.length = 0;
+  }
+
+  getGestureDuration(key: RiderGestureKey): number | undefined {
+    return this.gestureActions.get(key)?.action.getClip().duration;
   }
 
   setThumbGesture(side: RiderGestureKey | null, elapsedSec: number, eventId?: string): void {
@@ -297,7 +309,12 @@ export class Rider15Rig implements PreservedRiderHandle {
       bone.target.position.lerp(bone.sample.position, weight);
       bone.target.scale.lerp(bone.sample.scale, weight);
     }
-    for (const morph of this.gestureMorphs) for (let i = 0; i < morph.base.length; i++) morph.target[i] = morph.base[i] + (morph.sample[i] - morph.base[i]) * weight;
+    for (const morph of this.gestureMorphs) {
+      for (let i = 0; i < morph.base.length; i++) {
+        if (this.gestureSide === "fighting" && morph.leftHand.has(i)) continue;
+        morph.target[i] = morph.base[i] + (morph.sample[i] - morph.base[i]) * weight;
+      }
+    }
   }
 
   setVisualKind(kind: RiderVisualKind): void {

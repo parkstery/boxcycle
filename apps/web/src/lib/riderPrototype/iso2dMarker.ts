@@ -1,4 +1,5 @@
 import type { RiderRidePosture } from "./riderRidePosture";
+import type { HalfwayCheer } from "./rideHalfwayCheer";
 import type { LngLat } from "../geo/geo";
 import type { RiderGlbPedalPose } from "../rider/riderGlbPedalPose";
 
@@ -99,4 +100,5 @@ export type RiderGlbModelSpec = {
    * 자전거가 미는 발의 반대쪽으로 최대 15° 기운다(모델 클립에 포함). 바뀌면 600 ms 동안 섞인다.
    */
   ridePosture?: RiderRidePosture;
+  halfwayCheer?: HalfwayCheer;
 };

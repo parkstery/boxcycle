@@ -211,7 +211,8 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     this.specs = specs.slice();
     this.riderRoot.visible = specs.length > 0;
     // 자세는 render에서만 푼다. setSpecs에서 첫 라이더를 중복 계산하지 않는다.
-    const animating = specs.some((spec) => currentThumbGesture(spec.id, nowMs) != null);
+    const animating = specs.some((spec) =>
+      currentThumbGesture(spec.id, nowMs) != null || spec.halfwayCheer?.isActive(nowMs));
     if (this.repaintGate.needsRepaint(specs, nowMs, animating) && !isMapCutKeyActive("riders")) {
       this.map?.triggerRepaint();
     }
@@ -323,10 +324,19 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
         cancelThumbGesture(spec.id);
         thumb = null;
       }
-      // 기존 인사 클립의 손 접점은 Hoods를 기준으로 한다.
-      if (rig.setRidePosture) rig.setRidePosture(this.ridePosture.update(spec.id, thumb ? undefined : spec.ridePosture, nowMs));
+      const cheer = spec.halfwayCheer;
+      if (thumb) cheer?.interruptPlayback();
+      const cheerDuration = animatePose && !thumb && cheer?.isActive(nowMs) ? rig.getGestureDuration?.("fighting") : undefined;
+      // 인사와 응원의 손 접점은 Hoods를 기준으로 한다.
+      const posture = rig.setRidePosture
+        ? this.ridePosture.update(spec.id, thumb || cheerDuration ? undefined : spec.ridePosture, nowMs)
+        : undefined;
+      if (posture) rig.setRidePosture?.(posture);
+      const hoodsReady = posture?.to === "Ride_Hoods" && posture.amount === 1;
+      const cheerElapsed = cheerDuration ? cheer?.sample(nowMs, hoodsReady, cheerDuration) : null;
       const gestureKey = thumb ? (thumb.kind === "hi" ? (`hi-${thumb.side}` as const) : thumb.side) : null;
-      rig.setThumbGesture?.(gestureKey, thumb ? (nowMs - thumb.startedAtMs) / 1000 : 0, thumb?.id);
+      if (cheerElapsed != null) rig.setThumbGesture?.("fighting", cheerElapsed);
+      else rig.setThumbGesture?.(gestureKey, thumb ? (nowMs - thumb.startedAtMs) / 1000 : 0, thumb?.id);
       if (animatePose) measureRiderPose(() => rig.setPhase(spec.phaseRev ?? 0, this.wheelMotion.get(spec.id)));
       // 공용 rig 1개와 LOD2 정적 메시. 본인은 줌, 동행은 화면 크기로 선택한다.
       const staticRider = this.lod2;

@@ -2871,8 +2871,7 @@ export function MapView({
             curveHeading ??
             resolveRiderBearingDeg(routeNow, live, prevForBearing);
           const motion = liveRiderMotionRef.current;
-          const speedNow = motion?.speedKmh ?? 0;
-          const selfSpeedMps = Math.max(0, speedNow / 3.6);
+          const selfSpeedMps = Math.max(0, (motion?.speedKmh ?? 0) / 3.6);
           const selfTurn = riderTurnRef.current.update(
             "live-self",
             targetHeadingDeg,
@@ -2881,7 +2880,7 @@ export function MapView({
             curveHeading != null ? RIDER_TURN_HEADING_TAU_ROUTE_S : RIDER_TURN_HEADING_TAU_S,
           );
           const pedalingRunning =
-            motion != null && motion.sessionStatus === "running" && speedNow > 0.35;
+            motion?.sessionStatus === "running" && motion.speedKmh > 0.35;
           if (pedalingRunning && !prefersReducedMotionRef.current) {
             const rpm = resolvePedalCrankRpm({
               speedKmh: motion.speedKmh,
@@ -2899,6 +2898,7 @@ export function MapView({
             leanDeg: selfTurn.leanDeg,
             speedMps: selfSpeedMps,
             ridePosture: motion?.sessionStatus === "running" ? motion.readRidePosture?.() : undefined,
+            halfwayCheer: !prefersReducedMotionRef.current && motion?.sessionStatus === "running" ? motion.readHalfwayCheer?.(now) : undefined,
           });
           turnLiveIds.push("live-self");
         }

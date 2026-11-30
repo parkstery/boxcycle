@@ -33,10 +33,10 @@ const FIXTURE_STEP_LNG = 0.00113
 const FIXTURE_LAT = 37.5
 const FIXTURE_START_LNG = 127.02
 
-function fixtureCoordinates(): [number, number][] {
+function fixtureCoordinates(lengthMultiplier = 1): [number, number][] {
   const out: [number, number][] = []
   for (let i = 0; i < FIXTURE_POINTS; i += 1) {
-    out.push([FIXTURE_START_LNG + i * FIXTURE_STEP_LNG, FIXTURE_LAT])
+    out.push([FIXTURE_START_LNG + i * FIXTURE_STEP_LNG * lengthMultiplier, FIXTURE_LAT])
   }
   return out
 }
@@ -82,8 +82,8 @@ const RC1_RESUME_READY_EVIDENCE_PATH = path.resolve(
 )
 
 /** 게스트 진입 카드 → 익명 인증 완료 */
-async function enterAsGuest(page: Page) {
-  await page.goto('/')
+async function enterAsGuest(page: Page, path = '/') {
+  await page.goto(path)
   await guestStart(page)
   await chooseColosseumIfNeeded(page, true)
   await expect(page.getByRole('dialog', { name: '어디에서 시작할까요?', exact: true })).toBeHidden()
@@ -137,8 +137,9 @@ async function seedSavedRoute(input: {
   name: string
   lastProgressRatio: number
   completed?: 0 | 1
+  lengthMultiplier?: number
 }): Promise<void> {
-  const coords = fixtureCoordinates()
+  const coords = fixtureCoordinates(input.lengthMultiplier)
   const nowIso = new Date().toISOString()
   const body = {
     fields: {
@@ -149,7 +150,7 @@ async function seedSavedRoute(input: {
       endLngLat: doubleArray(coords[coords.length - 1]!),
       geometryType: { stringValue: 'LineString' },
       geometryCoordsJson: { stringValue: JSON.stringify(coords) },
-      distanceMeters: { doubleValue: FIXTURE_LENGTH_M },
+      distanceMeters: { doubleValue: FIXTURE_LENGTH_M * (input.lengthMultiplier ?? 1) },
       durationSec: { doubleValue: 300 },
       source: { stringValue: 'web' },
       createdAt: { timestampValue: nowIso },
@@ -334,6 +335,75 @@ test.describe('다음 주행 · 이어 달리기', () => {
     // fake pk 환경에서 map.on('load') 가 발화되어 mapLoaded=true 가 되게 한다.
     // Auth / Firestore / Functions 에뮬레이터에는 영향 없음.
     await stubMapboxStyle(page)
+  })
+
+  test('rider15가 약 6km 경로를 이어 달려 절반을 통과할 때 파이팅을 한 번 재생한다', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 360 })
+    await enterAsGuest(page, '/?fps=1')
+    const name = '절반 응원 시험 경로'
+    await seedSavedRoute({
+      uid: await readGuestUid(page), routeId: `fixture-halfway-${Date.now()}`,
+      name, lastProgressRatio: 0.48, lengthMultiplier: 6,
+    })
+    await reloadAtDefaultLocation(page)
+    await page.addStyleTag({ content: '[data-fps-panel], [data-fps-panel] * { pointer-events: none !important; }' })
+    await prepareManualRideInput(page)
+    await loadSavedRouteFromMenu(page, name, '이어 달리기')
+    const resumeOptions = page.getByRole('button', { name: '이어 달리기 선택', exact: true })
+    if (await resumeOptions.isVisible()) await resumeOptions.click()
+    const resume = page.getByRole('radio', { name: /%부터/ })
+    if (await resume.isVisible()) await resume.check()
+    await page.evaluate(async () => {
+      const modulePath = '/src/lib/riderPrototype/rider15Rig.ts'
+      const { Rider15Rig } = await import(modulePath) as typeof import('../src/lib/riderPrototype/rider15Rig')
+      const proto = Rider15Rig.prototype
+      const setRidePosture = proto.setRidePosture
+      const setThumbGesture = proto.setThumbGesture
+      let posture = ''
+      let lastElapsed: number | null = null
+      const startPostures: string[] = []
+      const countdown: string[] = []
+      const observer = new MutationObserver(() => {
+        const step = document.querySelector('[aria-label="출발 카운트다운"]')?.textContent?.match(/[321]/)?.[0]
+        if (step && step !== countdown.at(-1)) countdown.push(step)
+        if (step === '1') observer.disconnect()
+      })
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true })
+      proto.setRidePosture = function (blend) {
+        posture = blend.amount === 1 ? blend.to : 'transition'
+        return setRidePosture.call(this, blend)
+      }
+      proto.setThumbGesture = function (key, elapsed, id) {
+        if (key === 'fighting') {
+          if (elapsed === 0 && lastElapsed !== 0) startPostures.push(posture)
+          lastElapsed = elapsed
+        }
+        return setThumbGesture.call(this, key, elapsed, id)
+      }
+      Object.assign(window, { readHalfwayCheer: () => ({ lastElapsed, startPostures, countdown }) })
+    })
+    const cheer = () => page.evaluate(() => Reflect.get(window, 'readHalfwayCheer')())
+    await page.getByRole('button', { name: '주행 시작', exact: true }).click()
+    await expect.poll(async () => (await cheer()).countdown, { timeout: 40_000 }).toEqual(['3', '2', '1'])
+    await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible({ timeout: 30_000 })
+    expect(await readHudCumulativeKm(page)).toBeGreaterThan(2.8)
+    expect((await cheer()).lastElapsed).toBeNull()
+    await expect.poll(async () => (await cheer()).lastElapsed ?? -1, { timeout: 45_000 }).toBeGreaterThan(2.4)
+    expect((await cheer()).startPostures).toEqual(['Ride_Hoods'])
+    await page.keyboard.press('Shift')
+    const camera = page.getByRole('group', { name: 'Quick Camera' }).locator('.camera-view-menu__trigger')
+    await camera.click()
+    await page.getByRole('menu', { name: '카메라 선택' }).locator('[data-camera-slot="3"]').click()
+    await expect(camera.locator('.camera-view-menu__item-num')).toHaveText('3')
+    await page.keyboard.press('Shift')
+    await page.getByRole('button', { name: '일시정지', exact: true }).click()
+    await expect(page.locator('.fps-panel__value')).toHaveText('정지', { timeout: 15_000 })
+    await page.getByRole('button', { name: '재개', exact: true }).click()
+    await expect.poll(async () => Number.parseFloat(await page.locator('.fps-panel__value').innerText()) || 0).toBeGreaterThan(0)
+    expect((await cheer()).startPostures).toEqual(['Ride_Hoods'])
+    await page.keyboard.press('Shift')
+    await page.getByRole('button', { name: '주행 종료', exact: true }).click()
+    await expect(page.getByRole('region', { name: '주행 결과', exact: true })).toBeVisible({ timeout: 20_000 })
   })
 
   // ── RC1: 이어달리기 e2e — reload 포함 전체 흐름 (원문 §6 C1 과 무관) ──
