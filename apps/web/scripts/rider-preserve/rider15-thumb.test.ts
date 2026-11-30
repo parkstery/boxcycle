@@ -1,9 +1,46 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AnimationMixer } from "three";
+import { AnimationMixer, Quaternion } from "three";
 import { Rider15Rig } from "../../src/lib/riderPrototype/rider15Rig.ts";
 import { getRiderModelProfile } from "../../src/lib/riderPrototype/riderModelProfile.ts";
 import { attachRider15PaletteStubMaps, loadPreservedTestGlb } from "./rider-glb-test-loader.ts";
+
+test("좌우 고개 돌리기는 각 주행 자세의 머리·목에만 회전을 더한다", async () => {
+  const gestures = await loadPreservedTestGlb("20261130-144134-e497c9cf", "rider-gestures.glb");
+  attachRider15PaletteStubMaps(gestures.scene);
+  const rig = new Rider15Rig(gestures, getRiderModelProfile("rider15"));
+  rig.installThumbClips(gestures.animations);
+  const node = (name: string) => rig.object.getObjectByName(name)!;
+  const mesh = node("P176_Rider_Morph") as import("three").Mesh;
+  const fixed = ["wrist_L", "wrist_R", "chest", "spine", "hip_L", "knee_R", "crank", "wheel_front", "wheel_rear"];
+  try {
+    for (const posture of ["Ride_Hoods", "Ride_Sprint", "Ride_Aero"] as const) {
+      rig.setRidePosture({ from: posture, to: posture, amount: 1 });
+      rig.setThumbGesture(null, 0);
+      rig.setPhase(0.35, 0.8);
+      rig.object.updateMatrixWorld(true);
+      const poses = fixed.map((name) => node(name).matrixWorld.elements.slice());
+      const morphs = [...mesh.morphTargetInfluences!];
+      const head = node("head").quaternion.clone();
+      for (const [key, clipName] of [["look-left", "Head_Left_45"], ["look-right", "Head_Right_45"]] as const) {
+        const clip = gestures.animations.find((animation) => animation.name === clipName)!;
+        const track = clip.tracks.find((candidate) => candidate.name === "head.quaternion")!;
+        const delta = new Quaternion().fromArray(track.values).invert()
+          .multiply(new Quaternion().fromArray(track.createInterpolant().evaluate(1.2)));
+        rig.setThumbGesture(key, 1.2);
+        rig.setPhase(0.35, 0.8);
+        rig.object.updateMatrixWorld(true);
+        assert.ok(node("head").quaternion.angleTo(head) > 0.1, clipName);
+        assert.ok(node("head").quaternion.angleTo(head.clone().multiply(delta)) < 1e-3, clipName);
+        fixed.forEach((name, index) => assert.deepEqual(node(name).matrixWorld.elements, poses[index], name));
+        assert.deepEqual(mesh.morphTargetInfluences, morphs);
+        rig.setThumbGesture(key, clip.duration);
+        rig.setPhase(0.35, 0.8);
+        assert.ok(node("head").quaternion.angleTo(head) < 1e-5);
+      }
+    }
+  } finally { rig.dispose(); }
+});
 
 test("Fighting_R은 왼손 접점과 페달 위상을 유지하며 오른손 주먹을 들었다가 Hoods로 돌아온다", async () => {
   const gestures = await loadPreservedTestGlb("20261130-144134-e497c9cf", "rider-gestures.glb");

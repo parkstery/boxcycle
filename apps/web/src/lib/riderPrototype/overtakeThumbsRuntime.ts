@@ -5,6 +5,7 @@ export type ThumbGesture = { id: string; side: "left" | "right"; kind?: "thumb" 
 const listeners = new Set<(frame: OvertakeFrame) => void>();
 const gestures = new Map<string, ThumbGesture>();
 let lastFrameMs = 0;
+let overtakeLook: { side: "left" | "right"; startedAtMs: number } | null = null;
 function publishOvertakeFrame(frame: OvertakeFrame): void {
   if (frame.nowMs - lastFrameMs < 100) return;
   lastFrameMs = frame.nowMs;
@@ -40,6 +41,17 @@ export function currentThumbGesture(riderId: string, nowMs: number): ThumbGestur
   if (nowMs - value.startedAtMs > 3000) { gestures.delete(riderId); return null; }
   return value;
 }
+
+export function playOvertakeLook(side: "left" | "right", nowMs: number): void {
+  if (!currentOvertakeLook(nowMs)) overtakeLook = { side, startedAtMs: nowMs };
+}
+
+export function currentOvertakeLook(nowMs: number): typeof overtakeLook {
+  if (overtakeLook && nowMs - overtakeLook.startedAtMs >= 3_000) overtakeLook = null;
+  return overtakeLook;
+}
+
+export function cancelOvertakeLook(): void { overtakeLook = null; }
 
 /**
  * 11-28 Chief: 엄지척·응답은 실제로 지나간 쪽을 향한다. 옆이격(RiderPassingMotion)이 매 프레임

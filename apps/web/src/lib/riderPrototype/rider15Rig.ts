@@ -23,6 +23,7 @@ import { tuneRider15HoodsClip } from "./rider15HoodsClip";
 
 /** rider14 리그와 같은 시각 속도 — 크랭크 1회전당 바퀴 3.2회전. */
 const WHEEL_REVOLUTIONS_PER_CRANK = 3.2;
+const IDENTITY_ROTATION = new Quaternion();
 const Z_AXIS = new Vector3(0, 0, 1);
 
 export type Rider15Gltf = {
@@ -100,7 +101,12 @@ export class Rider15Rig implements PreservedRiderHandle {
   /** 상체 동작 뼈. 회전뿐 아니라 위치·크기도 쓴다(11-28): 손목 보조 뼈(wristfix·elbow_volume)는 위치가, wrist 는 크기가 움직여
    * 손목 모양을 만든다. 회전만 쓰면 손목 살이 주행 자세 위치로 당겨져 기형이 된다(손목 주변 최대 49 mm). */
   private readonly gestureBones: { target: Object3D; sample: Object3D; base: Quaternion; basePos: Vector3; baseScale: Vector3 }[] = [];
-  private gestureActions = new Map<RiderGestureKey, { action: AnimationAction; bones: ReadonlySet<string> }>();
+  private gestureActions = new Map<RiderGestureKey, {
+    action: AnimationAction;
+    bones: ReadonlySet<string>;
+    lookRestInverse?: ReadonlyMap<string, Quaternion>;
+  }>();
+  private readonly lookRotation = new Quaternion();
   /** 손·팔 보정 모프(11-28). 같은 메시(동작 파일 모델)일 때만 짝이 생긴다. */
   private readonly gestureMorphs: { target: number[]; sample: number[]; base: number[]; leftHand: ReadonlySet<number> }[] = [];
   private gestureSide: RiderGestureKey | null = null;
@@ -255,24 +261,31 @@ export class Rider15Rig implements PreservedRiderHandle {
       ["left", "LookThumb_Left", false], ["right", "LookThumb_Right", false],
       ["hi-left", "LookHi_Left", true], ["hi-right", "LookHi_Right", true],
       ["fighting", "Fighting_R", false],
+      ["look-left", "Head_Left_45", false], ["look-right", "Head_Right_45", false],
     ];
     let morphsUsed = false;
     for (const [key, clipName, withTorso] of variants) {
       const clip = clips.find((value) => value.name === clipName);
       if (!clip) continue;
+      const look = key === "look-left" || key === "look-right";
       // 오른손으로 응원하는 동안 왼손과 상체는 Hoods의 핸들 접점을 유지한다.
       const uses = (bone: string) => (arms.test(bone) && (key !== "fighting" || !bone.endsWith("_L")))
         || (withTorso && torso.test(bone));
       const morphCount = this.gestureMorphs[0]?.base.length ?? 0;
       // 클립 모프 트랙의 키당 값 개수가 리그 메시 모프 개수와 같을 때만(같은 모델) 쓴다.
       const boneTrack = (name: string) => name.endsWith(".quaternion") || name.endsWith(".position") || name.endsWith(".scale");
-      const tracks = clip.tracks.filter((track) => (uses(track.name.split(".")[0]) && boneTrack(track.name))
-        || (morphCount > 0 && track.name.endsWith(".morphTargetInfluences") && track.values.length === track.times.length * morphCount));
+      const tracks = clip.tracks.filter((track) => look
+        ? track.name === "head.quaternion" || track.name === "neck.quaternion"
+        : (uses(track.name.split(".")[0]) && boneTrack(track.name))
+          || (morphCount > 0 && track.name.endsWith(".morphTargetInfluences") && track.values.length === track.times.length * morphCount));
       if (tracks.some((track) => track.name.endsWith(".morphTargetInfluences"))) morphsUsed = true;
       const filtered = clip.clone(); filtered.tracks = tracks;
       const action = this.gestureMixer.clipAction(filtered);
       action.play(); action.enabled = false;
-      this.gestureActions.set(key, { action, bones: new Set(tracks.filter((track) => boneTrack(track.name)).map((track) => track.name.split(".")[0])) });
+      const bones = new Set(tracks.filter((track) => boneTrack(track.name)).map((track) => track.name.split(".")[0]));
+      const lookRestInverse = look ? new Map(tracks.map((track) =>
+        [track.name.split(".")[0], new Quaternion().fromArray(track.values).invert()] as const)) : undefined;
+      this.gestureActions.set(key, { action, bones, lookRestInverse });
     }
     if (!morphsUsed) this.gestureMorphs.length = 0;
   }
@@ -305,10 +318,18 @@ export class Rider15Rig implements PreservedRiderHandle {
     // 이 동작이 움직이지 않는 뼈는 건드리지 않는다(샘플 루트의 정지 자세로 끌려가지 않게).
     for (const bone of this.gestureBones) {
       if (!selected.bones.has(bone.target.name)) continue;
+      const restInverse = selected.lookRestInverse?.get(bone.target.name);
+      if (restInverse) {
+        // Keep the animated riding pose and layer the clip's local rotation over it.
+        this.lookRotation.copy(restInverse).multiply(bone.sample.quaternion);
+        bone.target.quaternion.multiply(this.lookRotation.slerp(IDENTITY_ROTATION, 1 - weight));
+        continue;
+      }
       bone.target.quaternion.slerp(bone.sample.quaternion, weight);
       bone.target.position.lerp(bone.sample.position, weight);
       bone.target.scale.lerp(bone.sample.scale, weight);
     }
+    if (selected.lookRestInverse) return;
     for (const morph of this.gestureMorphs) {
       for (let i = 0; i < morph.base.length; i++) {
         if (this.gestureSide === "fighting" && morph.leftHand.has(i)) continue;

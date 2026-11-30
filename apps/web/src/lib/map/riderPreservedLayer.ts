@@ -1,5 +1,5 @@
 import type { CustomLayerInterface, Map as MapboxMap } from "mapbox-gl";
-import { cancelThumbGesture, currentThumbGesture } from "../riderPrototype/overtakeThumbsRuntime";
+import { cancelOvertakeLook, cancelThumbGesture, currentOvertakeLook, currentThumbGesture } from "../riderPrototype/overtakeThumbsRuntime";
 import { RiderWheelMotion } from "../riderPrototype/riderWheelMotion";
 import { moveLayerByRank, resolveBeforeIdByRank } from "./layerOrder";
 import {
@@ -212,7 +212,8 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     this.riderRoot.visible = specs.length > 0;
     // 자세는 render에서만 푼다. setSpecs에서 첫 라이더를 중복 계산하지 않는다.
     const animating = specs.some((spec) =>
-      currentThumbGesture(spec.id, nowMs) != null || spec.halfwayCheer?.isActive(nowMs));
+      currentThumbGesture(spec.id, nowMs) != null || spec.halfwayCheer?.isActive(nowMs)
+      || (spec.id === "live-self" && currentOvertakeLook(nowMs) != null));
     if (this.repaintGate.needsRepaint(specs, nowMs, animating) && !isMapCutKeyActive("riders")) {
       this.map?.triggerRepaint();
     }
@@ -335,7 +336,13 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
       const hoodsReady = posture?.to === "Ride_Hoods" && posture.amount === 1;
       const cheerElapsed = cheerDuration ? cheer?.sample(nowMs, hoodsReady, cheerDuration) : null;
       const gestureKey = thumb ? (thumb.kind === "hi" ? (`hi-${thumb.side}` as const) : thumb.side) : null;
+      let look = spec.id === "live-self" ? currentOvertakeLook(nowMs) : null;
+      if (look && (thumb || cheerDuration || !animatePose || Math.abs(spec.leanDeg ?? 0) >= 15)) {
+        cancelOvertakeLook();
+        look = null;
+      }
       if (cheerElapsed != null) rig.setThumbGesture?.("fighting", cheerElapsed);
+      else if (look) rig.setThumbGesture?.(`look-${look.side}`, (nowMs - look.startedAtMs) / 1000, `look-${look.startedAtMs}`);
       else rig.setThumbGesture?.(gestureKey, thumb ? (nowMs - thumb.startedAtMs) / 1000 : 0, thumb?.id);
       if (animatePose) measureRiderPose(() => rig.setPhase(spec.phaseRev ?? 0, this.wheelMotion.get(spec.id)));
       // 공용 rig 1개와 LOD2 정적 메시. 본인은 줌, 동행은 화면 크기로 선택한다.

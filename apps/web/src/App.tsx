@@ -209,6 +209,7 @@ import { useAppMapHudControls } from "./app/useAppMapHudControls";
 import { useRideLeftPanels } from "./app/useRideLeftPanels";
 import { useAppRideInputReadiness } from "./app/useAppRideInputReadiness";
 import { useAutomaticRidePosture } from "./app/useAutomaticRidePosture";
+import { useOvertakeLook } from "./app/useOvertakeLook";
 import { RideHalfwayCheer } from "./lib/riderPrototype/rideHalfwayCheer";
 import { computeAppHudValues } from "./app/appHudValues";
 import { getMapDebugPhase } from "./lib/debug/mapDebugPhase";
@@ -1037,6 +1038,7 @@ export default function App() {
   // 주행 중 네비(trailId)가 다른 Trail 을 가리켜도, 나는 menuTrailSanitizedId 에만 접속으로 표시돼야
   // "참여하지도 않은 Trail 에 접속자로 뜨는" 오염이 사라진다.
   const presenceTrailId = menuTrailSanitizedId;
+  useOvertakeLook(rideStatus, presenceTrailId, user?.uid);
   const trailSession = useTrailSession({
     user: user ?? undefined,
     trailId: presenceTrailId,
