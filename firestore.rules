@@ -602,7 +602,8 @@ service cloud.firestore {
 
     /** 공개 카탈로그 스냅샷(서버 생성, publicationListings 묶음). 읽기 공개·쓰기 Functions 전용. 2026-11-30 */
     match /catalogSnapshots/{docId} {
-      allow read: if docId == 'publicationListings';
+      allow read: if docId == 'publicationListings'
+        || (docId == 'routeActivity' && isSignedIn());
       allow write: if false;
     }
 

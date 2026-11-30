@@ -15,6 +15,7 @@ import { geoQuadkeyAt } from "./geoRegion/geoRegionCore.js";
 import { resolveGeoRegion } from "./geoRegion/geoRegionData.js";
 import { PUBLICATION_LISTINGS_COLLECTION, ROUTE_PUBLICATIONS_COLLECTION } from "./publicationListingCore.js";
 import { recomputePublicationListing } from "./publicationListingStore.js";
+import { mirrorRouteActivity, rebuildRouteActivitySnapshot, ROUTE_ACTIVITY_SNAPSHOT_DOC } from "./routeActivitySnapshot.js";
 import { CATALOG_SNAPSHOTS_COLLECTION, PUBLIC_CATALOG_SNAPSHOT_DOC, rebuildPublicCatalogSnapshot } from "./publicCatalogSnapshot.js";
 import { OPEN_TRAIL_LISTINGS_COLLECTION, recomputeOpenTrailListing } from "./openTrailListingCore.js";
 
@@ -159,5 +160,25 @@ describe("publicationListings 에뮬레이터", () => {
       body: JSON.stringify({ fields: { schemaVersion: { integerValue: "1" } } }),
     });
     assert.equal(write.status, 403, await write.text());
+  });
+  it("활동 스냅샷: 전체 생성 → 항목 교체·삭제는 그 항목만, 없으면 전체 생성", async () => {
+    const snapRef = db.collection(CATALOG_SNAPSHOTS_COLLECTION).doc(ROUTE_ACTIVITY_SNAPSHOT_DOC);
+    await snapRef.delete();
+    await db.collection("routeActivity").doc("pa").set({ activeRiderCount: 2, recentRideCount7d: 5 });
+    await db.collection("routeActivity").doc("pb").set({ activeRiderCount: 0, recentRideCount7d: 1 });
+    assert.equal(await mirrorRouteActivity(db, "pa", { activeRiderCount: 2, recentRideCount7d: 5 }), "rebuilt");
+    let items = (await snapRef.get()).data()!.items as Record<string, Record<string, unknown>>;
+    assert.deepEqual(Object.keys(items).sort(), ["pa", "pb"]);
+    assert.equal(await mirrorRouteActivity(db, "pa", { activeRiderCount: 7 }), "mirrored");
+    items = (await snapRef.get()).data()!.items as Record<string, Record<string, unknown>>;
+    assert.deepEqual(items.pa, { activeRiderCount: 7 }, "항목은 통째 교체(옛 필드 잔존 없음)");
+    assert.equal(items.pb!.recentRideCount7d, 1);
+    await mirrorRouteActivity(db, "pb", undefined);
+    items = (await snapRef.get()).data()!.items as Record<string, Record<string, unknown>>;
+    assert.deepEqual(Object.keys(items), ["pa"]);
+    assert.equal(await rebuildRouteActivitySnapshot(db), 2);
+    const base = `http://${FS_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/${CATALOG_SNAPSHOTS_COLLECTION}`;
+    const anon = await fetch(`${base}/${ROUTE_ACTIVITY_SNAPSHOT_DOC}`);
+    assert.equal(anon.status, 403, "활동 스냅샷은 로그인 사용자만(원본 routeActivity 와 같은 조건)");
   });
 });

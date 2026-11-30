@@ -249,6 +249,40 @@ export function invalidateLiveRouteActivityIdsCache(): void {
   liveRouteIdsCache = null;
 }
 
+/** 서버가 비춰 두는 `catalogSnapshots/routeActivity` (Functions `routeActivitySnapshot.ts`). */
+let activitySnapshotCache: { items: Map<string, Record<string, unknown>>; atMs: number } | null = null;
+let activitySnapshotInflight: Promise<Map<string, Record<string, unknown>> | null> | null = null;
+
+async function loadRouteActivitySnapshotItems(refresh: boolean): Promise<Map<string, Record<string, unknown>> | null> {
+  if (!refresh && activitySnapshotCache && isRouteActivityCacheFresh(activitySnapshotCache.atMs)) {
+    return activitySnapshotCache.items;
+  }
+  if (!activitySnapshotInflight) {
+    activitySnapshotInflight = (async () => {
+      try {
+        noteVisibilityOneShot("activityWorldRouteActivityGetDoc");
+        const snap = await getDoc(doc(getFirebaseFirestore(), "catalogSnapshots", "routeActivity"));
+        const data = snap.exists() ? (snap.data() as Record<string, unknown>) : null;
+        if (!data || data.schemaVersion !== 1 || data.complete !== true || !data.items || typeof data.items !== "object") {
+          return null;
+        }
+        const items = new Map<string, Record<string, unknown>>();
+        for (const [id, v] of Object.entries(data.items as Record<string, unknown>)) {
+          if (v && typeof v === "object") items.set(id, v as Record<string, unknown>);
+        }
+        activitySnapshotCache = { items, atMs: Date.now() };
+        return items;
+      } catch (e) {
+        console.warn("[routeActivity] snapshot read failed, falling back to per-course reads", e);
+        return null;
+      } finally {
+        activitySnapshotInflight = null;
+      }
+    })();
+  }
+  return activitySnapshotInflight;
+}
+
 export async function fetchRouteActivitiesBatch(
   publicationIds: readonly string[],
   options?: { refresh?: boolean },
@@ -256,6 +290,22 @@ export async function fetchRouteActivitiesBatch(
   const uniq = [...new Set(publicationIds.map((id) => id.trim()).filter(Boolean))];
   noteVisibilityOneShot("activityWorldBatchInvocation");
   if (options?.refresh) invalidateRouteActivityCache(uniq);
+  // 2026-11-30: 서버 스냅샷 1문서로 전부 받는다(코스별 getDoc N회 → 1회). 실패·미생성이면 기존 개별 조회.
+  const items = uniq.length > 0 ? await loadRouteActivitySnapshotItems(options?.refresh === true) : null;
+  if (items) {
+    const atMs = Date.now();
+    return new Map(
+      uniq.map((id) => {
+        const cached = memoryCache.get(id);
+        // 낙관 갱신(markRouteActivityRideCompletedOptimistic) 등 아직 유효한 캐시는 덮지 않는다.
+        if (!options?.refresh && cached && isRouteActivityCacheFresh(cached.atMs)) return [id, cached.value] as const;
+        const raw = items.get(id);
+        const value = raw ? parseRouteActivityDoc(id, raw) : null;
+        memoryCache.set(id, { value, atMs });
+        return [id, value] as const;
+      }),
+    );
+  }
   const pairs = await Promise.all(
     uniq.map(async (id) => [id, await fetchRouteActivity(id)] as const),
   );

@@ -569,3 +569,4 @@ export {
 export { openTrailListingsSweep } from "./openTrailListingsSweep.js";
 export { publicationListingOnPublicationWritten } from "./publicationListingProjection.js";
 export { publicCatalogSnapshotSweep } from "./publicCatalogSnapshot.js";
+export { routeActivitySnapshotDailyRebuild, routeActivitySnapshotOnWrite } from "./routeActivitySnapshot.js";
