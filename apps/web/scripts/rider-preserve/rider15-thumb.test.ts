@@ -6,7 +6,7 @@ import { getRiderModelProfile } from "../../src/lib/riderPrototype/riderModelPro
 import { attachRider15PaletteStubMaps, loadPreservedTestGlb } from "./rider-glb-test-loader.ts";
 
 test("좌우 엄지척은 팔을 움직이면서 다리·크랭크·바퀴 페달 위상을 보존한다", async () => {
-  const id = "20261127-160608-8767e93a";
+  const id = "20261130-144134-e497c9cf";
   const gltf = await loadPreservedTestGlb(id);
   attachRider15PaletteStubMaps(gltf.scene);
   const rig = new Rider15Rig(gltf, getRiderModelProfile("rider15"));
@@ -29,7 +29,7 @@ test("좌우 엄지척은 팔을 움직이면서 다리·크랭크·바퀴 페�
 });
 
 test("hi(LookHi, 11-28 복원)는 팔과 몸통을 세우면서 다리·크랭크·바퀴 위상을 보존하고, 엄지척은 몸통을 건드리지 않는다", async () => {
-  const id = "20261127-160608-8767e93a";
+  const id = "20261130-144134-e497c9cf";
   const gltf = await loadPreservedTestGlb(id);
   attachRider15PaletteStubMaps(gltf.scene);
   const rig = new Rider15Rig(gltf, getRiderModelProfile("rider15"));
@@ -55,7 +55,7 @@ test("hi(LookHi, 11-28 복원)는 팔과 몸통을 세우면서 다리·크랭�
 });
 
 test("11-28 동작 파일 모델 리그: hi·엄지척이 손·팔 보정 모프를 모델대로 켜고, 끝나면 주행 모양으로 돌아온다", async () => {
-  const id = "20261127-160608-8767e93a";
+  const id = "20261130-144134-e497c9cf";
   const gestures = await loadPreservedTestGlb(id, "rider-gestures.glb");
   attachRider15PaletteStubMaps(gestures.scene);
   const rig = new Rider15Rig(gestures, getRiderModelProfile("rider15"));
@@ -84,7 +84,7 @@ test("11-28 동작 파일 모델 리그: hi·엄지척이 손·팔 보정 모프
 });
 
 test("11-28 주행 파일 리그에는 개수가 다른 동작 모프 값을 덮어쓰지 않는다(뼈 제스처만)", async () => {
-  const id = "20261127-160608-8767e93a";
+  const id = "20261130-144134-e497c9cf";
   const gltf = await loadPreservedTestGlb(id);
   attachRider15PaletteStubMaps(gltf.scene);
   const rig = new Rider15Rig(gltf, getRiderModelProfile("rider15"));
@@ -100,7 +100,7 @@ test("11-28 주행 파일 리그에는 개수가 다른 동작 모프 값을 덮
 });
 
 test("11-28 손목 모양: 동작의 위치·크기 트랙(wristfix·elbow_volume 위치, wrist 크기)까지 클립 그대로 적용한다", async () => {
-  const id = "20261127-160608-8767e93a";
+  const id = "20261130-144134-e497c9cf";
   const gestures = await loadPreservedTestGlb(id, "rider-gestures.glb");
   attachRider15PaletteStubMaps(gestures.scene);
   const rig = new Rider15Rig(gestures, getRiderModelProfile("rider15"));

@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 3,
+  "nickname": "rider15",
+  "modelProfile": "rider15",
+  "modelVersion": "V3.0",
+  "sourceCandidate": "V3.0_lite (P199: Sprint 3°, LookHi, helmet vents closed, hidden triangles removed, small parts simplified x2, data cleanup; P200 head-turn/thumbs-up bar hand = Ride_Hoods)",
+  "stage": "APP_CUSTOM_LAYER_CANDIDATE",
+  "status": "APP_APPROVED_PRODUCT_ACTIVE",
+  "modelPreparedAtKst": "2026-11-27",
+  "replaces": "rider15 candidate 20261127-160608-8767e93a (P193+P194 gestures)",
+  "compression": "EXT_meshopt_compression+KHR_mesh_quantization(12-bit positions/morphs)+KHR_materials_unlit",
+  "files": {
+    "glb": "rider.glb",
+    "lod2": "rider-lod2.glb",
+    "gestures": "rider-gestures.glb"
+  },
+  "bytes": {
+    "glb": 417396,
+    "lod2": 29960,
+    "gestures": 1170436
+  },
+  "sha256": {
+    "glb": "e497c9cf8067444f541900ad4ec7c27f54daec4ce92b5c57dce2b38fa8f2e037",
+    "lod2": "edddc2d495f2eddafb81fc8bbdcbf0535a47b1c495954d31826af80b3e50d896",
+    "gestures": "72e6f3c11de7bf9d55987ff127865b98cabdba454acb6dc25835e1275f24791c"
+  },
+  "near": {
+    "triangles": 14461,
+    "primitives": 3,
+    "skinJoints": 37,
+    "baseClip": "Ride_Hoods"
+  },
+  "lod2": {
+    "triangles": 5591,
+    "primitives": 1,
+    "static": true
+  },
+  "clips": {
+    "base": [
+      "Ride_Hoods"
+    ],
+    "postures": [
+      "Ride_Aero",
+      "Ride_Sprint"
+    ],
+    "gestures": [
+      "Head_Left_45",
+      "Head_Right_45",
+      "LookThumb_Left",
+      "LookThumb_Right",
+      "Celebrate_Open",
+      "Fighting_R",
+      "LookHi_Left",
+      "LookHi_Right"
+    ]
+  },
+  "candidateId": "20261130-144134-e497c9cf",
+  "stagedAtKst": "2026-11-30T14:41:34+09:00",
+  "appApprovedAtKst": "2026-11-30",
+  "appApprovalTarget": "Chief 11-30 P200 재이식 지시(동작 오류 수정·추가 경량화)"
+}

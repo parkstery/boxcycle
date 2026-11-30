@@ -9,6 +9,9 @@
 
 ## 진행 중
 
+11-30 P200 [이식 검증](20261111-rider15-app-integration/20261130-rider15-p200-reintegration-result.md) — MiniMax구현·Codex감리. SHA3일치, 계약7/0.
+Chief 140 승인·전용/계약30/0. 다음: P200 한정 커밋→전체 시험·실앱.
+
 11-30 접속 read: MiniMax 실측+중복제거 구현PASS, 접속봉우리 효과작음(에뮬레이터 빈 컬렉션). [09감리](20261119-firestore-read-audit/09-entry-read-review.md).
 TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·실앱E2E PASS). 공개목록 스냅샷 1문서(Functions·Rules·앱) 구현·검증 완료(fn307/0·emu8/8·quick1826/0·E2E). 배포 완료(29058922, 스냅샷 48행 생성). 다음: Chief 실기기 퍼블릭 목록·이름 확인, 콘솔 봉우리 비교. 밀집표시 091a7e19 배포. 게스트 접속 84→19요청, 최근주행10건·주행중코스 스냅샷화. 완주: 서버 하이라이트 32문서쿼리→2read(27c365ee 배포). 트래픽 저감 일단락(Chief): 접속 84→19요청, 완주 앱몫 약20(에뮬레이터 실측). 도로망 사용자별 묶음은 장래 검토(09 기록). 기존결함 ride-entry 5종 FAIL(오늘 이전부터) 별도 조사.
 
@@ -17,8 +20,6 @@ TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·�
 표고터치보완완료(Codex): [기록](20261111-rider15-app-integration/20261129-elevation-touch.md). 표고탭 레일wake방지·숨긴레일자손터치차단. map264/0·build·lint PASS. 실폰미확인·미커밋/미배포.
 
 **11-29 자원정책 첫 구현(Codex)**: Chief 측정선행금지·제안순실행지시. 표시30공통(60쿼리무시)·비주행예약취소/시작준비보존→UI좌표200ms→presence중복조회차단. [기록](20261111-rider15-app-integration/20261129-device-resource-strategy.md#실행-결과--11-29-codex). quick1799/0·build·의존방향·실앱E2E1 PASS. 전체화면60초실측/실폰미실행. UI/센서/저장/동기화보존·미커밋/미배포.
-
-후속커밋: 1cb21912·691b7325·21c0a4d4(자원/주행제어/표고). 로컬3앞·미푸시/미배포. 아래미커밋표시는당시기록.
 
 **11-29 LAN 주행 종료 복구·공용지침(Codex)**: 종료눌러도계속주행 제보·pause FPS0확인. LAN HTTP에서 crypto.randomUUID미제공 확인→종료기록예외→idle미도달 수정(rideRecordId신규·종료/인터벌2훅·App재시도가드). UI유지. [기록](20261111-rider15-app-integration/20261129-end-record-and-shared-guidance.md). 전용3·실앱E2E1(3·2·1/카메라/pause/resume/종료/결과)·quick1793/0·build PASS. LAN하나·임의UI변경금지·전체주행흐름검증 공용지침 반영. 종료재시도→실폰확인 남음. 커밋/푸시/배포없음.
 
@@ -29,7 +30,7 @@ TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·�
 
 11-29 발열1·2·3 기본 구현/검증은 [기록](20261111-rider15-app-integration/20261129-thermal-display.md). 모바일30fps·비가시중지·재그리기억제·화면LOD, quick1786/0·peer25·WebGL검증. 후속은 위시작/종료회귀기록우선. 운영미배포·기존two-view변경보존.
 
-11-29 자리배정 릴리스는 코드0e56f947·77f21592, 기록ead7fd0d까지main2 푸시/Hosting확인완료. [릴리스·검증](20261111-rider15-app-integration/20261129-rider-seat-release.md) · [현장 분석](20261111-rider15-app-integration/20261129-three-rider-field-check.md). 5명이상 완전나란함4자리용량확장미적용. 기존two-view변경커밋제외.
+11-29 자리배정 릴리스 [기록](20261111-rider15-app-integration/20261129-rider-seat-release.md).
 
 11-28~27 완료·검증·미확인 원문은 [11-29 보존 기록](20261129-handoff-background.md), 그 이전은 [11-27 보존 기록](20261127-handoff-background.md).
 

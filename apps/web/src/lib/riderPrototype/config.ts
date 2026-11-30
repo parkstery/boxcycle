@@ -17,7 +17,7 @@ export const PRESERVED_RIDER_MODELS = {
   s5: { candidateId: "20260921-041426-cd81398e", profile: "s5", nickname: "s5" },
   rider14: { candidateId: "20261015-212136-df8de090", profile: "rider14", nickname: "rider14", lod2: "rider-lod2.glb" },
   rider15: {
-    candidateId: "20261127-160608-8767e93a",
+    candidateId: "20261130-144134-e497c9cf",
     profile: "rider15",
     nickname: "rider15",
     lod2: "rider-lod2.glb",

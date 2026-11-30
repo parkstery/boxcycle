@@ -19,7 +19,7 @@ import { RiderPaletteKit } from "../../src/lib/riderPrototype/riderPaletteKit.ts
 import { Rider15Rig } from "../../src/lib/riderPrototype/rider15Rig.ts";
 import { attachRider15PaletteStubMaps, loadPreservedTestGlb } from "./rider-glb-test-loader.ts";
 
-const RIDER15_ID = "20261127-160608-8767e93a";
+const RIDER15_ID = "20261130-144134-e497c9cf";
 const POSE_BONES = ["crank", "foot_L", "foot_R"] as const;
 
 async function buildRig(): Promise<Rider15Rig> {

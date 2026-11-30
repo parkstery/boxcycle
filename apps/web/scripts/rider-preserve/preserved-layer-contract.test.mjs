@@ -30,16 +30,16 @@ function readActivePreservedModel(configText) {
 test("approved rider15 V3 candidate assets are staged byte-for-byte", () => {
   const config = read(path.join(webRoot, "src", "lib", "riderPrototype", "config.ts"));
   const active = readActivePreservedModel(config);
-  assert.deepEqual(active, { modelId: "rider15", candidateId: "20261127-160608-8767e93a" });
+  assert.deepEqual(active, { modelId: "rider15", candidateId: "20261130-144134-e497c9cf" });
   const candidateDir = path.join(webRoot, "public", "rider", "preserved", "candidates", active.candidateId);
   const candidate = JSON.parse(read(path.join(candidateDir, "candidate.json")));
   assert.equal(candidate.candidateId, active.candidateId);
   assert.equal(candidate.status, "APP_APPROVED_PRODUCT_ACTIVE");
   assert.equal(candidate.schemaVersion, 3);
   for (const [key, hash] of Object.entries({
-    glb: "8767e93afb64f2b5440b34a3c9a4c71f3535da91c561a6889c1539094e32f98a",
-    lod2: "82d16a2b04ba44483b3ca384cd0d4eae1ffdb7d4b77571b928bde773bd04373c",
-    gestures: "3332bec282a0245c3ff2f71eeeb273e0e49a9ea014b6a5bd4ac727c696ddc529", // 11-28 P194 LookHi 복원
+    glb: "e497c9cf8067444f541900ad4ec7c27f54daec4ce92b5c57dce2b38fa8f2e037",
+    lod2: "edddc2d495f2eddafb81fc8bbdcbf0535a47b1c495954d31826af80b3e50d896",
+    gestures: "72e6f3c11de7bf9d55987ff127865b98cabdba454acb6dc25835e1275f24791c", // 11-30 P200 손목 수정 + 경량화
   })) {
     assert.equal(candidate.sha256[key], hash);
     assert.equal(sha256(path.join(candidateDir, candidate.files[key])), hash);

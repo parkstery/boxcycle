@@ -35,7 +35,7 @@ import {
   meshNameOf,
 } from "./rider-glb-test-loader.ts";
 
-const RIDER15_ID = "20261127-160608-8767e93a";
+const RIDER15_ID = "20261130-144134-e497c9cf";
 const LOD2_FILE = "rider-lod2.glb";
 const PALETTE_W = 64;
 const PALETTE_H = 1024;
@@ -271,7 +271,7 @@ describe("rider15-colour-kit", () => {
         jersey.length >= 250 && jersey.length <= 320,
         `jersey vertex count ${jersey.length}`,
       );
-      assert.equal(helmet.length, 127, `helmet vertex count ${helmet.length}`);
+      assert.equal(helmet.length, 140, `helmet vertex count ${helmet.length}`);
 
       staticRider.setVisualKind("peer");
       const peerAttribute = mesh.geometry.getAttribute("color");
