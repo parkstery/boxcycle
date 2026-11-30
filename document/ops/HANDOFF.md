@@ -5,12 +5,12 @@
 | 담당 | **Claude Code**(11-30 Codex 토큰 소진 인계) |
 | 갱신 | 11-30 밀집표시 14 감리PASS(Claude). |
 | 브랜치 | `main2` · 지형 기본1배 |
-| 마지막 배포 | 11-29 Hosting 코드 `0e56f947` · `77f21592` 포함, 운영 HTML/JS SHA 일치. |
+| 마지막 배포 | 11-30 `5a1a8aec` 최근주행10건·주행중코스 스냅샷 대체(Hosting), 앞서 9bb0118a 접속84→19요청. HTML SHA 일치. |
 
 ## 진행 중
 
 11-30 접속 read: MiniMax 실측+중복제거 구현PASS, 접속봉우리 효과작음(에뮬레이터 빈 컬렉션). [09감리](20261119-firestore-read-audit/09-entry-read-review.md).
-TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·실앱E2E PASS). 공개목록 스냅샷 1문서(Functions·Rules·앱) 구현·검증 완료(fn307/0·emu8/8·quick1826/0·E2E). 다음: 커밋·푸시·배포(Functions2+Rules+Hosting) Chief 승인 대기, 배포 후 스케줄 1회 실행·콘솔 그래프 확인.
+TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·실앱E2E PASS). 공개목록 스냅샷 1문서(Functions·Rules·앱) 구현·검증 완료(fn307/0·emu8/8·quick1826/0·E2E). 배포 완료(29058922, 스냅샷 48행 생성). 다음: Chief 실기기 퍼블릭 목록·이름 확인, 콘솔 봉우리 비교. 밀집표시 091a7e19 배포. 게스트 접속 84→19요청, 최근주행10건·주행중코스 스냅샷화. 완주: 서버 하이라이트 32문서쿼리→2read(27c365ee 배포). 트래픽 저감 일단락(Chief): 접속 84→19요청, 완주 앱몫 약20(에뮬레이터 실측). 도로망 사용자별 묶음은 장래 검토(09 기록). 기존결함 ride-entry 5종 FAIL(오늘 이전부터) 별도 조사.
 
 11-30 밀집표시(5명+4열) 14 감리PASS(Claude, MiniMax구현): [15감리](20261111-rider15-app-integration/15-dense-newborn-review.md). 전용36/0·실앱E2E1 PASS. 남음: 6명 실앱·실폰 미확인, MapView 경로길이 재계산, ride-entry 정착render 간헐. 커밋/배포없음.
 
