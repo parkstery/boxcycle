@@ -1,6 +1,6 @@
 # rider15 앱 통합
 
-11-30 P200 후보 이식 — Chief 승인으로 LOD2 헬멧 정점 기대값 140개 갱신, 전용·계약 30/30, quick 1,826/0, 빌드·격리 주행 E2E 통과. 커밋 f8634a52. 실폰 제스처·통풍구 확인 대기. [지시](20261130-rider15-p200-reintegration-task.md) · [검증 결과](20261130-rider15-p200-reintegration-result.md).
+11-30 P200 후보 이식 — Chief 승인으로 LOD2 헬멧 정점 기대값 140개 갱신, 전용·계약 30/30, quick 1,826/0, 빌드·격리 주행 E2E 통과. 이식 f8634a52를 main2에 푸시하고 49ad1931 빌드를 Hosting에 배포했다. 운영 후보 ID·GLB SHA-256 3개 일치. 실폰 제스처·통풍구 확인 대기. [지시](20261130-rider15-p200-reintegration-task.md) · [검증 결과](20261130-rider15-p200-reintegration-result.md).
 
 11-29 Codex: [Trail 추월 툭툭거림·방향 요동 해결 종합 보고](20261129-overtake-jitter-resolution-report.md) — 스프링→음수 신선도→UID 자리배정→긴 프레임 보완의 원인·수치·현장 확인·커밋/배포 이력 정리. 원격ead7fd0d에 추월 묶음 포함, 로컬후속3커밋 미푸시. 현행 전용재검20/0. 6명 저FPS 간헐튐은 별도 미확정.
 

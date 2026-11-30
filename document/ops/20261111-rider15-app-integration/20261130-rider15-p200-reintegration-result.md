@@ -62,9 +62,21 @@ node "C:\20.HDev\boxcycle\apps\web\scripts\rider-preserve\audit-rider-glb-struct
 - 격리 Chromium 실앱 재시험 1/1 통과. 800×360에서 P200 기본 GLB HTTP 성공, 3→2→1, running, 카메라 3번, 일시정지 FPS 정지, 재개 FPS 회복, 수동 종료와 결과 화면, 종료 후 지도 정착·조작 재렌더를 확인했다.
 - 첫 시도는 시험용 FPS 패널이 초기 위치 버튼을 가려 120초 시간 초과했다. 재시험은 임시 시험에서 패널의 클릭 수신만 해제했다. 제품 파일에는 변경이 없다. 임시 스펙과 두 실행 로그는 `C:\20.HDev\boxcycle\.out`에 보관했다.
 - 실폰·실센서 시험은 미실행이다. 가로 화면에서 헬멧 통풍구, 고개 돌리기·엄지척 중 핸들 잡은 손목, LOD2 전환과 마일스톤 만세의 육안 확인은 남아 있다. 실기기 확인 주소는 http://192.168.219.107:5000 이다.
-- 이식 커밋과 검증 문서 커밋은 로컬에 있다. 푸시·배포는 하지 않았다.
+- 이 검증 시점에는 이식과 검증 문서를 로컬에 커밋했다. 후속 배포 결과는 아래에 기록했다.
 격리 E2E 실행 명령은 아래와 같다. 임시 스펙은 실행 후 e2e 폴더에서 보관 폴더로 옮겼다.
 
 ```powershell
 Set-Location "C:\20.HDev\boxcycle\apps\web"; node "C:\20.HDev\boxcycle\apps\web\scripts\e2e\run-with-deadline.mjs" --limit-sec 240 -- node "C:\20.HDev\boxcycle\apps\web\scripts\e2e\run-with-functions-emulator.mjs" 'node "C:/20.HDev/boxcycle/node_modules/@playwright/test/cli.js" test p200-supervisor --workers=1 --retries=0'
 ```
+
+## 운영 Hosting 배포
+
+- Chief 승인 후 Codex가 이식 커밋 f8634a52와 검증 커밋 49ad1931을 main2에 푸시했다. 첫 시도는 Git Bash의 사용자 npm 래퍼 실행 오류로 중단됐다. 해당 푸시 프로세스에서 Node.js 설치 경로를 우선해 재실행했고, 적용 게이트와 빠른 회귀 1,826개가 통과했다.
+- 배포 명령은 아래와 같다. 빌드와 boxcycle-dc2df Hosting 릴리스가 성공했다.
+
+```powershell
+Set-Location "C:\20.HDev\boxcycle"; npm --prefix "C:\20.HDev\boxcycle" run deploy:hosting -- --project boxcycle-dc2df
+```
+
+- 운영 진입 HTML, 번들 index-CzaOcOji.js, candidate.json의 SHA-256은 빌드와 일치했다. 번들이 참조하는 후보는 20261130-144134-e497c9cf다. 기본, 동작, LOD2 GLB 세 파일은 각각 417,396, 1,170,436, 29,960바이트로 승인 SHA-256과 모두 일치했다.
+- 운영 실기기에서 왼손 엄지척 중 오른손이 핸들을 잡은 상태로 유지되는지는 미확인이다. [운영 앱](https://boxcycle-dc2df.web.app/)

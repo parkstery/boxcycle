@@ -5,12 +5,13 @@
 | 담당 | **Claude Code**(11-30 Codex 토큰 소진 인계) |
 | 갱신 | 11-30 밀집표시 14 감리PASS(Claude). |
 | 브랜치 | `main2` · 지형 기본1배 |
-| 마지막 배포 | 11-30 `5a1a8aec` 최근주행10건·주행중코스 스냅샷 대체(Hosting), 앞서 9bb0118a 접속84→19요청. HTML SHA 일치. |
+| 마지막 배포 | 11-30 49ad1931 P200(Hosting). 운영 후보 ID·GLB SHA-256 3개 일치. |
 
 ## 진행 중
 
 11-30 P200 [이식 검증](20261111-rider15-app-integration/20261130-rider15-p200-reintegration-result.md) — MiniMax구현·Codex감리. SHA3일치, 계약7/0.
-f8634a52. 전용/계약30·quick1826·build·격리E2E 통과. 실폰 통풍구/손목 대기. 미푸시.
+f8634a52·49ad1931 main2 푸시·Hosting 배포 완료(Codex). quick1826/0.
+남음: 운영 왼손 엄지척 중 오른손목·실폰 통풍구 육안 확인.
 
 11-30 접속 read: MiniMax 실측+중복제거 구현PASS, 접속봉우리 효과작음(에뮬레이터 빈 컬렉션). [09감리](20261119-firestore-read-audit/09-entry-read-review.md).
 TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·실앱E2E PASS). 공개목록 스냅샷 1문서(Functions·Rules·앱) 구현·검증 완료(fn307/0·emu8/8·quick1826/0·E2E). 배포 완료(29058922, 스냅샷 48행 생성). 다음: Chief 실기기 퍼블릭 목록·이름 확인, 콘솔 봉우리 비교. 밀집표시 091a7e19 배포. 게스트 접속 84→19요청, 최근주행10건·주행중코스 스냅샷화. 완주: 서버 하이라이트 32문서쿼리→2read(27c365ee 배포). 트래픽 저감 일단락(Chief): 접속 84→19요청, 완주 앱몫 약20(에뮬레이터 실측). 도로망 사용자별 묶음은 장래 검토(09 기록). 기존결함 ride-entry 5종 FAIL(오늘 이전부터) 별도 조사.
