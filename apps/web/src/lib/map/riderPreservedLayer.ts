@@ -222,6 +222,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     loadError: string | null;
     hasRig: boolean;
     hasSpec: boolean;
+    selfRidePosture: RiderGlbModelSpec["ridePosture"] | null;
     lod2State: "none" | "loading" | "ready" | "error";
     renderStats: { detailed: number; static: number; culled: number };
   } {
@@ -230,6 +231,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
       loadError: this.loadError,
       hasRig: this.rig != null,
       hasSpec: this.specs.length > 0,
+      selfRidePosture: this.specs.find((spec) => spec.id === "live-self")?.ridePosture ?? null,
       lod2State: this.lod2State,
       renderStats: { ...this.renderStats },
     };
@@ -316,12 +318,13 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
         : shouldAnimateScreenRider(bounds.sizePx, this.detailedRiders.get(spec.id) ?? true);
       this.detailedRiders.set(spec.id, animatePose);
       const enabled = animatePose && !swayDisabledByQuery;
-      if (rig.setRidePosture) rig.setRidePosture(this.ridePosture.update(spec.id, spec.ridePosture, nowMs));
       let thumb = currentThumbGesture(spec.id, nowMs);
       if (!animatePose || Math.abs(spec.leanDeg ?? 0) >= 15) {
         cancelThumbGesture(spec.id);
         thumb = null;
       }
+      // 기존 인사 클립의 손 접점은 Hoods를 기준으로 한다.
+      if (rig.setRidePosture) rig.setRidePosture(this.ridePosture.update(spec.id, thumb ? undefined : spec.ridePosture, nowMs));
       const gestureKey = thumb ? (thumb.kind === "hi" ? (`hi-${thumb.side}` as const) : thumb.side) : null;
       rig.setThumbGesture?.(gestureKey, thumb ? (nowMs - thumb.startedAtMs) / 1000 : 0, thumb?.id);
       if (animatePose) measureRiderPose(() => rig.setPhase(spec.phaseRev ?? 0, this.wheelMotion.get(spec.id)));
@@ -564,6 +567,7 @@ export function getRiderPreservedDebugState(map: MapboxMap): {
   loadError: string | null;
   hasRig: boolean;
   hasSpec: boolean;
+  selfRidePosture: RiderGlbModelSpec["ridePosture"] | null;
   lod2State: "none" | "loading" | "ready" | "error";
   renderStats: { detailed: number; static: number; culled: number };
 } | null {

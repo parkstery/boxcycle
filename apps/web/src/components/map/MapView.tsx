@@ -2907,6 +2907,7 @@ export function MapView({
             phaseRev: liveCrankPhaseRevRef.current,
             leanDeg: selfTurn.leanDeg,
             speedMps: selfSpeedMps,
+            ridePosture: motion?.sessionStatus === "running" ? motion.readRidePosture?.() : undefined,
           });
           turnLiveIds.push("live-self");
         }

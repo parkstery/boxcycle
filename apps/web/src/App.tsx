@@ -208,6 +208,7 @@ import { useAppMapCameraState } from "./app/useAppMapCameraState";
 import { useAppMapHudControls } from "./app/useAppMapHudControls";
 import { useRideLeftPanels } from "./app/useRideLeftPanels";
 import { useAppRideInputReadiness } from "./app/useAppRideInputReadiness";
+import { useAutomaticRidePosture } from "./app/useAutomaticRidePosture";
 import { computeAppHudValues } from "./app/appHudValues";
 import { getMapDebugPhase } from "./lib/debug/mapDebugPhase";
 import {
@@ -584,6 +585,13 @@ export default function App() {
   const calorieSignalGapRef = useRef(false);
   const { profile: calorieProfile, setWeightKg: setCalorieWeightKg, setIntensityId: setCalorieIntensityId } =
     useCalorieProfile(user);
+  const readRidePosture = useAutomaticRidePosture({
+    status: rideStatus,
+    sensorActive: rideInputMode === "cadence" && bleCrankRpm.uiState === "connected",
+    fitness: calorieProfile.intensityId,
+    rpm: bleCrankRpm.crankRpm,
+    speedKmh: rideMetrics.appliedSpeedKmh,
+  });
   const { enabled: pacerEnabled, setEnabled: setPacerEnabled } = usePacerPreference(user);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
   /** uid 切替 시 이전 계정 활동초·스냅샷이 남지 않게 렌더 중 ref 정렬 */
@@ -3243,6 +3251,7 @@ export default function App() {
                       sessionStatus: rideStatus === "running" ? "running" : "paused",
                       speedKmh: rideStartStaging ? 0 : rideMetrics.appliedSpeedKmh,
                       crankRpmFromSensor: bleCrankRpm.crankRpm,
+                      readRidePosture,
                     },
               liveRiderNametag: resolvedLiveRiderNametag,
               liveRiderUid: user?.uid,
