@@ -2773,7 +2773,7 @@ export default function App() {
    * Go 사전조건 = 경로 준비 **+ 주행 입력 준비**.
    * 준비 미완료 상태로 주행 화면에 들어간 뒤 센서를 설정시키지 않는다(§1.4).
    */
-  const canStartRideWithInput = Boolean(routeGeometry) && !routeLoading && rideInputReady;
+  const canStartRideWithInput = Boolean(routeGeometry) && !routeLoading && rideInputReady && !trailStartBusy;
   const rideStartable = stage === "ready-to-start" && canStartRideWithInput && !routeMenuLockedForProd;
   /** 두 주행 버튼(경로 창·우측 하단)이 같은 순간 5회 펄싱하는 번호 — 새 경로마다 한 번(Chief 10-26) */
   const rideStartPulseKey = useRideStartPulseKey(routeSetupToken, rideStartable);

@@ -38,6 +38,8 @@
   pointer-events: auto;
 }
 
+.ride-start-ready-pulse:disabled { animation: none; }
+
 @keyframes ride-start-ready-pulse {
   0%, 100% { transform: scale(1); }
   50% {

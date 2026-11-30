@@ -36,7 +36,8 @@ export function RideControlBar(props: RideControlBarProps) {
   const { startPulseKey = 0 } = props;
   const primaryRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (startPulseKey > 0 && primaryRef.current) restartRideStartPulse(primaryRef.current);
+    const button = primaryRef.current;
+    if (startPulseKey > 0 && button && !button.disabled) restartRideStartPulse(button);
   }, [startPulseKey]);
 
   const riding = stage === "riding";

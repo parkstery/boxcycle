@@ -70,32 +70,40 @@ test.describe('실주행 진입 시퀀스', () => {
     // 느린 WebGL에서 click 응답 뒤 polling을 시작하면 첫 1초의 '3'을 놓칠 수 있다.
     // 클릭 전에 실제 DOM 변화를 기록해 3→2→1 및 준비 중 거리/버튼 상태를 검증한다.
     await page.evaluate(() => {
-      const samples: { value: string; distance: string | null; pausedButton: boolean }[] = []
+      const samples: { value: string; distance: string | null; pausedButton: boolean; startLocked: boolean }[] = []
       const collect = () => {
         const node = document.querySelector('[aria-label="출발 카운트다운"]')
         const value = node?.textContent?.match(/[321]/)?.[0]
         if (!value || samples.at(-1)?.value === value) return
-        samples.push({ value, distance: document.querySelector('[aria-label="주행 누적 거리"]')?.textContent ?? null,
-          pausedButton: document.querySelector('button[aria-label="일시정지"]') != null })
+        const start = document.querySelector<HTMLButtonElement>('.ride-control-bar button[aria-label="주행 시작"]')
+        samples.push({
+          value,
+          distance: document.querySelector('[aria-label="주행 누적 거리"]')?.textContent ?? null,
+          pausedButton: document.querySelector('button[aria-label="일시정지"]') != null,
+          startLocked: !!start?.disabled && getComputedStyle(start).animationName === 'none',
+        })
       }
       const observer = new MutationObserver(collect)
       observer.observe(document.body, { subtree: true, childList: true, characterData: true })
       Object.assign(window, { __rideStartSamples: samples, __stopRideStartObserver: () => observer.disconnect() })
     })
     await start.click()
+    await expect(start).toBeDisabled()
     const countdown = page.getByRole('status', { name: '출발 카운트다운' })
     const readSamples = () => page.evaluate(() => (window as unknown as {
-      __rideStartSamples: { value: string; distance: string | null; pausedButton: boolean }[]
+      __rideStartSamples: { value: string; distance: string | null; pausedButton: boolean; startLocked: boolean }[]
     }).__rideStartSamples)
     await expect.poll(async () => (await readSamples()).map((s) => s.value), { timeout: 20_000 }).toEqual(['3', '2', '1'])
     const camera = page.getByRole('group', { name: 'Quick Camera' }).locator('.camera-view-menu__trigger')
     await expect(camera.locator('.camera-view-menu__item-num')).toHaveText('2')
     const samples = await readSamples()
     expect(samples.every((s) => !s.pausedButton)).toBe(true)
+    expect(samples.map((s) => s.startLocked)).toEqual([true, true, true])
     expect(new Set(samples.map((s) => s.distance)).size).toBe(1)
     await page.evaluate(() => (window as unknown as { __stopRideStartObserver: () => void }).__stopRideStartObserver())
     await expect(countdown).toBeHidden()
     await expect(page.getByRole('button', { name: '주행 종료' })).toBeEnabled()
+    await expect(start).toBeHidden()
     // 시작 준비도 내부적으로는 paused다. 실제 시작→카메라UI→pause/resume을 함께 확인한다.
     await expect(camera).toBeVisible()
     await camera.click()
@@ -107,10 +115,25 @@ test.describe('실주행 진입 시퀀스', () => {
     await page.getByRole('button', { name: '일시정지', exact: true }).click()
     await expect(page.getByRole('button', { name: '재개', exact: true })).toBeVisible()
     await expect(camera).toBeVisible()
+    const renderedFrames = () => page.evaluate(async () => {
+      const map = (window as Window & { __RTW_MAP__?: import('mapbox-gl').Map }).__RTW_MAP__
+      if (!map) throw new Error('시험 지도 없음')
+      let frames = 0
+      const count = () => { frames++ }
+      map.on('render', count)
+      try {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000))
+        return frames
+      } finally {
+        map.off('render', count)
+      }
+    })
+    await expect.poll(renderedFrames, { timeout: 12_000 }).toBe(0)
     await page.screenshot({ path: testInfo.outputPath('paused-camera-ui.png') })
     await page.getByRole('button', { name: '재개', exact: true }).click()
     await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible()
     await expect(camera.locator('.camera-view-menu__item-num')).toHaveText('3')
+    await expect.poll(renderedFrames, { timeout: 12_000 }).toBeGreaterThan(0)
     await page.screenshot({ path: testInfo.outputPath('running-camera-ui.png') })
     await setSpeedKmh(page, 45)
     await expect.poll(async () => Number.parseFloat(await page.getByLabel('주행 누적 거리', { exact: true }).innerText()),

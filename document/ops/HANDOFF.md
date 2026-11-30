@@ -9,6 +9,8 @@
 
 ## 진행 중
 
+11-30 ▶ 잠금(Codex): 탭 즉시~running 비활성·펄스 정지. 계약22·시험15·빌드·실앱 E2E1 통과. 실폰 미확인·미배포.
+
 11-30 P200 [이식 검증](20261111-rider15-app-integration/20261130-rider15-p200-reintegration-result.md) — MiniMax구현·Codex감리. SHA3일치, 계약7/0.
 f8634a52·49ad1931 main2 푸시·Hosting 배포 완료(Codex). quick1826/0.
 남음: 운영 왼손 엄지척 중 오른손목·실폰 통풍구 육안 확인.

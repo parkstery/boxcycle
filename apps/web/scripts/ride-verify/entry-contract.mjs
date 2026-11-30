@@ -320,7 +320,7 @@ export const ENTRY_STEPS = [
       { name: "ready-to-start 게이트", re: /stage === "ready-to-start"/ },
       { name: "주행 제어 그룹", re: /aria-label="주행 제어"/ },
       // 10-26 Chief: 두 주행 버튼은 App 의 펄스 번호 하나를 따라 함께 펄싱한다(거리·방향 재탐색 포함).
-      { name: "우하단 공용 펄스 번호", re: /restartRideStartPulse\(primaryRef\.current\)/ },
+      { name: "우하단 활성 버튼의 공용 펄스", re: /!button\.disabled\) restartRideStartPulse\(button\)/ },
     ],
     also: [
       { file: "src/components/map/mapPopupElements.ts", anchors: [
@@ -331,12 +331,14 @@ export const ENTRY_STEPS = [
       { file: "src/components/ride/RideMediaButton.css", anchors: [
         { name: "공용 펄스 정확히 5회", re: /animation: ride-start-ready-pulse \.82s ease-in-out 5/ },
         { name: "펄스 중 클릭 허용", re: /\.ride-start-ready-pulse \{[\s\S]*pointer-events: auto/ },
+        { name: "비활성 버튼의 펄스 정지", re: /\.ride-start-ready-pulse:disabled\s*\{\s*animation: none/ },
       ] },
       { file: "src/components/map/MapView.tsx", anchors: [
         { name: "열린 창 준비상태 동기화", re: /pickPopupAutoRouteUiRef\.current\?\.syncRideStart\(\)/ },
         { name: "열린 창 공용 펄스 번호", re: /pickPopupAutoRouteUiRef\.current\?\.pulseRideStart\(\)/ },
       ] },
       { file: "src/App.tsx", anchors: [
+        { name: "주행 시작 요청 중 두 시작 버튼 잠금", re: /const canStartRideWithInput = [^;]*&& !trailStartBusy;/ },
         { name: "경로창 시작 게이트", re: /rideStartable = stage === "ready-to-start" && canStartRideWithInput && !routeMenuLockedForProd/ },
         { name: "경로창 게이트 전달", re: /canStartRide: rideStartable,/ },
         { name: "두 버튼 같은 펄스 번호", re: /startPulseKey=\{rideStartPulseKey\}[\s\S]*rideStartPulseKey,/ },
