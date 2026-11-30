@@ -394,7 +394,58 @@ function courseRoutePayloadFromPublication(
   };
 }
 
+/**
+ * 공개 경로 형상 묶음 `catalogSnapshots/publicationRoutes`(Functions `publicCatalogSnapshot.ts`) — 세션당 1 read.
+ * 2026-11-30 운영 실측: 접속 때 코스별 `routePublications/{id}` getDoc 19회 → 1회. 없거나 실패면 null(개별 조회).
+ */
+let publicationRoutesSnapshot: Promise<Map<string, Record<string, unknown>> | null> | null = null;
+
+function loadPublicationRoutesSnapshot(): Promise<Map<string, Record<string, unknown>> | null> {
+  if (!publicationRoutesSnapshot) {
+    publicationRoutesSnapshot = (async () => {
+      try {
+        const snap = await getDoc(doc(getFirebaseFirestore(), "catalogSnapshots", "publicationRoutes"));
+        const data = snap.exists() ? (snap.data() as Record<string, unknown>) : null;
+        if (!data || data.schemaVersion !== 1 || data.complete !== true || !data.items || typeof data.items !== "object") {
+          return null;
+        }
+        const items = new Map<string, Record<string, unknown>>();
+        for (const [id, v] of Object.entries(data.items as Record<string, unknown>)) {
+          if (v && typeof v === "object") items.set(id, v as Record<string, unknown>);
+        }
+        return items;
+      } catch (e) {
+        console.warn("[courses] publicationRoutes snapshot read failed, falling back to per-course reads", e);
+        publicationRoutesSnapshot = null;
+        return null;
+      }
+    })();
+  }
+  return publicationRoutesSnapshot;
+}
+
+function courseRoutePayloadFromSnapshotItem(id: string, it: Record<string, unknown>): CourseRoutePayload | null {
+  const json = typeof it.geometryCoordsJson === "string" ? it.geometryCoordsJson : "";
+  const coordinates = json ? coordinatesFromGeometryCoordsJson(json) : null;
+  if (!coordinates || coordinates.length < 2) return null;
+  const profile = it.snapshotProfile;
+  return {
+    id,
+    title: typeof it.publicTitle === "string" ? it.publicTitle : "",
+    geometry: { type: "LineString", coordinates },
+    distanceMeters: typeof it.snapshotDistanceMeters === "number" ? it.snapshotDistanceMeters : 0,
+    durationSec: typeof it.snapshotDurationSec === "number" ? it.snapshotDurationSec : 0,
+    profile: profile === "driving" || profile === "walking" ? profile : "cycling",
+  };
+}
+
 async function fetchCourseRoutePayloadUncached(publicationId: string): Promise<CourseRoutePayload | null> {
+  const bundle = await loadPublicationRoutesSnapshot();
+  const item = bundle?.get(publicationId);
+  if (item) {
+    const fromBundle = courseRoutePayloadFromSnapshotItem(publicationId, item);
+    if (fromBundle) return fromBundle;
+  }
   noteVisibilityOneShot("routeGeometryGapFill");
   const pub = await findPublishedRoutePublicationById(publicationId);
   return pub ? courseRoutePayloadFromPublication(pub) : null;

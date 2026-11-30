@@ -181,4 +181,17 @@ describe("publicationListings 에뮬레이터", () => {
     const anon = await fetch(`${base}/${ROUTE_ACTIVITY_SNAPSHOT_DOC}`);
     assert.equal(anon.status, 403, "활동 스냅샷은 로그인 사용자만(원본 routeActivity 와 같은 조건)");
   });
+  it("공개 경로 형상 묶음: published 만, 재생 필드 포함, 비로그인 읽기", async () => {
+    await rebuildPublicCatalogSnapshot(db);
+    const snap = await db.collection(CATALOG_SNAPSHOTS_COLLECTION).doc("publicationRoutes").get();
+    const items = snap.data()!.items as Record<string, Record<string, unknown>>;
+    const pubs = await db.collection(ROUTE_PUBLICATIONS_COLLECTION).where("status", "==", "published").get();
+    assert.deepEqual(Object.keys(items).sort(), pubs.docs.map((d) => d.id).sort());
+    assert.ok(!("seoul-archived" in items));
+    const any = Object.values(items)[0]!;
+    assert.equal(typeof any.geometryCoordsJson, "string");
+    assert.equal(any.snapshotProfile, "cycling");
+    const base = `http://${FS_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/${CATALOG_SNAPSHOTS_COLLECTION}`;
+    assert.equal((await fetch(`${base}/publicationRoutes`)).status, 200);
+  });
 });

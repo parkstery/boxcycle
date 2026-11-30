@@ -10,7 +10,7 @@
  */
 import { type Firestore, FieldValue, getFirestore } from "firebase-admin/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { PUBLICATION_LISTINGS_COLLECTION } from "./publicationListingCore.js";
+import { PUBLICATION_LISTINGS_COLLECTION, ROUTE_PUBLICATIONS_COLLECTION } from "./publicationListingCore.js";
 import { REGION } from "./region.js";
 
 export const CATALOG_SNAPSHOTS_COLLECTION = "catalogSnapshots";
@@ -18,6 +18,44 @@ export const PUBLIC_CATALOG_SNAPSHOT_DOC = "publicationListings";
 export const PUBLIC_CATALOG_SNAPSHOT_SCHEMA = 1;
 /** 클라이언트 쿼리 상한(80)과 같다. */
 export const PUBLIC_CATALOG_SNAPSHOT_MAX_ROWS = 80;
+/** 공개 경로 형상 묶음 — 코스별 `routePublications/{id}` getDoc 대체(2026-11-30 운영 접속당 19회). */
+export const PUBLICATION_ROUTES_SNAPSHOT_DOC = "publicationRoutes";
+/** 문서 한도 1MiB 여유. 넘으면 쓰지 않고(옛 묶음 삭제) 클라이언트는 개별 조회로 돌아간다. */
+export const PUBLICATION_ROUTES_SNAPSHOT_MAX_CHARS = 850_000;
+
+/** 순수 — 공개(published) 원본에서 경로 재생에 필요한 필드만 뽑는다. 상한 초과면 null. */
+export function buildPublicationRoutesItems(
+  pubs: { id: string; data: Record<string, unknown> }[],
+): Record<string, Record<string, unknown>> | null {
+  const items: Record<string, Record<string, unknown>> = {};
+  let chars = 0;
+  for (const { id, data } of pubs) {
+    if (data.status !== "published" || typeof data.geometryCoordsJson !== "string") continue;
+    chars += data.geometryCoordsJson.length + 200;
+    if (chars > PUBLICATION_ROUTES_SNAPSHOT_MAX_CHARS) return null;
+    items[id] = {
+      publicTitle: typeof data.publicTitle === "string" ? data.publicTitle : "",
+      geometryCoordsJson: data.geometryCoordsJson,
+      snapshotDistanceMeters: typeof data.snapshotDistanceMeters === "number" ? data.snapshotDistanceMeters : 0,
+      snapshotDurationSec: typeof data.snapshotDurationSec === "number" ? data.snapshotDurationSec : 0,
+      snapshotProfile: typeof data.snapshotProfile === "string" ? data.snapshotProfile : "cycling",
+    };
+  }
+  return items;
+}
+
+export async function rebuildPublicationRoutesSnapshot(db: Firestore): Promise<number | null> {
+  const snap = await db.collection(ROUTE_PUBLICATIONS_COLLECTION).where("status", "==", "published").limit(1000).get();
+  const items = buildPublicationRoutesItems(snap.docs.map((d) => ({ id: d.id, data: d.data() })));
+  const ref = db.collection(CATALOG_SNAPSHOTS_COLLECTION).doc(PUBLICATION_ROUTES_SNAPSHOT_DOC);
+  if (!items) {
+    await ref.delete();
+    console.warn("[publicationRoutesSnapshot] over size cap — removed, clients fall back to per-course reads");
+    return null;
+  }
+  await ref.set({ schemaVersion: 1, complete: true, items, builtAt: FieldValue.serverTimestamp() });
+  return Object.keys(items).length;
+}
 
 export type PublisherLabelSource = { nickname: string | null; displayName: string | null };
 
@@ -61,6 +99,7 @@ export async function rebuildPublicCatalogSnapshot(db: Firestore): Promise<numbe
     rows,
     builtAt: FieldValue.serverTimestamp(),
   });
+  await rebuildPublicationRoutesSnapshot(db);
   return rows.length;
 }
 
