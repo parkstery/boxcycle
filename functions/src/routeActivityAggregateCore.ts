@@ -142,14 +142,44 @@ export async function touchCourseLiveProgress(publicationId: string, progressRat
 const HIGHLIGHTED_PUBLICATIONS_MAX = 24;
 
 /** 라이브 publication 상위 N개를 `worldActivity/global.highlightedPublications`에 반영 */
-export async function refreshWorldHighlightedCourses(): Promise<void> {
+type LiveActivityRow = { id: string; data: () => Record<string, unknown> };
+
+/**
+ * liveNow 활동 문서들. 2026-11-30: 활동 스냅샷(`catalogSnapshots/routeActivity`) 1 read + 방금 바뀐 코스 1 read 로
+ * 쿼리(최대 32문서)를 대체한다. 스냅샷 반영(트리거)이 잠깐 늦을 수 있어 바뀐 코스는 원본을 덮어 쓴다.
+ * 스냅샷이 없거나 형식이 다르면 기존 쿼리.
+ */
+async function loadLiveActivityRows(changedPublicationId?: string): Promise<{ docs: LiveActivityRow[]; size: number }> {
   const db = getFirestore();
-  const snap = await db
+  const snapDoc = await db.doc("catalogSnapshots/routeActivity").get();
+  const sd = snapDoc.data();
+  if (sd && sd.schemaVersion === 1 && sd.complete === true && sd.items && typeof sd.items === "object") {
+    const items = new Map(Object.entries(sd.items as Record<string, Record<string, unknown>>));
+    const changed = changedPublicationId?.trim();
+    if (changed) {
+      const fresh = await db.doc(`${ROUTE_ACTIVITY_COLLECTION}/${changed}`).get();
+      if (fresh.exists) items.set(changed, fresh.data() as Record<string, unknown>);
+      else items.delete(changed);
+    }
+    const docs = [...items.entries()]
+      .filter(([, v]) => v && v.liveNow === true)
+      .sort((a, b) => (Number(b[1].activeRiderCount) || 0) - (Number(a[1].activeRiderCount) || 0))
+      .slice(0, 32)
+      .map(([id, v]) => ({ id, data: () => v }));
+    return { docs, size: docs.length };
+  }
+  const q = await db
     .collection(ROUTE_ACTIVITY_COLLECTION)
     .where("liveNow", "==", true)
     .orderBy("activeRiderCount", "desc")
     .limit(32)
     .get();
+  return { docs: q.docs.map((d) => ({ id: d.id, data: () => d.data() })), size: q.size };
+}
+
+export async function refreshWorldHighlightedCourses(changedPublicationId?: string): Promise<void> {
+  const db = getFirestore();
+  const snap = await loadLiveActivityRows(changedPublicationId);
 
   const ranked = snap.docs
     .map((d) => {
@@ -166,10 +196,8 @@ export async function refreshWorldHighlightedCourses(): Promise<void> {
 
   let livePulseCount = 0;
   for (const d of snap.docs) {
-    const c =
-      typeof d.data().activeRiderCount === "number" && Number.isFinite(d.data().activeRiderCount)
-        ? Math.max(0, Math.floor(d.data().activeRiderCount))
-        : 0;
+    const n = d.data().activeRiderCount;
+    const c = typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
     livePulseCount += c;
   }
 

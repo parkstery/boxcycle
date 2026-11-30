@@ -137,7 +137,7 @@ export const routeActivityOnLivePublicationRideWritten = onDocumentWritten(
 
         await touchCourseLiveProgressWithAnchor(publicationId, readProgressRatio(after));
 
-        await refreshWorldHighlightedCourses();
+        await refreshWorldHighlightedCourses(publicationId);
 
       }
 
@@ -157,7 +157,7 @@ export const routeActivityOnLivePublicationRideWritten = onDocumentWritten(
 
         await bumpPublicationLiveSessionEnded(publicationId);
 
-        await refreshWorldHighlightedCourses();
+        await refreshWorldHighlightedCourses(publicationId);
 
       }
 
@@ -199,7 +199,7 @@ export const routeActivityOnLivePublicationRideWritten = onDocumentWritten(
 
         await touchCourseLiveProgressWithAnchor(publicationIdAfter, prAfter);
 
-        await refreshWorldHighlightedCourses();
+        await refreshWorldHighlightedCourses(publicationIdAfter);
 
         return;
 

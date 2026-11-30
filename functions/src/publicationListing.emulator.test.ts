@@ -15,6 +15,7 @@ import { geoQuadkeyAt } from "./geoRegion/geoRegionCore.js";
 import { resolveGeoRegion } from "./geoRegion/geoRegionData.js";
 import { PUBLICATION_LISTINGS_COLLECTION, ROUTE_PUBLICATIONS_COLLECTION } from "./publicationListingCore.js";
 import { recomputePublicationListing } from "./publicationListingStore.js";
+import { refreshWorldHighlightedCourses } from "./routeActivityAggregateCore.js";
 import { mirrorRouteActivity, rebuildRouteActivitySnapshot, ROUTE_ACTIVITY_SNAPSHOT_DOC } from "./routeActivitySnapshot.js";
 import { CATALOG_SNAPSHOTS_COLLECTION, PUBLIC_CATALOG_SNAPSHOT_DOC, rebuildPublicCatalogSnapshot } from "./publicCatalogSnapshot.js";
 import { OPEN_TRAIL_LISTINGS_COLLECTION, recomputeOpenTrailListing } from "./openTrailListingCore.js";
@@ -193,5 +194,18 @@ describe("publicationListings 에뮬레이터", () => {
     assert.equal(any.snapshotProfile, "cycling");
     const base = `http://${FS_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/${CATALOG_SNAPSHOTS_COLLECTION}`;
     assert.equal((await fetch(`${base}/publicationRoutes`)).status, 200);
+  });
+  it("세계 하이라이트: 활동 스냅샷 + 방금 바뀐 코스 원본으로 계산(쿼리 없이)", async () => {
+    await db.doc(`${CATALOG_SNAPSHOTS_COLLECTION}/${ROUTE_ACTIVITY_SNAPSHOT_DOC}`).set({
+      schemaVersion: 1, complete: true,
+      items: { ha: { liveNow: true, activeRiderCount: 3 }, hb: { liveNow: true, activeRiderCount: 1 }, hc: { liveNow: false, activeRiderCount: 9 } },
+    });
+    // hb 는 원본이 5명으로 바뀌었지만 스냅샷 반영 전
+    await db.doc("routeActivity/hb").set({ liveNow: true, activeRiderCount: 5 });
+    await refreshWorldHighlightedCourses("hb");
+    const g = (await db.doc("worldActivity/global").get()).data()!;
+    assert.deepEqual(g.highlightedPublications, ["hb", "ha"]);
+    assert.equal(g.livePulseCount, 8);
+    assert.equal(g.activePublicationCount, 2);
   });
 });
