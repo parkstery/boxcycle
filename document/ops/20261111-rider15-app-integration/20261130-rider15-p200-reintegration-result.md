@@ -42,3 +42,29 @@ node --test "C:\20.HDev\boxcycle\apps\web\scripts\rider-preserve\preserved-layer
 ## 140개 승인 후 재검
 
 Chief 승인으로 LOD2 헬멧 색상 정점 기대값을 127에서 140으로 변경했다. 위 전용·계약 두 명령의 시험 파일을 한 번에 실행해 **30/30 통과**했다. 최초 실패에서 도달하지 못한 LOD2 저지·헬멧 색상 교체, 프레임 색상 보존, 본인 원본 복원까지 통과했다. 이 검증을 근거로 로컬 커밋하며 전체 묶음과 주행 검증은 이어서 기록한다.
+
+## 커밋 후 검사
+
+P200 커밋은 `f8634a52`이며 pre-commit ESLint에서 변경 스크립트 5개가 통과했다. 작업 폴더는 `C:\20.HDev\boxcycle`이다.
+
+```powershell
+npm --prefix "C:\20.HDev\boxcycle\apps\web" run test:rider-preserve
+npm --prefix "C:\20.HDev\boxcycle\apps\web" run test:quick
+npm --prefix "C:\20.HDev\boxcycle\apps\web" run build
+node "C:\20.HDev\boxcycle\apps\web\scripts\rider-preserve\audit-rider-glb-structure.mjs" "C:\20.HDev\boxcycle\apps\web\public\rider\preserved\candidates\20261130-144134-e497c9cf\rider.glb"
+node "C:\20.HDev\boxcycle\apps\web\scripts\rider-preserve\audit-rider-glb-structure.mjs" "C:\20.HDev\boxcycle\apps\web\public\rider\preserved\candidates\20261130-144134-e497c9cf\rider-gestures.glb"
+node "C:\20.HDev\boxcycle\apps\web\scripts\rider-preserve\audit-rider-glb-structure.mjs" "C:\20.HDev\boxcycle\apps\web\public\rider\preserved\candidates\20261130-144134-e497c9cf\rider-lod2.glb"
+```
+
+- 보존 시험 64개, 빠른 회귀 1,826개 통과. 빌드 성공. 기존 번들 크기 경고가 출력됐다.
+- 구조 감사 도구의 사용법에 맞춰 입력 GLB를 명시했다. 기본 GLB는 삼각형 14,461개, 라이더 스킨 관절 37개, 클립 3개, 모프 51개다. 동작 GLB는 삼각형 14,461개, 관절 37개, 클립 11개, 모프 135개다. LOD2는 삼각형 5,591개의 정적 모델이다. 모프 수는 GLB의 메시 프리미티브에서 확인했다.
+
+- 격리 Chromium 실앱 재시험 1/1 통과. 800×360에서 P200 기본 GLB HTTP 성공, 3→2→1, running, 카메라 3번, 일시정지 FPS 정지, 재개 FPS 회복, 수동 종료와 결과 화면, 종료 후 지도 정착·조작 재렌더를 확인했다.
+- 첫 시도는 시험용 FPS 패널이 초기 위치 버튼을 가려 120초 시간 초과했다. 재시험은 임시 시험에서 패널의 클릭 수신만 해제했다. 제품 파일에는 변경이 없다. 임시 스펙과 두 실행 로그는 `C:\20.HDev\boxcycle\.out`에 보관했다.
+- 실폰·실센서 시험은 미실행이다. 가로 화면에서 헬멧 통풍구, 고개 돌리기·엄지척 중 핸들 잡은 손목, LOD2 전환과 마일스톤 만세의 육안 확인은 남아 있다. 실기기 확인 주소는 http://192.168.219.107:5000 이다.
+- 이식 커밋과 검증 문서 커밋은 로컬에 있다. 푸시·배포는 하지 않았다.
+격리 E2E 실행 명령은 아래와 같다. 임시 스펙은 실행 후 e2e 폴더에서 보관 폴더로 옮겼다.
+
+```powershell
+Set-Location "C:\20.HDev\boxcycle\apps\web"; node "C:\20.HDev\boxcycle\apps\web\scripts\e2e\run-with-deadline.mjs" --limit-sec 240 -- node "C:\20.HDev\boxcycle\apps\web\scripts\e2e\run-with-functions-emulator.mjs" 'node "C:/20.HDev/boxcycle/node_modules/@playwright/test/cli.js" test p200-supervisor --workers=1 --retries=0'
+```
