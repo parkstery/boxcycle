@@ -44,8 +44,9 @@ function snapshotFromCache(snapshot: unknown): boolean {
 }
 
 function snapshotExists(snapshot: unknown): boolean {
+  // DocumentSnapshot.exists 는 메서드다(값 비교면 항상 false → 운영 계측에서 문서 수 0).
   const s = snapshot as { exists?: unknown } | null;
-  return s?.exists === true;
+  return typeof s?.exists === "function" ? (s.exists as () => boolean).call(s) === true : s?.exists === true;
 }
 
 /** 서버 요청 1회 + 반환 문서 수를 기록한다. */

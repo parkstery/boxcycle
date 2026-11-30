@@ -295,7 +295,7 @@ export function loadRecentRideSessionsShared(
   userId: string,
   limitCount = 50,
 ): Promise<StoredRideSession[]> {
-  return recentRideSessionsInflight.run(userId, () =>
+  return recentRideSessionsInflight.run(`${userId}:${limitCount}`, () =>
     loadRecentRideSessionsFromFirestore(userId, limitCount),
   );
 }

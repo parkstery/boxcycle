@@ -33,6 +33,9 @@ export type UseRecentRideSessionsOptions = {
  * 같은 계정·같은 조건의 `rides` 조회가 다시 서버를 친다(접속 봉우리).
  * `user` 객체도 dep 에 둘 필요가 없다 — 조회 대상은 uid 다.
  */
+const ENTRY_RECENT_RIDES_LIMIT = 10;
+const FULL_RECENT_RIDES_LIMIT = 50;
+
 export function useRecentRideSessions(options: UseRecentRideSessionsOptions) {
   const { configured, user, trailId, profile } = options;
   const uid = user?.uid ?? null;
@@ -70,7 +73,8 @@ export function useRecentRideSessions(options: UseRecentRideSessionsOptions) {
     if (!uid || !configured) return;
     let cancelled = false;
     const ownRows = (rows: StoredRideSession[]) => rows.map((r) => ({ ...r, ownerUid: uid }));
-    void loadRecentRideSessionsShared(uid)
+    // 2026-11-30: 접속 때는 최근 10건만(지난 위치·이어달리기 판정용). 50건 목록은 기록 화면을 열 때 채운다.
+    void loadRecentRideSessionsShared(uid, ENTRY_RECENT_RIDES_LIMIT)
       .then(async (rows) => {
         if (cancelled) return;
         if (rows.length > 0) {
@@ -119,9 +123,30 @@ export function useRecentRideSessions(options: UseRecentRideSessionsOptions) {
     };
   }, [configured, uid]);
 
+  /** 기록 화면 첫 열기 — 계정당 1회 50건을 읽어 합친다(접속 read 절감의 대가로 미룬 몫). */
+  const fullHistoryLoadedForRef = useRef<string | null>(null);
+  const loadFullRecentHistory = useCallback(() => {
+    if (!uid || !configured || fullHistoryLoadedForRef.current === uid) return;
+    fullHistoryLoadedForRef.current = uid;
+    void loadRecentRideSessionsShared(uid, FULL_RECENT_RIDES_LIMIT)
+      .then((rows) => {
+        if (rows.length === 0 || latestRef.current.user?.uid !== uid) return;
+        const merged = mergeRecentRideSessions(
+          rows.map((r) => ({ ...r, ownerUid: uid })),
+          rideSessionsVisibleTo(loadRideSessions(), uid),
+        );
+        saveRideSessions(merged, latestRef.current.user);
+        setRecentSessions(merged);
+      })
+      .catch(() => {
+        fullHistoryLoadedForRef.current = null;
+      });
+  }, [configured, uid]);
+
   return {
     recentSessions,
     recentSessionsLoading,
+    loadFullRecentHistory,
     setRecentSessions,
     reloadRecentSessionsFromLocalStorage,
   };

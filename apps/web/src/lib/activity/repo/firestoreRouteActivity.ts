@@ -219,6 +219,19 @@ export async function fetchLiveRouteActivityIds(
     return liveRouteIdsCache.ids;
   }
 
+  // 2026-11-30: 활동 묶음(catalogSnapshots/routeActivity)에서 liveNow 를 고른다 — 쿼리(최대 32문서) 대체.
+  const items = await loadRouteActivitySnapshotItems(false);
+  if (items) {
+    const ids = [...items.entries()]
+      .filter(([, v]) => v.liveNow === true)
+      .sort((a, b) => (Number(b[1].activeRiderCount) || 0) - (Number(a[1].activeRiderCount) || 0))
+      .slice(0, cap)
+      .map(([id]) => id.trim())
+      .filter(Boolean);
+    liveRouteIdsCache = { ids, at: now };
+    return ids;
+  }
+
   noteVisibilityOneShot("activityWorldLiveIds");
   const db = getFirebaseFirestore();
 

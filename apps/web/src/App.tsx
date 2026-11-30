@@ -709,13 +709,16 @@ export default function App() {
     }
   }, [rideStatus, rideStartStaging, arrivalSceneVisible, camera1StyleBeforeEnterRef, camera1UserToggledStyleRef, followModeSnapshotRef, mapZoomSnapshotRef, rideCameraRestoreRef, setActiveQuickCamera, setEnable3D, setFollowMode, setLockBaseHeading, setMapStyle, setMapZoom, setRideCameraDistanceM, setRideCameraSpanFloorMode, setRideFollowCameraNonce, setRideJoinBurstNonce]);
 
-  const { recentSessions, recentSessionsLoading, setRecentSessions, reloadRecentSessionsFromLocalStorage } =
+  const { recentSessions, recentSessionsLoading, loadFullRecentHistory, setRecentSessions, reloadRecentSessionsFromLocalStorage } =
     useRecentRideSessions({
       configured,
       user,
       trailId: trailId,
       profile,
     });
+  useEffect(() => {
+    if (userInfoSheetOpen) loadFullRecentHistory();
+  }, [userInfoSheetOpen, loadFullRecentHistory]);
 
   const savedRoutesWorkspace = useSavedRoutesWorkspace({
     configured,
