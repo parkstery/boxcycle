@@ -1,17 +1,12 @@
 import {
   collection,
-  doc,
-  getDoc,
   getDocs,
   limit,
   query,
-  serverTimestamp,
-  setDoc,
   where,
 } from "firebase/firestore";
 import {
   BASIC_INTRO_HUB_ROUTE_SEEDS,
-  BASIC_INTRO_HUB_ROUTE_REVISION,
 } from "../basicIntroHubRouteGeometries";
 import { getFirebaseFirestore } from "../../firebase/app";
 import { createKeyedInflight } from "../../firebase/readInflight";
@@ -31,7 +26,6 @@ import { lastSeenAtToMillis } from "../../firebase/converters";
 import type { RouteUserLabelFormatter, RouteUserLabelLookup } from "../routeIdentityPort";
 import { getDistanceMeters, type LineStringGeometry, type LngLat } from "../../geo/geo";
 import { boundsFromLineStringGeometry as boundsFromLineStringGeometryImpl } from "../../geo/bounds";
-import { computeRouteFingerprint } from "../routeFingerprint";
 
 export type CourseCategory = "basic" | "public" | "recommended" | "challenge";
 export type CourseProfile = "cycling" | "driving" | "walking";
@@ -592,63 +586,3 @@ export async function ensurePublicationPresenceFlagsMerged(publicationId: string
   await mergePublicationPresenceEnabled(publicationId);
 }
 
-/**
- * 입문 허브 publication 시드.
- *
- * ⚠ 문서가 있으면 무조건 건너뛰던 예전 동작은 geometry 를 바꿔도 Firestore 에 옛 좌표가
- * 남는 함정이었다. 이제 `basicSeedRevision` 이 현재 seed 리비전과 다르면 다시 쓴다.
- *
- * ⚠ 프로덕션 `firestore.rules` 는 `routePublications` create 를 `isRouteReviewer()` 로,
- * update 를 `presenceEnabled`/`updatedAt` 로만 허용한다. 즉 일반 사용자·Guest 세션에서는
- * 이 함수가 geometry 를 만들거나 고칠 수 없고, 실패해도 앱은 로컬 `BASIC_COURSES` 로 주행한다.
- * 프로덕션 Firestore 를 실제로 맞추는 것은 Admin SDK 마이그레이션의 몫이다:
- *   npm run admin:seed-basic-intro-publications -- --dry-run
- */
-export async function ensureBasicCoursesSeeded(_currentUserId?: string): Promise<void> {
-  const db = getFirebaseFirestore();
-
-  for (const course of BASIC_COURSES) {
-    const pubRef = doc(db, ROUTE_PUBLICATIONS_COLLECTION, course.id);
-    const snap = await getDoc(pubRef);
-    if (snap.exists()) {
-      const seeded = (snap.data() as { basicSeedRevision?: unknown }).basicSeedRevision;
-      if (seeded === BASIC_INTRO_HUB_ROUTE_REVISION) continue;
-    }
-    const geometry = course.geometry;
-    if (!geometry) continue;
-    const profile = course.profile ?? "cycling";
-    const routeFingerprint = await computeRouteFingerprint(
-      { type: "LineString", coordinates: geometry.coordinates },
-      profile,
-    );
-    await setDoc(
-      pubRef,
-      {
-        routeId: course.id,
-        courseId: course.id,
-        publicTitle: course.title,
-        publicSummary: course.description ?? null,
-        status: "published",
-        revision: 1,
-        basicSeedRevision: BASIC_INTRO_HUB_ROUTE_REVISION,
-        routeFingerprint,
-        geometryCoordsJson: JSON.stringify(geometry.coordinates),
-        snapshotProfile: profile,
-        snapshotDistanceMeters: course.distanceMeters,
-        snapshotDurationSec: course.durationSec,
-        applicantUid: "",
-        sourcePublicRouteRequestId: "",
-        presenceEnabled: course.presenceEnabled === true || course.isSharedStartHub === true,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true },
-    );
-  }
-
-  for (const hubId of BASIC_SHARED_HUB_IDS) {
-    await ensureBasicSharedHubPresenceFlagsMerged(hubId).catch(() => {
-      /* 권한 등으로 실패해도 앱 동작 유지 */
-    });
-  }
-}

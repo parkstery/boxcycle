@@ -135,7 +135,6 @@ import { isFirebaseConfigured } from "./lib/firebase/app";
 import {
   BASIC_SHARED_HUB_IDS,
   BASIC_SHARED_HUB_SUMMARIES,
-  ensureBasicCoursesSeeded,
   fetchCourseRoutePayload,
   getBasicHubCoursePayload,
 } from "./lib/route/repo/firestoreCourses";
@@ -1310,12 +1309,7 @@ export default function App() {
     window.history.replaceState(null, "", next);
   }, []);
 
-  useEffect(() => {
-    if (!configured || !user) return;
-    void ensureBasicCoursesSeeded(user.uid).catch(() => {
-      // 기본 코스 시드 실패는 치명적 오류로 다루지 않고 앱 동작을 유지한다.
-    });
-  }, [configured, user]);
+  // 2026-11-30: 접속마다 입문 publication 4건을 읽던 클라이언트 시드 제거 — 일반·Guest 는 Rules 상 쓸 수 없고 실제 반영은 admin:seed-basic-intro-publications.
 
   /** 코스 id 가 바뀌거나 빠질 때마다 비움 — 다른 코스로 바꿀 때 이전 동행 마커가 남지 않게 함 */
   useEffect(() => {
