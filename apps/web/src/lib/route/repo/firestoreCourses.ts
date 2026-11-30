@@ -507,6 +507,11 @@ async function fetchCourseBoundsUncached(publicationId: string): Promise<CourseB
   const basic = getBasicHubCourseBounds(publicationId);
   if (basic) return basic;
 
+  // 공개 경로 형상 묶음에 있으면 개별 문서를 읽지 않는다(2026-11-30 운영 접속당 13회).
+  const item = (await loadPublicationRoutesSnapshot())?.get(publicationId);
+  const fromBundle = item ? courseRoutePayloadFromSnapshotItem(publicationId, item) : null;
+  if (fromBundle) return boundsFromLineStringGeometryImpl(fromBundle.geometry);
+
   const pub = await findPublishedRoutePublicationById(publicationId);
   if (pub?.geometryCoordsJson) {
     const coords = coordinatesFromGeometryCoordsJson(pub.geometryCoordsJson);
