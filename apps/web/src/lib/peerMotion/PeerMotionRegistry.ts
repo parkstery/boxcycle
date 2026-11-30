@@ -285,6 +285,25 @@ export class PeerMotionRegistry {
     return this.getOvertakeEvidence(uid, nowMs)?.fresh ?? false;
   }
 
+  nearestCompanionDistances(selfDistM: number, nowMs: number): {
+    aheadM: number | null;
+    behindM: number | null;
+  } {
+    let aheadM = Infinity;
+    let behindM = Infinity;
+    for (const uid of this.activeUids) {
+      const peer = this.entities.get(uid);
+      if (!peer || !this.isFreshLive(uid, nowMs)) continue;
+      const gapM = peer.displayDistM - selfDistM;
+      if (gapM > 0) aheadM = Math.min(aheadM, gapM);
+      if (gapM < 0) behindM = Math.min(behindM, -gapM);
+    }
+    return {
+      aheadM: Number.isFinite(aheadM) ? aheadM : null,
+      behindM: Number.isFinite(behindM) ? behindM : null,
+    };
+  }
+
   /** 인사 판정 전용 원본 수신 증거. 중복 수신이 아닌 마지막 수락 패킷을 읽는다.
    * capturedAt은 송신/서버 캡처축이며 같은 동행의 차이만 비교한다. receivedAt은 내 Date.now축.
    * FS 최대12초 발행+2초 도착 여유이며 위치/외삽/발행 정책은 변경하지 않는다.

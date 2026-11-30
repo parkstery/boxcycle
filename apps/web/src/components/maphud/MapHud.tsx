@@ -1,6 +1,7 @@
 import type { CoachingData } from "../../lib/coach/coachTypes";
 import type { RideUiStage } from "../../hooks/useRideUiStage";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { getCompanionDistances, subscribeCompanionDistances } from "../../lib/peerMotion/companionDistanceStore";
 import { reportHudCompanionTrailDedup } from "../../lib/debug/hudCompanionDiag";
 import { RIDE_PULSE_PERIOD_MS, ridePulseAnimationDelay } from "../../lib/ride/ridePulse";
 import {
@@ -269,6 +270,20 @@ function HudMetricCell({
  * - 슬롯 자체는 pointer-events: none, 내부 위젯만 다시 활성화 → 빈 영역은 항상 맵 조작 가능.
  * - 메뉴는 TL Trail 메뉴(Trail·경로 주행), TR 사용자 정보로 분리. HUD 는 트리거만 들고 시트 자체는 외부에서 렌더.
  */
+function CompanionDistanceLine() {
+  const distances = useSyncExternalStore(subscribeCompanionDistances, getCompanionDistances, getCompanionDistances);
+  if (!distances) return null;
+  const { aheadM, behindM } = distances;
+  return (
+    <div className="hud-companion-distance" role="group" aria-label="가장 가까운 동행 거리">
+      <span className="hud-companion-distance__label">동행</span>
+      {aheadM != null ? <span>앞 <strong>{aheadM}<small>m</small></strong></span> : null}
+      {aheadM != null && behindM != null ? <span className="hud-companion-distance__divider" aria-hidden="true" /> : null}
+      {behindM != null ? <span>뒤 <strong>{behindM}<small>m</small></strong></span> : null}
+    </div>
+  );
+}
+
 export function MapHud(props: MapHudProps) {
   const {
     visible = true,
@@ -535,6 +550,7 @@ export function MapHud(props: MapHudProps) {
                     ) : null}
                   </div>
                 </div>
+                {riding && <CompanionDistanceLine />}
               </div>
             ) : null}
           </div>

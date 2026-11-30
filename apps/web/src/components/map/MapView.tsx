@@ -110,6 +110,7 @@ import {
 } from "../../lib/rider/riderTurn";
 import { stepPeerDriveAndBuildGeoJson } from "../../lib/peerMotion/peerRidersDrive";
 import { companionDisplayDelayMs, getPeerMotionRegistry, resetPeerMotionRegistry } from "../../lib/peerMotion";
+import { publishCompanionDistances } from "../../lib/peerMotion/companionDistanceStore";
 import {
   createPacerWorld,
   enteredPacers,
@@ -2751,6 +2752,7 @@ export function MapView({
       };
       return features;
     };
+    let lastCompanionDistanceAt = -Infinity;
     const tickBody = (now: number) => {
       const tickClock = openFrameBreakdownTick();
       try {
@@ -2770,9 +2772,11 @@ export function MapView({
       const sampleFn = sampleLiveLngLatRef.current;
       const sampled = sampleFn?.(epochMs) ?? liveLngLatRef.current;
       const prevForBearing = prevLiveForBearingRef.current;
+      const routeForDisplay = routeGeometryRef.current;
+      const distForDisplay = sampled && routeForDisplay
+        ? (sampleLiveDistMRef.current?.(epochMs) ?? null)
+        : null;
       if (sampled) {
-        const routeForDisplay = routeGeometryRef.current;
-        const distForDisplay = routeForDisplay ? (sampleLiveDistMRef.current?.(epochMs) ?? null) : null;
         const displayLl =
           routeForDisplay && distForDisplay != null
             ? (smoothedRoutePoint(routeForDisplay, distForDisplay, RIDER_CURVE_HALF_SPAN_M) ?? sampled)
@@ -2840,6 +2844,12 @@ export function MapView({
         epochMs,
         { buildFeatures: showPeerSprites, headingHalfSpanM: RIDER_CURVE_HALF_SPAN_M },
       );
+      if (liveRiderMotionRef.current?.sessionStatus === "running" && now - lastCompanionDistanceAt >= 500) {
+        lastCompanionDistanceAt = now;
+        publishCompanionDistances(distForDisplay != null && Number.isFinite(distForDisplay)
+          ? getPeerMotionRegistry().nearestCompanionDistances(distForDisplay, epochMs)
+          : null);
+      }
       tickClock?.mark("peer");
       const pacerFeatures = stepPacersForFrame(dt, showPeerSprites, epochMs);
       tickClock?.mark("pacer");
@@ -3000,12 +3010,14 @@ export function MapView({
     rideDisplayLoopRef.current = loop;
     return () => {
       loop();
+      publishCompanionDistances(null);
       if (rideDisplayLoopRef.current === loop) rideDisplayLoopRef.current = null;
     };
   }, [mapLoaded]);
 
   useEffect(() => {
     const paused = shouldStopContinuousRideDisplay(liveRiderMotion?.sessionStatus, rideStartStaging);
+    if (liveRiderMotion?.sessionStatus !== "running") publishCompanionDistances(null);
     // 본인만 멈추면 움직이는 동행이 지도 전체를 다시 그리므로 표시 루프를 함께 멈춘다.
     rideDisplayLoopRef.current?.setPaused(paused);
     if (shouldPauseRideDisplay(liveRiderMotion?.sessionStatus, rideStartStaging)) mapRef.current?.stop();

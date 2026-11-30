@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import { resolveRideDisplayFps, shouldPauseRideDisplay, shouldStopContinuousRideDisplay, startRideDisplayLoop, type RideDisplayLoopHost } from "../../src/lib/map/rideDisplayLoop.ts";
+import { getCompanionDistances, publishCompanionDistances } from "../../src/lib/peerMotion/companionDistanceStore.ts";
 
 function fixture(fps = 30, failFirst = false, initialPaused = false) {
   let callback: ((now: number) => void) | null = null;
@@ -133,7 +134,7 @@ test("제품 MapView 효과가 실제 paused 전환을 구독하고 표시 루�
   let stops = 0;
   const context = {
     liveRiderMotion: { sessionStatus: "paused" }, mapLoaded: true, rideStartStaging: true,
-    shouldPauseRideDisplay, shouldStopContinuousRideDisplay,
+    shouldPauseRideDisplay, shouldStopContinuousRideDisplay, publishCompanionDistances,
     rideDisplayLoopRef: { current: { setPaused: f.pause } },
     mapRef: { current: { stop: () => { stops++; } } },
     useEffect: (_run: () => void, _deps: unknown[]) => {},
@@ -148,9 +149,11 @@ test("제품 MapView 효과가 실제 paused 전환을 구독하고 표시 루�
   f.frame(0);
   assert.equal(stops, 0, "출발 준비도 paused이지만 모델/카메라 준비 루프를 멈추면 안 된다");
   assert.equal(f.pending(), true);
+  publishCompanionDistances({ aheadM: 24, behindM: null });
   context.rideStartStaging = false; commit();
   assert.equal(f.pending(), false);
   assert.equal(stops, 1);
+  assert.equal(getCompanionDistances(), null);
   f.frame(30_000);
   assert.deepEqual(f.ticks, [0]);
   context.liveRiderMotion = { sessionStatus: "running" }; commit();

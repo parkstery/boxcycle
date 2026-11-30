@@ -179,6 +179,62 @@
   max-width: 50vw;
 }
 
+.map-hud__tl-metrics:has(> .hud-companion-distance) {
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hud-companion-distance {
+  display: flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border: 1px solid #e2edf4;
+  border-radius: 999px;
+  background: #f9fcfe;
+  color: #334a60;
+  box-shadow: 0 2px 6px rgb(21 43 67 / 15%);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.hud-companion-distance__label {
+  color: #265c85;
+  font-size: 11px;
+}
+
+.hud-companion-distance strong {
+  color: #14283c;
+  font-weight: 750;
+}
+
+.hud-companion-distance small {
+  margin-inline-start: 1px;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.hud-companion-distance__divider {
+  width: 1px;
+  height: 10px;
+  background: #bed0de;
+}
+
+/* 첫 조작 레일 안내가 떠 있는 동안만 거리 줄을 안내 아래로 피한다. */
+body:has(.ride-controls-hint) .hud-companion-distance {
+  position: absolute;
+  top: 96px;
+  left: 0;
+}
+
+body:has(.ride-controls-hint) .map-hud__tl:has(> .ride-interval-hud) .hud-companion-distance {
+  left: 190px;
+}
+
 .map-hud__tl-stack {
   display: flex;
   flex-direction: column;
