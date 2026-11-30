@@ -15,6 +15,7 @@ import {
 } from "../basicIntroHubRouteGeometries";
 import { getFirebaseFirestore } from "../../firebase/app";
 import { createKeyedInflight } from "../../firebase/readInflight";
+import { readCatalogSnapshotItems } from "../../firebase/catalogSnapshot";
 import { noteVisibilityOneShot } from "../../debug/visibilityReadMeters";
 import {
   findPublishedRoutePublicationById,
@@ -402,24 +403,10 @@ let publicationRoutesSnapshot: Promise<Map<string, Record<string, unknown>> | nu
 
 function loadPublicationRoutesSnapshot(): Promise<Map<string, Record<string, unknown>> | null> {
   if (!publicationRoutesSnapshot) {
-    publicationRoutesSnapshot = (async () => {
-      try {
-        const snap = await getDoc(doc(getFirebaseFirestore(), "catalogSnapshots", "publicationRoutes"));
-        const data = snap.exists() ? (snap.data() as Record<string, unknown>) : null;
-        if (!data || data.schemaVersion !== 1 || data.complete !== true || !data.items || typeof data.items !== "object") {
-          return null;
-        }
-        const items = new Map<string, Record<string, unknown>>();
-        for (const [id, v] of Object.entries(data.items as Record<string, unknown>)) {
-          if (v && typeof v === "object") items.set(id, v as Record<string, unknown>);
-        }
-        return items;
-      } catch (e) {
-        console.warn("[courses] publicationRoutes snapshot read failed, falling back to per-course reads", e);
-        publicationRoutesSnapshot = null;
-        return null;
-      }
-    })();
+    publicationRoutesSnapshot = readCatalogSnapshotItems("publicationRoutes").then((items) => {
+      if (!items) publicationRoutesSnapshot = null;
+      return items;
+    });
   }
   return publicationRoutesSnapshot;
 }

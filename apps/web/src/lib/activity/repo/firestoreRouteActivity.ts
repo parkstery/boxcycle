@@ -9,6 +9,7 @@ import {
   where,
 } from "firebase/firestore";
 import { getFirebaseFirestore } from "../../firebase/app";
+import { readCatalogSnapshotItems } from "../../firebase/catalogSnapshot";
 import { isActivityLodDebugPanelEnabled } from "../../debug/mapDebugPhase";
 import type { LngLat } from "../../geo/geo";
 import { isWithinActivityTraceHeatWindow } from "../activityWorldTraceStyle";
@@ -261,20 +262,9 @@ async function loadRouteActivitySnapshotItems(refresh: boolean): Promise<Map<str
     activitySnapshotInflight = (async () => {
       try {
         noteVisibilityOneShot("activityWorldRouteActivityGetDoc");
-        const snap = await getDoc(doc(getFirebaseFirestore(), "catalogSnapshots", "routeActivity"));
-        const data = snap.exists() ? (snap.data() as Record<string, unknown>) : null;
-        if (!data || data.schemaVersion !== 1 || data.complete !== true || !data.items || typeof data.items !== "object") {
-          return null;
-        }
-        const items = new Map<string, Record<string, unknown>>();
-        for (const [id, v] of Object.entries(data.items as Record<string, unknown>)) {
-          if (v && typeof v === "object") items.set(id, v as Record<string, unknown>);
-        }
-        activitySnapshotCache = { items, atMs: Date.now() };
+        const items = await readCatalogSnapshotItems("routeActivity");
+        if (items) activitySnapshotCache = { items, atMs: Date.now() };
         return items;
-      } catch (e) {
-        console.warn("[routeActivity] snapshot read failed, falling back to per-course reads", e);
-        return null;
       } finally {
         activitySnapshotInflight = null;
       }
