@@ -107,8 +107,8 @@ export function saveRideSessions(items: StoredRideSession[], user: User | null):
 /**
  * 같은 주행인지 가르는 지문 — 끝난 시각(초) + 거리(m).
  *
- * 로컬 기록을 서버로 올리는 백필(`backfillRideSessionsToFirestore`)은 서버 문서 id 를 새로
- * 받지만 로컬판에 `serverRideId` 를 적어 두지 않는다. 그러면 id 로는 둘을 이을 수 없어
+ * 이전 버전에서 백필된 기록은 서버 문서 id 를 새로 받았지만 로컬판에
+ * `serverRideId` 를 기록하지 않았다. 그러면 id 로는 둘을 이을 수 없어
  * 같은 주행이 두 줄이 됐다(2026-10-07 — 오늘 두 번째 라이딩이 「네 번째」로 셈).
  * 끝난 시각과 거리가 둘 다 같은 서로 다른 주행은 현실에 없으므로 이것으로 잇는다.
  */

@@ -26,7 +26,7 @@ type Rules = {
     trails: {
       $trailId: {
         motion: {
-          $uid: { ".validate": string; ".write": string };
+          $uid: { $rideId: { ".validate": string; ".write": string } };
         };
       };
     };
@@ -36,9 +36,9 @@ type Rules = {
 function readValidate(): string {
   const raw = fs.readFileSync(RULES_PATH, "utf8");
   const rules = JSON.parse(raw) as Rules;
-  const v = rules?.rules?.trails?.$trailId?.motion?.$uid?.[".validate"];
+  const v = rules?.rules?.trails?.$trailId?.motion?.$uid?.$rideId?.[".validate"];
   if (typeof v !== "string" || v.length === 0) {
-    throw new Error("database.rules.json 에서 motion/$uid 의 .validate 를 읽지 못했다");
+    throw new Error("database.rules.json 에서 motion/$uid/$rideId 의 .validate 를 읽지 못했다");
   }
   return v;
 }

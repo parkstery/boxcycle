@@ -28,7 +28,7 @@ export {
 } from "./syncFromPresence";
 export { trailLiveRowToPeerMotionPacket } from "./rowToPacket";
 export { rtdbMotionRowToPeerMotionPacket } from "./rtdbToPacket";
-export { cleanupPeerMotionPublish, isMotionTransportConfigured } from "./repo/rtdbTrailMotion";
+export { isMotionTransportConfigured } from "./repo/rtdbTrailMotion";
 export {
   COMMON_COMPANION_DISPLAY_DELAY_MS,
   advanceSelfDisplayRenderTimeMs,

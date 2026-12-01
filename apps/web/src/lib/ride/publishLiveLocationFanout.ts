@@ -4,7 +4,7 @@ import { sanitizeTrailId } from "../trail/trailId";
 // 조립 지점 — 전송 계층이 선언한 포트에 Trail 구현을 끼운다(D6).
 import { deleteRideLiveRow, firestoreTrailLiveRideSink } from "../trail/trailLiveRideSink";
 import type { LiveLocationSnapshot } from "./liveLocationSnapshot";
-import { cleanupPeerMotionPublish, isMotionTransportConfigured } from "../peerMotion";
+import { isMotionTransportConfigured } from "../peerMotion";
 import { enqueueMotionPublish, peekMotionPublishEpoch } from "../peerMotion/motionPublishFlight";
 import { enqueueRoutePublish } from "../peerMotion/routePublishFlight";
 import type { LiveLocationPublishThrottleState } from "./liveLocationSnapshot";
@@ -27,6 +27,7 @@ export async function publishLiveLocationFanout(
     publishGlobal: boolean;
     publishRoute: boolean;
     publishMotion?: boolean;
+    activeRideId?: string | null;
     motionThrottle?: LiveLocationPublishThrottleState;
     routeThrottle?: LiveLocationPublishThrottleState;
     routeEpoch?: number;
@@ -39,6 +40,7 @@ export async function publishLiveLocationFanout(
 
   if (
     opts.publishMotion &&
+    opts.activeRideId &&
     isMotionTransportConfigured() &&
     snapshot.routeReady &&
     snapshot.publicationId
@@ -49,6 +51,7 @@ export async function publishLiveLocationFanout(
         : peekMotionPublishEpoch();
     enqueueMotionPublish({
       user,
+      activeRideId: opts.activeRideId,
       trailId: snapshot.trailId,
       snapshot,
       epoch: motionEpoch,
@@ -75,11 +78,12 @@ export async function publishLiveLocationFanout(
     result.global = true;
   }
 
-  if (opts.publishRoute && snapshot.routeReady && snapshot.publicationId) {
+  if (opts.publishRoute && opts.activeRideId && snapshot.routeReady && snapshot.publicationId) {
     const epoch = opts.routeEpoch;
     if (typeof epoch === "number" && Number.isFinite(epoch)) {
       enqueueRoutePublish({
         user,
+        activeRideId: opts.activeRideId,
         trailId: snapshot.trailId,
         sink: firestoreTrailLiveRideSink,
         snapshot,
@@ -107,15 +111,13 @@ export async function publishLiveLocationFanout(
 export async function cleanupLiveLocationPublish(
   uid: string,
   trailId: string,
-  opts?: { skipRouteDelete?: boolean; skipMotionDelete?: boolean },
+  activeRideId: string,
+  opts?: { skipRouteDelete?: boolean },
 ): Promise<void> {
   const tid = sanitizeTrailId(trailId);
   const tasks: Promise<void>[] = [deleteGlobalLivePresence(uid).catch(() => {})];
   if (!opts?.skipRouteDelete) {
-    tasks.push(deleteRideLiveRow(uid, tid).catch(() => {}));
-  }
-  if (!opts?.skipMotionDelete) {
-    tasks.push(cleanupPeerMotionPublish(uid, tid));
+    tasks.push(deleteRideLiveRow(uid, tid, activeRideId).catch(() => {}));
   }
   await Promise.all(tasks);
 }

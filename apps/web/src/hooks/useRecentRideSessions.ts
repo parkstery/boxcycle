@@ -1,43 +1,27 @@
 import type { User } from "firebase/auth";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  backfillRideSessionsToFirestore,
-  loadRecentRideSessionsFromFirestore,
   loadRecentRideSessionsShared,
 } from "../lib/ride/repo/firestoreRides";
 import {
   loadRideSessions,
   mergeRecentRideSessions,
-  rideSessionsToBackfill,
   rideSessionsVisibleTo,
   saveRideSessions,
   type StoredRideSession,
 } from "../lib/ride/rideSessionsStorage";
-import type { RouteProfile } from "../services/mapboxDirections";
 
 export type UseRecentRideSessionsOptions = {
   configured: boolean;
   user: User | null;
-  trailId: string;
-  profile: RouteProfile;
 };
 
-/**
- * 최근 주행 세션 목록(로컬 + 로그인 시 Firestore 동기·백필).
- *
- * 조회 effect 의 deps 는 `[configured, uid]` 다 — **user 객체·trailId·profile 이 아니다.**
- *
- * 왜 (2026-11-30 · 07-entry-read-task B) —
- * `rides` 50건 조회는 접속 시 한 번이면 충분한데, 옛 deps 는 `trailId`·`profile` 을
- * 포함했다. 둘은 **백필(쓰기) 전용 값**이라 경로를 하나 불러오거나 Trail 에 합류할 때마다
- * 같은 계정·같은 조건의 `rides` 조회가 다시 서버를 친다(접속 봉우리).
- * `user` 객체도 dep 에 둘 필요가 없다 — 조회 대상은 uid 다.
- */
+/** 최근 주행 세션 목록 — 서버와 이 기기의 기록을 합친다. */
 const ENTRY_RECENT_RIDES_LIMIT = 10;
 const FULL_RECENT_RIDES_LIMIT = 50;
 
 export function useRecentRideSessions(options: UseRecentRideSessionsOptions) {
-  const { configured, user, trailId, profile } = options;
+  const { configured, user } = options;
   const uid = user?.uid ?? null;
 
   const [recentSessions, setRecentSessions] = useState<StoredRideSession[]>(() => loadRideSessions());
@@ -54,16 +38,10 @@ export function useRecentRideSessions(options: UseRecentRideSessionsOptions) {
     }
   }
 
-  /**
-   * 조회 effect 를 다시 돌리지 않으면서도 **최신 값**을 읽기 위한 ref.
-   *
-   * deps 를 uid 로 좁힌 만큼 trailId·profile 은 dep 이 아니다. 그런데 백필(쓰기)은
-   * 최신 trailId·profile 을 써야 한다 → ref 로 읽는다(읽는 시점의 값이 곧 최신값).
-   */
-  const latestRef = useRef({ user, trailId, profile });
+  const latestRef = useRef({ user });
   useLayoutEffect(() => {
-    latestRef.current = { user, trailId, profile };
-  }, [user, trailId, profile]);
+    latestRef.current = { user };
+  }, [user]);
 
   const reloadRecentSessionsFromLocalStorage = useCallback(() => {
     setRecentSessions(loadRideSessions());
@@ -75,7 +53,7 @@ export function useRecentRideSessions(options: UseRecentRideSessionsOptions) {
     const ownRows = (rows: StoredRideSession[]) => rows.map((r) => ({ ...r, ownerUid: uid }));
     // 2026-11-30: 접속 때는 최근 10건만(지난 위치·이어달리기 판정용). 50건 목록은 기록 화면을 열 때 채운다.
     void loadRecentRideSessionsShared(uid, ENTRY_RECENT_RIDES_LIMIT)
-      .then(async (rows) => {
+      .then((rows) => {
         if (cancelled) return;
         if (rows.length > 0) {
           // 서버 응답이 로컬보다 한 세대 뒤일 수 있다(주행 종료 직후 Firestore 쓰기는
@@ -86,28 +64,6 @@ export function useRecentRideSessions(options: UseRecentRideSessionsOptions) {
           return;
         }
         const localRows = rideSessionsVisibleTo(loadRideSessions(), uid);
-        const toBackfill = rideSessionsToBackfill(localRows, uid);
-        if (toBackfill.length > 0) {
-          try {
-            const latest = latestRef.current;
-            await backfillRideSessionsToFirestore({
-              userId: uid,
-              trailId: latest.trailId,
-              profile: latest.profile,
-              sessions: toBackfill,
-            });
-            // 백필은 서버 상태를 바꿨으므로 **새로** 읽는다(위 in-flight 결과는 재사용하지 않는다).
-            const synced = await loadRecentRideSessionsFromFirestore(uid, 50);
-            if (!cancelled && synced.length > 0) {
-              const merged = mergeRecentRideSessions(ownRows(synced), rideSessionsVisibleTo(loadRideSessions(), uid));
-              saveRideSessions(merged, latest.user);
-              setRecentSessions(merged);
-              return;
-            }
-          } catch {
-            // 백필 실패 시 로컬 데이터를 유지한다.
-          }
-        }
         if (!cancelled) setRecentSessions(localRows);
       })
       .catch(() => {

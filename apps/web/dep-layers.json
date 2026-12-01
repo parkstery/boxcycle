@@ -399,6 +399,7 @@
       "ride/repo/firestorePublicationPresence.ts",
       "ride/repo/firestorePublicationSessionPresence.ts",
       "ride/repo/firestoreRideResumeSlot.ts",
+      "ride/repo/activeRide.ts",
       "ride/repo/firestoreRides.ts",
       "ride/repo/firestoreWorldPresence.ts",
       "ride/repo/rideResumeSlotLocal.ts"

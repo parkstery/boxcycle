@@ -428,8 +428,9 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create, update: if isSelfWriter(userId)
         && trailParticipantWriteAllowed(trailId)
-        && request.resource.data.keys().hasAll(['publicationId', 'progressRatio', 'lastSeenAt'])
-        && request.resource.data.keys().hasOnly(['publicationId', 'progressRatio', 'lastSeenAt', 'displayName', 'distMeters', 'speedMps', 'ridePhase'])
+        && request.resource.data.keys().hasAll(['publicationId', 'progressRatio', 'lastSeenAt', 'activeRideId'])
+        && request.resource.data.keys().hasOnly(['publicationId', 'progressRatio', 'lastSeenAt', 'displayName', 'distMeters', 'speedMps', 'ridePhase', 'activeRideId'])
+        && ownsActiveRideMotion(request.resource.data.activeRideId)
         && request.resource.data.publicationId is string
         && request.resource.data.publicationId.size() >= 1
         && request.resource.data.publicationId.size() <= 128
@@ -459,9 +460,25 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    function ownsActiveRide(rideId) {
+      let lease = /databases/$(database)/documents/activeRides/$(request.auth.uid);
+      return exists(lease) && get(lease).data.rideId == rideId
+        && get(lease).data.expiresAtMs > request.time.toMillis();
+    }
+
+    function ownsActiveRideMotion(motionId) {
+      let lease = /databases/$(database)/documents/activeRides/$(request.auth.uid);
+      return exists(lease) && get(lease).data.motionId == motionId
+        && get(lease).data.expiresAtMs > request.time.toMillis();
+    }
+
     match /rides/{rideId} {
       allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow create: if clientMayWrite() && request.resource.data.userId == request.auth.uid;
+      // A transaction can check for an existing result before creating the one result for this ride.
+      allow get: if isSignedIn() && !exists(/databases/$(database)/documents/rides/$(rideId))
+        && ownsActiveRide(rideId);
+      allow create: if clientMayWrite() && request.resource.data.userId == request.auth.uid
+        && ownsActiveRide(rideId);
       // 운동 측정 본문은 불변. 본인의 주관적 평가만 별도 필드에서 수정한다.
       allow update: if clientMayWrite() && resource.data.userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['intervalFeedback'])

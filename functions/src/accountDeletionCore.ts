@@ -39,6 +39,7 @@ export const ACCOUNT_DELETION_POLICY: Readonly<Record<string, AccountDeletionAct
   userPrivate: "delete", // 본인 전용 설정(체중·강도)
   nicknames: "delete",
   livePresence: "delete",
+  activeRides: "delete",
   openTrailListings: "delete", // 내가 연 목록(hostUid)
   trails: "none", // Trail 기록 자체는 공용 — members/{uid} 하위만 삭제(아래 하위 컬렉션)
   rooms: "none", // 구 Room(유휴)
@@ -82,7 +83,7 @@ export const ACCOUNT_DELETION_SUBCOLLECTIONS = [
 ] as const;
 
 /** Realtime DB — trails/{trailId}/motion/{uid} */
-export const ACCOUNT_DELETION_RTDB_PATHS = ["trails/{trailId}/motion/{uid}"] as const;
+export const ACCOUNT_DELETION_RTDB_PATHS = ["trails/{trailId}/motion/{uid}", "activeRides/{uid}"] as const;
 
 /** 계정 삭제는 최근에 로그인한 경우에만(토큰 auth_time 기준) */
 export function isRecentSignIn(
@@ -199,6 +200,7 @@ export async function deleteAccountData(
   // 기본이 null 이면(초기화 실패) 기존 계약대로 motion 을 건드리지 않는다 — 추가 인스턴스도 마찬가지.
   const motionRtdbs = rtdb ? [rtdb, ...extraMotionRtdbs] : [];
   for (const instance of motionRtdbs) {
+    await instance.ref(`activeRides/${uid}`).remove();
     // membership 유무와 무관하게 RTDB motion 노드가 남아 있으면 전부 수거한다.
     const trailIds = new Set([...trailIdsForUid(presence, uid), ...(await rtdbTrailIdsWithMotion(instance, uid))]);
     for (const trailId of trailIds) {

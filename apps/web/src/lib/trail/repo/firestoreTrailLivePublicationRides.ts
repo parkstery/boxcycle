@@ -1,13 +1,13 @@
 import {
   collection,
   collectionGroup,
-  deleteDoc,
   doc,
   getDocs,
   limit,
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -116,6 +116,7 @@ export function subscribeTrailLivePublicationRides(
 }
 
 export type TrailLivePublicationRideSnapshotInput = {
+  activeRideId: string;
   publicationId: string;
   progressRatio: number;
   distMeters?: number;
@@ -132,6 +133,7 @@ export async function mergeTrailLivePublicationRideSnapshot(
   const db = getFirebaseFirestore();
   const ref = doc(db, TRAILS_COLLECTION, rid, TRAIL_LIVE_PUBLICATION_RIDES_SUBCOLLECTION, user.uid);
   const payload: Record<string, unknown> = {
+    activeRideId: input.activeRideId,
     publicationId: input.publicationId.trim(),
     progressRatio: Math.max(0, Math.min(1, input.progressRatio)),
     displayName: getPresenceDisplayName(user),
@@ -155,10 +157,14 @@ export async function mergeTrailLivePublicationRideSnapshot(
   }
 }
 
-export async function deleteTrailLivePublicationRide(uid: string, trailId: string): Promise<void> {
+export async function deleteTrailLivePublicationRide(uid: string, trailId: string, activeRideId: string): Promise<void> {
   const rid = sanitizeTrailId(trailId);
   const db = getFirebaseFirestore();
-  await deleteDoc(doc(db, TRAILS_COLLECTION, rid, TRAIL_LIVE_PUBLICATION_RIDES_SUBCOLLECTION, uid));
+  const ref = doc(db, TRAILS_COLLECTION, rid, TRAIL_LIVE_PUBLICATION_RIDES_SUBCOLLECTION, uid);
+  await runTransaction(db, async (tx) => {
+    const snapshot = await tx.get(ref);
+    if (snapshot.data()?.activeRideId === activeRideId) tx.delete(ref);
+  });
 }
 
 /** 완주 final burst — completed 기록 후 잠시 유지하고 삭제 */
@@ -177,7 +183,7 @@ export async function finalizeAndDeleteTrailLivePublicationRide(
   } catch {
     /* noop */
   }
-  await deleteTrailLivePublicationRide(user.uid, trailId).catch(() => {});
+  await deleteTrailLivePublicationRide(user.uid, trailId, input.activeRideId).catch(() => {});
   /*
    * 2026-09-26 (Phase 6-③): 여기서 `deleteTrailMotion()` 도 불렀다 — Trail 저장소가
    * **동행 전송 저장소(RTDB)까지** 지우고 있었다. 두 저장소를 걸쳐 치우는 순서는

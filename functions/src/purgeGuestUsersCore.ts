@@ -314,6 +314,7 @@ export async function deleteGuestUidFirestoreData(
   refs.push(db.doc(`userPrivate/${uid}`));
   refs.push(db.doc(`conquest/${uid}`));
   refs.push(db.doc(`livePresence/${uid}`));
+  refs.push(db.doc(`activeRides/${uid}`));
 
   const [
     chunksSnap, tracesSnap, recentSnap, regionsSnap, rideRegionsSnap, rideRefs, savedRouteRefs, ledgerRefs, cacheRefs, requestRefs,

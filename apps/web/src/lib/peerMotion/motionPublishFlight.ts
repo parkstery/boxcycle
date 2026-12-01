@@ -16,6 +16,7 @@ import { createPublishFlightCore, type DeferredCleanup } from "./publishFlightCo
 
 export type MotionFlightJob = {
   user: User;
+  activeRideId: string;
   trailId: string;
   snapshot: LiveLocationSnapshot;
   epoch: number;
@@ -226,7 +227,7 @@ async function runMotionJob(job: MotionFlightJob): Promise<void> {
       job.user,
       job.trailId,
       snapshotToRtdbTrailMotionSnapshot(job.snapshot),
-      { seq, snapshotCapturedAt, epoch: job.epoch },
+      { seq, snapshotCapturedAt, epoch: job.epoch, activeRideId: job.activeRideId },
     );
   } catch (e) {
     motionErrorCount += 1;

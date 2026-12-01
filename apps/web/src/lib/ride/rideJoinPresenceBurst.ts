@@ -11,12 +11,14 @@ import { pushSelfDisplaySample } from "../peerMotion/selfDisplayBuffer";
 export async function flushRideJoinPresenceBurst(
   user: User,
   snapshot: LiveLocationSnapshot,
+  activeRideId: string,
 ): Promise<void> {
   if (!snapshot.routeReady || !snapshot.publicationId.trim()) return;
 
   await Promise.all([
     upsertPublicationSessionMember(user, snapshot.publicationId),
     mergeRideLiveProgress(user, snapshot.trailId, {
+      activeRideId,
       publicationId: snapshot.publicationId,
       progressRatio: snapshot.progressRatio,
       distMeters: snapshot.distMetersAlongRoute,
@@ -28,6 +30,7 @@ export async function flushRideJoinPresenceBurst(
   if (isMotionTransportConfigured()) {
     enqueueMotionPublish({
       user,
+      activeRideId,
       trailId: snapshot.trailId,
       snapshot,
       epoch: peekMotionPublishEpoch(),

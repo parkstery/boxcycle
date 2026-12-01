@@ -1,0 +1,141 @@
+import { randomUUID } from 'node:crypto'
+import { expect, test } from './open-meteo-stub'
+import { chooseColosseumIfNeeded, guestStart, loadIntroCourse } from './rideEntryHelpers'
+import { readGuestUid } from './readGuestUid'
+
+const project = 'boxcycle-dc2df'
+const owner = { Authorization: 'Bearer owner' }
+const auth = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? ''
+const firestore = process.env.FIRESTORE_EMULATOR_HOST ?? ''
+const database = process.env.FIREBASE_DATABASE_EMULATOR_HOST ?? ''
+const functions = process.env.RTW_E2E_WITH_FUNCTIONS === '1'
+const local = (host: string) => /^127\.0\.0\.1:\d+$/.test(host)
+
+test.skip(!functions || ![auth, firestore, database].every(local), '격리 Firebase 에뮬레이터 필요')
+
+test('동시 시작, 정상 종료, 만료 후 재시작과 이전 세션의 지연 요청 @ride-lease', async ({ request }) => {
+  const signedIn = await request.post(
+    `http://${auth}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key`,
+    { data: { returnSecureToken: true } },
+  )
+  expect(signedIn.ok()).toBe(true)
+  const { idToken, localId: uid } = await signedIn.json()
+  const headers = { Authorization: `Bearer ${idToken}` }
+  const call = (action: string, rideId: string) => request.post(
+    `http://127.0.0.1:5001/${project}/asia-northeast3/activeRide`, { headers, data: { action, rideId } },
+  )
+  const documents = `http://${firestore}/v1/projects/${project}/databases/(default)/documents`
+  const createRecord = (rideId: string) => request.post(`${documents}/rides?documentId=${rideId}`, {
+    headers, data: { fields: { userId: { stringValue: uid } } },
+  })
+  const trailId = randomUUID()
+  const motion = (id: string) => `http://${database}/trails/${trailId}/motion/${uid}/${id}.json?ns=${project}-default-rtdb&auth=${encodeURIComponent(idToken)}`
+  const writeMotion = (id: string) => request.put(motion(id), {
+    data: { p: 'test', d: 20, v: 5, ph: 'live', t: Date.now(), tSrv: Date.now() },
+  })
+
+  const ids = [randomUUID(), randomUUID()]
+  const requests = await Promise.all(ids.map((id) => call('acquire', id)))
+  expect(requests.map((r) => r.status()).sort()).toEqual([200, 409])
+  const granted = requests.findIndex((r) => r.ok())
+  const first = ids[granted]
+  const second = ids[1 - granted]
+  const firstMotion = (await requests[granted].json()).motionId as string
+  expect(firstMotion).not.toBe(first)
+  expect((await call('renew', first)).ok()).toBe(true)
+  expect((await createRecord(second)).status()).toBe(403)
+  expect((await writeMotion(firstMotion)).ok()).toBe(true)
+  expect((await writeMotion(second)).ok()).toBe(false)
+  expect((await createRecord(firstMotion)).status()).toBe(403)
+  expect((await createRecord(first)).ok()).toBe(true)
+  expect((await createRecord(first)).status()).toBe(409)
+  expect((await call('release', first)).ok()).toBe(true)
+  const next = await call('acquire', second)
+  expect(next.ok()).toBe(true)
+  const secondMotion = (await next.json()).motionId as string
+  expect((await writeMotion(secondMotion)).ok()).toBe(true)
+  expect((await request.delete(motion(firstMotion))).ok()).toBe(true)
+  expect(await (await request.get(motion(secondMotion))).json()).toMatchObject({ p: 'test' })
+
+  // Advance the abandoned ride's expiry without making the suite wait 90 seconds.
+  const patched = await request.patch(`${documents}/activeRides/${uid}?updateMask.fieldPaths=expiresAtMs`, {
+    headers: owner, data: { fields: { expiresAtMs: { integerValue: '0' } } },
+  })
+  expect(patched.ok()).toBe(true)
+  const third = randomUUID()
+  const restart = await call('acquire', third)
+  expect(restart.ok()).toBe(true)
+  const thirdMotion = (await restart.json()).motionId as string
+  expect((await call('renew', second)).ok()).toBe(false)
+  expect((await call('release', second)).ok()).toBe(true)
+  expect((await call('acquire', randomUUID())).status()).toBe(409)
+  expect((await createRecord(second)).status()).toBe(403)
+  expect((await writeMotion(secondMotion)).ok()).toBe(false)
+  expect((await writeMotion(thirdMotion)).ok()).toBe(true)
+  expect((await call('release', third)).ok()).toBe(true)
+})
+
+test('같은 계정의 다른 브라우저에서 일시정지 중 시작을 막고 종료 후 허용 @ride-lease', async ({ page, browser }, testInfo) => {
+  test.setTimeout(150_000)
+  await page.setViewportSize({ width: 800, height: 360 })
+  page.setDefaultTimeout(25_000)
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await guestStart(page)
+  const uid = await readGuestUid(page)
+  expect(uid).toBeTruthy()
+  const storageState = await page.context().storageState({ indexedDB: true })
+  const go = (tab: typeof page) => tab.getByRole('group', { name: '주행 제어' }).getByRole('button', { name: '주행 시작' })
+  const pause = (tab: typeof page) => tab.getByRole('button', { name: '일시정지', exact: true })
+  const end = (tab: typeof page) => tab.getByRole('button', { name: '주행 종료', exact: true })
+  const resume = page.getByRole('button', { name: '재개', exact: true })
+  await test.step('첫 브라우저에서 주행을 시작하고 일시정지', async () => {
+    await loadIntroCourse(page)
+    await go(page).click()
+    await expect(pause(page)).toBeVisible({ timeout: 25_000 })
+    await pause(page).click()
+    await expect(resume).toBeVisible()
+  })
+  const second = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+    storageState,
+    viewport: { width: 800, height: 360 },
+  })
+  try {
+    const other = await second.newPage()
+    other.setDefaultTimeout(25_000)
+    await test.step('두 번째 브라우저의 같은 계정은 주행 시작이 차단됨', async () => {
+      await other.goto('/', { waitUntil: 'domcontentloaded' })
+      await guestStart(other)
+      await chooseColosseumIfNeeded(other, false)
+      await expect(other.getByRole('button', { name: '사용자 정보', exact: true })).toBeVisible({ timeout: 30_000 })
+      expect(await readGuestUid(other)).toBe(uid)
+      if (!(await go(other).isVisible())) {
+        await loadIntroCourse(other, { hudMenu: true }).catch(async (error: unknown) => {
+          await testInfo.attach('second-browser-controls', {
+            body: await other.getByRole('button').evaluateAll((buttons) =>
+              buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent).join('\n')),
+            contentType: 'text/plain',
+          })
+          throw error
+        })
+      }
+      await go(other).click()
+      await expect(other.getByRole('status').filter({ hasText: '다른 기기에서 주행 중입니다' })).toBeVisible({ timeout: 20_000 })
+      await expect(end(other)).toBeHidden()
+    })
+    await test.step('첫 주행 종료 뒤 두 번째 브라우저에서 주행을 시작', async () => {
+      await page.bringToFront()
+      await expect(resume).toBeVisible()
+      const released = page.waitForResponse((response) => response.url().endsWith('/activeRide') &&
+        response.request().method() === 'POST' && response.request().postDataJSON()?.action === 'release')
+      await end(page).click()
+      expect((await released).ok()).toBe(true)
+      await page.close()
+      await other.bringToFront()
+      await go(other).click()
+      await expect(pause(other)).toBeVisible({ timeout: 25_000 })
+    })
+  } finally {
+    await second.close().catch(() => {})
+  }
+})

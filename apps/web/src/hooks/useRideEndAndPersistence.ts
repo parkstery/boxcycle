@@ -124,6 +124,7 @@ export type UseRideEndAndPersistenceOptions = {
    * save/progress 실패에는 호출되지 않는다.
    */
   onSavedRouteProgressApplied?: OnSavedRouteProgressApplied;
+  activeRideId?: string | null;
 };
 
 /**
@@ -170,9 +171,10 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
     updateSavedRouteProgressInFirestoreFn,
     promoteSavedRouteInFirestoreFn,
     onSavedRouteProgressApplied,
+    activeRideId,
   } = options;
 
-  const handleEndRide = useCallback(() => {
+  const handleEndRide = useCallback((allowCloudWrites = true) => {
     if (rideStatus === "idle") return;
     safeRideSpeechCancel();
 
@@ -266,7 +268,7 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
     const record: StoredRideSession = {
       ownerUid: user?.uid ?? null,
       intervalWorkouts,
-      id: createRideRecordId(),
+      id: activeRideId ?? createRideRecordId(),
       endedAt: new Date().toISOString(),
       elapsedSec,
       distanceMeters: sessionDistanceMeters,
@@ -376,9 +378,9 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
         startPlaceLabel: startPlaceSnapshot ?? null,
         endPlaceLabel: endPlaceSnapshot ?? null,
         // F4: persistence status (independent axes)
-        rideSaveStatus: discardRecord ? "n/a" : "pending",
+        rideSaveStatus: discardRecord ? "n/a" : allowCloudWrites ? "pending" : "failed",
         savedRouteProgressStatus:
-          applySavedRouteProgress && savedRouteIdAtEnd ? "pending" : "n/a",
+          applySavedRouteProgress && savedRouteIdAtEnd ? (allowCloudWrites ? "pending" : "failed") : "n/a",
         // RIDE-CLAIM-RESULT-1: 세션 궤적 스냅샷 (Route workspace 초기화 전에 고정)
         sessionPathLngLat: (() => {
           if (!routeGeometry || routeGeometry.coordinates.length < 2) return null;
@@ -439,12 +441,13 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
       );
     }
 
-    if (configured && !discardRecord) {
+    let cloudPersistence: Promise<void> | undefined;
+    if (configured && allowCloudWrites && !discardRecord) {
       /**
        * geocoding · publication 해소 후 `persistRideEndCore` 로 위임.
        * save / progress fns 은 N2 injectable deps 로 주입하고, 기본값은 production imports.
        */
-      void (async () => {
+      cloudPersistence = (async () => {
         let sessionForPersist: StoredRideSession = record;
         const token = mapboxAccessToken.trim();
         if (token && startLngLat && endLngLat) {
@@ -612,6 +615,7 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
       })();
     } else if (
       configured &&
+      allowCloudWrites &&
       discardRecord &&
       applySavedRouteProgress &&
       savedRouteIdAtEnd
@@ -620,7 +624,7 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
        * 짧은 주행으로 운동 기록은 폐기했지만 경로 진행·완주는 반영(지시 13).
        * rides 문서 없음 → promote/update 의 rideId 는 "" (adhoc promote 관례).
        */
-      void persistDiscardedRideSavedRouteProgress(
+      cloudPersistence = persistDiscardedRideSavedRouteProgress(
         {
           userId: user.uid,
           recordId: record.id,
@@ -640,7 +644,7 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
           onSavedRouteProgressApplied,
         },
       );
-    } else if (applySavedRouteProgress && savedRouteIdAtEnd) {
+    } else if (!configured && applySavedRouteProgress && savedRouteIdAtEnd) {
       // Firebase 미구성(로컬 전용) — 완주 게이트·진행률 저장 동일 적용(§9.5)
       // 폐기된 짧은 주행도 진행이 늘었으면 여기로 온다. rideId: 폐기면 "" (Firestore 관례와 동일).
       const localCompleted = isRouteCompletion(completionRatio);
@@ -736,15 +740,17 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
     if (rideEntryRef) rideEntryRef.current = null;
 
     const publicationIdAtEnd = publicationIdRef.current?.trim() || null;
-    if (publicationIdAtEnd && qualifiesAsRide) {
+    if (allowCloudWrites && publicationIdAtEnd && qualifiesAsRide) {
       markRouteActivityRideCompletedOptimistic(publicationIdAtEnd);
       onRideEndedWithPublication?.(publicationIdAtEnd);
     }
 
     setRideStatus("idle");
+    return cloudPersistence;
   }, [
     mapboxAccessToken,
     configured,
+    activeRideId,
     user,
     trailId,
     profile,

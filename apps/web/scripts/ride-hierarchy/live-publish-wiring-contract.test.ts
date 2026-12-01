@@ -54,8 +54,8 @@ describe("발행 배선 — 주행은 Trail 저장소를 직접 찌르지 않는
     assert.doesNotMatch(fanout, /from "\.\.\/trail\/repo\//, "Trail 저장소 직접 호출 금지");
     assert.match(fanout, /deleteRideLiveRow\(/, "라이브 주행 행 삭제가 빠지면 유령이 남는다");
     assert.match(
-      fanout,
-      /cleanupPeerMotionPublish\(/,
+      codeOnly(read("src/hooks/useLiveLocationPublishSession.ts")),
+      /deleteTrailMotion\(u\.uid, tid, activeRideId\)/,
       "동행 전송 흔적 삭제가 빠지면 남의 화면에 유령 라이더가 남는다",
     );
   });

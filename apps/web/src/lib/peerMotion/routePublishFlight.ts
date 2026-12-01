@@ -18,6 +18,7 @@ import {
 } from "./peerSyncChainLog";
 
 export type RouteFlightJob = {
+  activeRideId: string;
   user: User;
   trailId: string;
   /**
@@ -193,6 +194,7 @@ async function runRouteJob(job: RouteFlightJob): Promise<void> {
     }
     job.onWriteStart?.();
     await job.sink.publish(user, snapshot.trailId, {
+      activeRideId: job.activeRideId,
       publicationId: snapshot.publicationId!,
       progressRatio: snapshot.progressRatio,
       distMeters: snapshot.distMetersAlongRoute,

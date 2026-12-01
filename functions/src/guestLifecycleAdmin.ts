@@ -279,10 +279,13 @@ async function listLatestMotionMsByUid(
     trails.forEach((trail) => {
       trail.child("motion").forEach((node) => {
         const uid = node.key;
-        const tMs = millisOf(node.child("t").val());
-        if (!uid || tMs == null) return;
-        const prev = latest.get(uid);
-        if (prev == null || tMs > prev) latest.set(uid, tMs);
+        if (!uid) return;
+        const noteTime = (value: unknown) => {
+          const tMs = millisOf(value);
+          if (tMs != null && tMs > (latest.get(uid) ?? 0)) latest.set(uid, tMs);
+        };
+        noteTime(node.child("t").val()); // legacy motion
+        node.forEach((session) => { noteTime(session.child("t").val()); });
       });
     });
   }

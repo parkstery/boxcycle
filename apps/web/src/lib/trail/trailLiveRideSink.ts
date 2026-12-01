@@ -47,6 +47,6 @@ export function touchTrailActivityForRideJoin(trailId: string): Promise<void> {
 }
 
 /** 주행이 끝났을 때 이 사용자의 라이브 주행 행을 치운다 */
-export function deleteRideLiveRow(uid: string, trailId: string): Promise<void> {
-  return deleteTrailLivePublicationRide(uid, trailId);
+export function deleteRideLiveRow(uid: string, trailId: string, activeRideId: string): Promise<void> {
+  return deleteTrailLivePublicationRide(uid, trailId, activeRideId);
 }

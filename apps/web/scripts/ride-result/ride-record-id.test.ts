@@ -40,7 +40,7 @@ test("실제 App 종료 중복 가드는 예외 뒤 다음 커밋에서 풀려 �
   const context = {
     rideStatus: "running", rideEndingRef: { current: false }, ridingTrailId: null, trailId: "trailhead", user: null,
     sanitizeTrailId: (id: unknown) => id, setRidingTrailId() {}, setQuickIntervalGeometry() {},
-    handleEndRide: () => { attempts++; if (fail) throw Error("end record failed"); },
+    finishActiveRide: () => { attempts++; if (fail) throw Error("end record failed"); },
     returnToTrailhead() {}, DEFAULT_TRAIL_ID: "trailhead",
     handleEndRideRef: { current: null as null | (() => void) }, handleEndRideWithTrailCleanup: () => {},
   };

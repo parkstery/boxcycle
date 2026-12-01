@@ -182,6 +182,7 @@ import { usePublicationCatalogHub } from "./hooks/usePublicationCatalogHub";
 import { usePublicRouteReviewMeta } from "./hooks/usePublicRouteReviewMeta";
 import { useSavedRoutesWorkspace } from "./hooks/useSavedRoutesWorkspace";
 import { useRideEndAndPersistence } from "./hooks/useRideEndAndPersistence";
+import { useActiveRide } from "./hooks/useActiveRide";
 import { useRecentRoadDisplay } from "./hooks/useRecentRoadDisplay";
 import { computeConquestOverviewFrame } from "./lib/conquest/conquestOverviewFrame";
 import type { ConquestDisplayMode } from "./components/map/routeConquestLayers";
@@ -507,6 +508,13 @@ export default function App() {
 
   /** leaveBasicHub 등에서 최신 주행 종료 로직을 호출하기 위한 ref */
   const handleEndRideRef = useRef<() => void>(() => {});
+  const [rideSessionNotice, setRideSessionNotice] = useState<string | null>(null);
+  const onActiveRideLost = useCallback(() => {
+    handleEndRideRef.current();
+    setRideSessionNotice("이 기기의 주행 권한이 만료되었습니다. 연결을 확인한 뒤 다시 시작해 주세요.");
+  }, []);
+  const { rideId: activeRideId, motionId: activeRideMotionId, acquire: acquireActiveRide, owns: ownsActiveRide, release: releaseActiveRide } =
+    useActiveRide(user, onActiveRideLost);
   /** 주행 종료 시 `rides.publicationId` — publication 카탈로그 해소 이후 매 렌더 갱신 */
   const activePublicationIdRef = useRef<string | null>(null);
   /** `useSavedRoutesWorkspace` 가 주입 — `useRoutePlanning` 보다 아래에서 대입 */
@@ -729,8 +737,6 @@ export default function App() {
     useRecentRideSessions({
       configured,
       user,
-      trailId: trailId,
-      profile,
     });
   useEffect(() => {
     if (userInfoSheetOpen) loadFullRecentHistory();
@@ -895,6 +901,7 @@ export default function App() {
   const handleIntervalFeedback = useIntervalWorkoutFeedback({ user, configured, result: lastRideResult, setRecentSessions, setLastRideResult });
 
   const { handleEndRide } = useRideEndAndPersistence({
+    activeRideId,
     newRoadMetersAtEnd: conquestLiveMeters,
     mapboxAccessToken: MAPBOX_TOKEN,
     configured,
@@ -1571,6 +1578,7 @@ export default function App() {
       }
     }
     setCoachingResumeRunKey(null);
+    setRideSessionNotice(null);
     disarm();
     setTrailStartBusy(true);
     const courseId = basicActiveHubCourseId ?? activeOfficialCourseId;
@@ -1585,7 +1593,10 @@ export default function App() {
       courseTitle,
     });
     void (async () => {
+      let leaseId: string | null = null;
+      let running = false;
       try {
+        leaseId = await acquireActiveRide(user);
         const currentTid = sanitizeTrailId(trailId);
 
         /** MENU에서 연 Trail 합류 후 ▶ — 새 Trail 생성하지 않음 */
@@ -1615,13 +1626,14 @@ export default function App() {
           );
           resetRide(rideStartOffsetMeters);
           setSessionStartOffsetMeters(rideStartOffsetMeters);
-          if (!(await waitForRideStartCountdown())) return;
+          if (!(await waitForRideStartCountdown()) || !ownsActiveRide(leaseId)) return;
           resetArrivalGate();
           resetRide(rideStartOffsetMeters);
           setSessionStartOffsetMeters(rideStartOffsetMeters);
           setResumeCandidateId(null); // 재개 후보 소비 — 종료 후 재로드 전까지 재개 UI 미표시
           setRidingTrailId(currentTid);
           setLastRideResult(null);
+          running = true;
           setRideStatus("running");
           return;
         }
@@ -1650,24 +1662,39 @@ export default function App() {
         reloadCurrentTrailMeta();
         resetRide(rideStartOffsetMeters);
         setSessionStartOffsetMeters(rideStartOffsetMeters);
-        if (!(await waitForRideStartCountdown())) return;
+        if (!(await waitForRideStartCountdown()) || !ownsActiveRide(leaseId)) return;
         resetArrivalGate();
         resetRide(rideStartOffsetMeters);
         setSessionStartOffsetMeters(rideStartOffsetMeters);
         setResumeCandidateId(null); // 재개 후보 소비 — 종료 후 재로드 전까지 재개 UI 미표시
         setRidingTrailId(trail.id);
         setLastRideResult(null);
+        running = true;
         setRideStatus("running");
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : String(e);
-        setError(message);
+        setRideSessionNotice(message);
       } finally {
+        if (!running && leaseId) void releaseActiveRide(leaseId);
         setTrailStartBusy(false);
       }
     })();
   }
 
   const rideEndingRef = useRef(false);
+  const finishActiveRide = useCallback(() => {
+    const persistence = handleEndRide(Boolean(activeRideId && ownsActiveRide(activeRideId)));
+    if (activeRideId) {
+      // A stalled exit request must not keep renewing the account's ride lease indefinitely.
+      const deadline = window.setTimeout(() => void releaseActiveRide(activeRideId), 45_000);
+      void Promise.resolve(persistence)
+        .catch(() => setRideSessionNotice("주행 기록을 저장하지 못했습니다."))
+        .finally(() => {
+          window.clearTimeout(deadline);
+          return releaseActiveRide(activeRideId);
+        });
+    }
+  }, [activeRideId, handleEndRide, ownsActiveRide, releaseActiveRide]);
   const handleEndRideWithTrailCleanup = useCallback(() => {
     if (rideStatus === "idle" || rideEndingRef.current) return;
     rideEndingRef.current = true;
@@ -1678,7 +1705,7 @@ export default function App() {
     );
     const uid = user?.uid ?? null;
     setRidingTrailId(null);
-    handleEndRide();
+    finishActiveRide();
     setQuickIntervalGeometry(null);
     void (async () => {
       /*
@@ -1703,7 +1730,7 @@ export default function App() {
       }
       returnToTrailhead();
     })();
-  }, [trailId, ridingTrailId, rideStatus, user?.uid, handleEndRide, returnToTrailhead]);
+  }, [trailId, ridingTrailId, rideStatus, user?.uid, finishActiveRide, returnToTrailhead]);
 
   useLayoutEffect(() => {
     handleEndRideRef.current = handleEndRideWithTrailCleanup;
@@ -1725,6 +1752,11 @@ export default function App() {
 
   function handleResume() {
     if (rideStatus !== "paused") return;
+    if (!activeRideId || !ownsActiveRide(activeRideId)) {
+      handleEndRideRef.current();
+      setRideSessionNotice("이 기기의 주행 권한이 만료되었습니다. 다시 시작해 주세요.");
+      return;
+    }
     setRideStatus("running");
   }
 
@@ -1742,12 +1774,14 @@ export default function App() {
   /** Trailhead·코스 정리 후 이용 종료. Firebase 세션은 남기고 시작 메뉴로 돌아간다. */
   async function handleServiceExit() {
     setError(null);
+    setRideSessionNotice(null);
     setBusy(true);
     try {
       if (rideStatus !== "idle") {
         setRideStatus("idle");
         resetRide();
       }
+      if (activeRideId) await releaseActiveRide(activeRideId);
       if (user) {
         await deleteTrailPresence(user.uid, trailId).catch(() => {
           /* noop */
@@ -1826,6 +1860,7 @@ export default function App() {
 
   useLiveLocationPublishSession({
     user,
+    activeRideId: activeRideMotionId,
     globalEnabled: globalLivePresencePublishEnabled,
     routeEnabled: Boolean(
       trailheadSessionActive &&
@@ -2914,7 +2949,7 @@ export default function App() {
   }
 
   function handleModifyFromPause() {
-    handleEndRide();
+    finishActiveRide();
     openMenuPanel();
   }
 
@@ -3788,9 +3823,9 @@ export default function App() {
         />
       ) : null}
 
-      {entryLocation.notice ? (
+      {entryLocation.notice || (user && rideSessionNotice) ? (
         <p className="entry-location-notice" role="status">
-          {entryLocation.notice}
+          {user && rideSessionNotice ? rideSessionNotice : entryLocation.notice}
         </p>
       ) : null}
 

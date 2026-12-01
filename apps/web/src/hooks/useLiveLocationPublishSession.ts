@@ -46,6 +46,7 @@ const PUBLISH_TICK_MS = 100;
 
 export type UseLiveLocationPublishSessionOpts = {
   user: User | null | undefined;
+  activeRideId: string | null;
   /** global livePresence publish */
   globalEnabled: boolean;
   /** trails/.../livePublicationRides progress publish */
@@ -72,6 +73,7 @@ export type UseLiveLocationPublishSessionOpts = {
 export function useLiveLocationPublishSession(opts: UseLiveLocationPublishSessionOpts): void {
   const {
     user,
+    activeRideId,
     globalEnabled,
     routeEnabled,
     pageVisible,
@@ -181,7 +183,7 @@ export function useLiveLocationPublishSession(opts: UseLiveLocationPublishSessio
 
   /** idle→running — 스로틀·ensure 대기 없이 세션+progress 즉시 1회 기록 */
   useEffect(() => {
-    if (!joinBurstNonce || joinBurstNonce <= joinBurstDoneNonceRef.current) return;
+    if (!activeRideId || !joinBurstNonce || joinBurstNonce <= joinBurstDoneNonceRef.current) return;
 
     let cancelled = false;
     const reportError = (e: unknown) => {
@@ -200,7 +202,7 @@ export function useLiveLocationPublishSession(opts: UseLiveLocationPublishSessio
 
       try {
         if (re) {
-          await flushRideJoinPresenceBurst(u, snapshot);
+          await flushRideJoinPresenceBurst(u, snapshot, activeRideId);
         }
         if (ge) {
           await mergeGlobalLivePresence(u, snapshot.lngLat);
@@ -252,11 +254,11 @@ export function useLiveLocationPublishSession(opts: UseLiveLocationPublishSessio
       window.clearInterval(retryId);
       window.clearTimeout(stopId);
     };
-  }, [joinBurstNonce, publicationId, routeGeometry, pageVisible, user?.uid]);
+  }, [joinBurstNonce, publicationId, routeGeometry, pageVisible, user?.uid, activeRideId]);
 
   useEffect(() => {
     const u = userRef.current;
-    if (!u) return;
+    if (!u || !activeRideId) return;
     if (!globalEnabled && !routeEnabled) return;
 
     if (!pageVisible) {
@@ -269,20 +271,20 @@ export function useLiveLocationPublishSession(opts: UseLiveLocationPublishSessio
           epoch,
           sessionKey,
           async () => {
-            await cleanupLiveLocationPublish(u.uid, trailId, { skipMotionDelete: true }).catch(() => {});
+            await cleanupLiveLocationPublish(u.uid, trailId, activeRideId).catch(() => {});
           },
           async () => {
-            await deleteTrailLivePublicationRide(u.uid, tid).catch(() => {});
+            await deleteTrailLivePublicationRide(u.uid, tid, activeRideId).catch(() => {});
           },
         ),
         drainMotionFlightThen(
           motionEpoch,
           sessionKey,
           async () => {
-            await deleteTrailMotion(u.uid, tid);
+            await deleteTrailMotion(u.uid, tid, activeRideId);
           },
           async () => {
-            await deleteTrailMotion(u.uid, tid);
+            await deleteTrailMotion(u.uid, tid, activeRideId);
           },
         ),
       ]);
@@ -340,6 +342,7 @@ export function useLiveLocationPublishSession(opts: UseLiveLocationPublishSessio
           publishGlobal,
           publishRoute,
           publishMotion,
+          activeRideId,
           motionThrottle: throttle,
           routeThrottle: throttle,
           routeEpoch: epoch,
@@ -394,43 +397,43 @@ export function useLiveLocationPublishSession(opts: UseLiveLocationPublishSessio
           async () => {
             if (hadRoute && snap?.routeReady && snap.publicationId) {
               await finalizeAndDeleteTrailLivePublicationRide(u, tid, {
+                activeRideId,
                 publicationId: snap.publicationId,
                 progressRatio: snap.progressRatio,
                 distMeters: snap.distMetersAlongRoute,
               });
               // 종전에는 이 삭제가 위 함수 **안에** 있었다(Trail 저장소가 RTDB 까지 지움).
               // 두 저장소를 걸치는 순서는 조립 지점의 일이라 여기로 꺼냈다 — 순서는 그대로다.
-              await deleteTrailMotion(u.uid, tid);
-              await cleanupLiveLocationPublish(u.uid, trailId, {
+              await deleteTrailMotion(u.uid, tid, activeRideId);
+              await cleanupLiveLocationPublish(u.uid, trailId, activeRideId, {
                 skipRouteDelete: true,
-                skipMotionDelete: true,
               }).catch(() => {});
             } else {
               if (hadRoute) {
-                await deleteTrailLivePublicationRide(u.uid, tid).catch(() => {});
+                await deleteTrailLivePublicationRide(u.uid, tid, activeRideId).catch(() => {});
               }
-              await cleanupLiveLocationPublish(u.uid, trailId, { skipMotionDelete: true }).catch(
+              await cleanupLiveLocationPublish(u.uid, trailId, activeRideId).catch(
                 () => {},
               );
             }
           },
           async () => {
-            await deleteTrailLivePublicationRide(u.uid, tid).catch(() => {});
+            await deleteTrailLivePublicationRide(u.uid, tid, activeRideId).catch(() => {});
           },
         ),
         drainMotionFlightThen(
           sessionMotionEpoch,
           sessionKey,
           async () => {
-            await deleteTrailMotion(u.uid, tid);
+            await deleteTrailMotion(u.uid, tid, activeRideId);
           },
           async () => {
-            await deleteTrailMotion(u.uid, tid);
+            await deleteTrailMotion(u.uid, tid, activeRideId);
           },
         ),
       ]);
     };
-  }, [globalEnabled, pageVisible, routeEnabled, trailId, publicationId, user?.uid]);
+  }, [globalEnabled, pageVisible, routeEnabled, trailId, publicationId, user?.uid, activeRideId]);
 
   /**
    * 목표 속도 변경 — 스로틀 우회 즉시 fan-out.

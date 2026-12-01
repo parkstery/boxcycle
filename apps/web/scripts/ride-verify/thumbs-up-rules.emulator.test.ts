@@ -20,6 +20,12 @@ async function adminWrite(path: string, value: unknown) {
   const response = await fetch(`${base}/${path}.json?ns=${namespace}`, { method: "PUT", body: JSON.stringify(value), headers: { "content-type": "application/json", authorization: "Bearer owner" } });
   assert.equal(response.status, 200, await response.text());
 }
+async function seedMotion(trail: string, rows: Record<string, unknown>) {
+  for (const [uid, row] of Object.entries(rows)) {
+    await adminWrite(`activeRides/${uid}`, { motionId: "ride", expiresAtMs: Date.now() + 90_000 });
+    await adminWrite(`trails/${trail}/motion/${uid}/ride`, row);
+  }
+}
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5000;
   while (!predicate()) { if (Date.now() > deadline) assert.fail("수신 시간 초과"); await new Promise((resolve) => setTimeout(resolve, 25)); }
@@ -34,22 +40,22 @@ test("엄지척 실제 Rules: 수신자 전용·UID 위조/만료/쿨다운/다�
   const received: string[] = [], errors: Error[] = [];
   let stop = () => {};
   try {
-    await adminWrite(`trails/${trail}/motion`, { sender: motion(), receiver: motion() });
+    await seedMotion(trail, { sender: motion(), receiver: motion() });
     for (const db of [sender, stranger, unauth]) await assert.rejects(get(ref(db, `trails/${trail}/thumbsUp/receiver`)), /permission.denied/i);
     await assert.rejects(set(ref(stranger, path), event()), /permission.denied/i);
     await assert.rejects(set(ref(sender, path), event({ senderUid: "stranger" })), /permission.denied/i);
     await assert.rejects(set(ref(sender, path), event({ expiresAt: Date.now() - 1 })), /permission.denied/i);
     await assert.rejects(set(ref(sender, path), event({ expiresAt: Date.now() + 30000 })), /permission.denied/i);
-    await adminWrite(`trails/${trail}/motion/receiver`, motion({ p: "other-course" }));
+    await adminWrite(`trails/${trail}/motion/receiver/ride`, motion({ p: "other-course" }));
     await assert.rejects(set(ref(sender, path), event()), /permission.denied/i);
-    await adminWrite(`trails/${trail}/motion/receiver`, motion({ tSrv: Date.now() + 60000 }));
+    await adminWrite(`trails/${trail}/motion/receiver/ride`, motion({ tSrv: Date.now() + 60000 }));
     await assert.rejects(set(ref(sender, path), event()), /permission.denied/i);
-    await adminWrite(`trails/${trail}/motion/receiver`, motion());
-    await adminWrite(`trails/${trail}/motion/sender`, motion({ tSrv: Date.now() + 60000 }));
+    await adminWrite(`trails/${trail}/motion/receiver/ride`, motion());
+    await adminWrite(`trails/${trail}/motion/sender/ride`, motion({ tSrv: Date.now() + 60000 }));
     await assert.rejects(set(ref(sender, path), event()), /permission.denied/i);
-    await adminWrite(`trails/${trail}/motion/sender`, motion({ ph: "paused" }));
+    await adminWrite(`trails/${trail}/motion/sender/ride`, motion({ ph: "paused" }));
     await assert.rejects(set(ref(sender, path), event()), /permission.denied/i);
-    await adminWrite(`trails/${trail}/motion/sender`, motion());
+    await adminWrite(`trails/${trail}/motion/sender/ride`, motion());
     stop = subscribeThumbsUp(trail, "receiver", (value) => received.push(value.eventId), (error) => errors.push(error), receiver);
     const first = await sendThumbsUp(trail, "sender", "receiver", "발신자", sender);
     assert.equal(first.side, "left", "빠른 상대가 왼쪽으로 추월하는 표시 정책과 일치");
@@ -87,7 +93,7 @@ test("응답(11-28): hi 는 reply 일 때만, reply 는 불리언, 추월자의 
   const got: { kind?: string; reply?: boolean; side: string }[] = [], errors: Error[] = [];
   let stop = () => {};
   try {
-    await adminWrite(`trails/${trail}/motion`, { passed: motion(), overtaker: motion() });
+    await seedMotion(trail, { passed: motion(), overtaker: motion() });
     await assert.rejects(set(ref(passed, toOvertaker), event({ kind: "hi" })), /permission.denied/i, "응답이 아닌 hi 거부");
     await assert.rejects(set(ref(passed, toOvertaker), event({ kind: "wave" })), /permission.denied/i, "알 수 없는 kind 거부");
     await assert.rejects(set(ref(passed, toOvertaker), event({ reply: "yes" })), /permission.denied/i, "reply 는 불리언");

@@ -1,11 +1,11 @@
 import { takeRideNetStats } from "../rideNetStatsMeter";
 import {
-  addDoc,
   collection,
   getDocs,
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   startAfter,
   doc,
@@ -232,28 +232,16 @@ export async function saveRideSessionToFirestore(input: {
   };
   const netStats = takeRideNetStats();
 
-  const ref = await addDoc(collection(db, RIDES_COLLECTION), netStats ? { ...docData, netStats } : docData);
-  return ref.id;
-}
-
-export async function backfillRideSessionsToFirestore(input: {
-  userId: string;
-  trailId: string | null;
-  profile: "cycling" | "driving" | "walking";
-  sessions: StoredRideSession[];
-}): Promise<void> {
-  const ordered = [...input.sessions]
-    .filter((s) => s && Number.isFinite(s.elapsedSec))
-    .filter((s) => !isDiscardableRideRecord(s.distanceMeters, s.elapsedSec, s.intervalWorkouts))
-    .sort((a, b) => new Date(a.endedAt).getTime() - new Date(b.endedAt).getTime());
-  for (const session of ordered) {
-    await saveRideSessionToFirestore({
-      userId: input.userId,
-      trailId: input.trailId,
-      profile: input.profile,
-      session,
-    });
-  }
+  const ref = doc(db, RIDES_COLLECTION, input.session.id);
+  return runTransaction(db, async (tx) => {
+    const existing = await tx.get(ref);
+    if (existing.exists()) {
+      if (existing.data().userId !== input.userId) throw new Error("주행 기록의 계정이 일치하지 않습니다.");
+      return ref.id;
+    }
+    tx.set(ref, netStats ? { ...docData, netStats } : docData);
+    return ref.id;
+  });
 }
 
 /** 통계·기간 집계용 — 동일 인덱스(`userId` + `endedAt` desc), 상한만 크게 잡음 */

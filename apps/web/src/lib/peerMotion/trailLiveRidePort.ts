@@ -13,6 +13,7 @@ import type { User } from "firebase/auth";
 import type { TrailLiveRidePhase } from "../trail/trailTypes";
 
 type TrailLiveRidePublishInput = {
+  activeRideId: string;
   publicationId: string;
   progressRatio: number;
   distMeters: number;

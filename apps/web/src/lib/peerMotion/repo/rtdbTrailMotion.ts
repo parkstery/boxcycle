@@ -30,7 +30,7 @@ import {
 } from "../motionWireQuantize";
 import { createMotionDeltaWriter } from "./motionDeltaWriter";
 
-/** RTDB `/trails/{trailId}/motion/{uid}` */
+/** RTDB `/trails/{trailId}/motion/{uid}/{rideId}` */
 const RTDB_TRAIL_MOTION_SEGMENT = "motion";
 
 /**
@@ -42,17 +42,6 @@ const RTDB_TRAIL_MOTION_SEGMENT = "motion";
  */
 export function isMotionTransportConfigured(): boolean {
   return isFirebaseDatabaseConfigured();
-}
-
-/**
- * 이 사용자의 동행 전송 흔적을 치운다.
- *
- * 2026-09-26 (Phase 6-③): 주행 쪽 정리 코드가 `deleteTrailMotion` 을 직접 불렀다.
- * **어디에 무엇이 남는지는 전송의 사정**이고, 주행이 시키는 것은 「내 것 치워라」뿐이다.
- * 지금은 RTDB 노드 하나지만, 늘어나도 부르는 쪽은 바뀌지 않는다.
- */
-export async function cleanupPeerMotionPublish(uid: string, trailId: string): Promise<void> {
-  await deleteTrailMotion(uid, trailId);
 }
 
 export type RtdbTrailMotionSnapshot = {
@@ -137,22 +126,13 @@ export function readRtdbMotionHealthInput(): { connected: boolean; lastAckAtMs: 
   return { connected: motionConnected, lastAckAtMs: motionLastAckAtMs };
 }
 
-function motionPath(trailId: string, uid: string): string {
-  return `trails/${sanitizeTrailId(trailId)}/${RTDB_TRAIL_MOTION_SEGMENT}/${uid}`;
-}
-
-function motionRef(db: Database, trailId: string, uid: string) {
-  const tid = sanitizeTrailId(trailId);
-  return ref(db, motionPath(tid, uid));
+function motionPath(trailId: string, uid: string, rideId: string): string {
+  return `trails/${sanitizeTrailId(trailId)}/${RTDB_TRAIL_MOTION_SEGMENT}/${uid}/${rideId}`;
 }
 
 function trailMotionCollectionRef(db: Database, trailId: string) {
   const tid = sanitizeTrailId(trailId);
   return ref(db, `trails/${tid}/${RTDB_TRAIL_MOTION_SEGMENT}`);
-}
-
-function disconnectKey(trailId: string, uid: string): string {
-  return `${sanitizeTrailId(trailId)}:${uid}`;
 }
 
 /** 시험 대상 — RTDB 규칙(.validate)과의 계약을 `scripts/peer-sync/rtdb-rules-contract.test.ts` 가 대조한다. */
@@ -212,12 +192,11 @@ export function decodeTrailMotionPayload(
   return decodeRow(uid, val);
 }
 
-async function ensureMotionOnDisconnect(trailId: string, uid: string): Promise<void> {
-  const key = disconnectKey(trailId, uid);
+async function ensureMotionOnDisconnect(key: string): Promise<void> {
   if (onDisconnectArmed.has(key)) return;
   const db = getFirebaseDatabase();
   ensureMotionConnection(db);
-  const r = motionRef(db, trailId, uid);
+  const r = ref(db, key);
   await onDisconnect(r).remove();
   onDisconnectArmed.add(key);
 }
@@ -227,7 +206,7 @@ export async function mergeTrailMotionSnapshot(
   user: User,
   trailId: string,
   input: RtdbTrailMotionSnapshot,
-  opts?: { seq?: number; snapshotCapturedAt?: number; epoch?: number },
+  opts: { seq?: number; snapshotCapturedAt?: number; epoch?: number; activeRideId: string },
 ): Promise<{ ok: boolean; rttMs: number; d: number; v: number; seq?: number }> {
   const seq = opts?.seq;
   const payload = encodePayload(input, seq);
@@ -240,8 +219,9 @@ export async function mergeTrailMotionSnapshot(
   beginMotionInFlight();
   try {
     getFirebaseApp();
-    trackedMotionKeys.add(motionPath(trailId, user.uid));
-    await ensureMotionOnDisconnect(trailId, user.uid);
+    const key = motionPath(trailId, user.uid, opts.activeRideId);
+    trackedMotionKeys.add(key);
+    await ensureMotionOnDisconnect(key);
     const motionWriteStartAt = Date.now();
     // DEV fault injection stays before meters — synthetic throw must not count as a set attempt/error.
     if (import.meta.env.DEV && typeof window !== "undefined") {
@@ -251,7 +231,7 @@ export async function mergeTrailMotionSnapshot(
         throw new Error("rtw-motion-write-fault-once");
       }
     }
-    await motionDeltaWriter.write(motionPath(trailId, user.uid), payload);
+    await motionDeltaWriter.write(key, payload);
     const motionWriteDoneAt = Date.now();
     const writeRttMs = motionWriteDoneAt - motionWriteStartAt;
     const capturedAt = opts?.snapshotCapturedAt;
@@ -290,10 +270,10 @@ export async function mergeTrailMotionSnapshot(
   }
 }
 
-export async function deleteTrailMotion(uid: string, trailId: string): Promise<void> {
-  if (!isFirebaseDatabaseConfigured()) return;
-  onDisconnectArmed.delete(disconnectKey(trailId, uid));
-  const key = motionPath(trailId, uid);
+export async function deleteTrailMotion(uid: string, trailId: string, rideId: string | null): Promise<void> {
+  if (!rideId || !isFirebaseDatabaseConfigured()) return;
+  const key = motionPath(trailId, uid, rideId);
+  onDisconnectArmed.delete(key);
   motionDeltaWriter.invalidate(key);
   trackedMotionKeys.delete(key);
   if (trackedMotionKeys.size === 0) {
@@ -302,7 +282,7 @@ export async function deleteTrailMotion(uid: string, trailId: string): Promise<v
     motionConnectionDb = null;
   }
   const db = getFirebaseDatabase();
-  await remove(motionRef(db, trailId, uid)).catch((e) => {
+  await remove(ref(db, key)).catch((e) => {
     if (import.meta.env.DEV) {
       const message = e instanceof Error ? e.message : String(e);
       console.debug("[deleteTrailMotion] failed", message);
@@ -330,7 +310,14 @@ export function subscribeTrailMotion(
         const val = snap.val();
         if (val && typeof val === "object") {
           for (const [uid, node] of Object.entries(val as Record<string, unknown>)) {
-            const row = decodeRow(uid, node);
+            if (!node || typeof node !== "object") continue;
+            let row = decodeRow(uid, node); // Existing rows stay visible until their normal freshness cutoff.
+            for (const value of Object.values(node)) {
+              const candidate = decodeRow(uid, value);
+              if (candidate && (!row || (candidate.tSrv ?? candidate.serverAtMs) > (row.tSrv ?? row.serverAtMs))) {
+                row = candidate;
+              }
+            }
             if (row) rows.push(row);
           }
         }
