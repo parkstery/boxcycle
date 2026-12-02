@@ -116,7 +116,7 @@ export type PublishedPublicCourseSummary = {
   sourceSavedRouteId?: string | null;
   /** 승인된 UGC 코스의 신청자 uid */
   applicantUid?: string | null;
-  /** `users/{applicantUid}` 닉네임(없으면 displayName 등) */
+  /** 등록한 닉네임 또는 공개 표시용 라이더 이름 */
   publisherNickname?: string | null;
   /**
    * 퍼블릭 등록 시각(ms). 목록 「최근순」의 시계다 — 2026-09-16 Chief.

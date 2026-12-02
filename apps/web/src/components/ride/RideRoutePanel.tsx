@@ -6,7 +6,7 @@ import type { SavedRoute } from "../../lib/route/repo/firestoreSavedRoutes";
 import { SAVED_ROUTE_NAME_MAX, validateSavedRouteName } from "../../lib/route/repo/firestoreSavedRoutes";
 import { isIncompleteQuotaError } from "../../lib/account/tierQuota";
 import { SavedRoutesModal } from "./SavedRoutesModal";
-import { OfficialCourseListModal } from "./OfficialCourseListModal";
+import { OfficialCourseListModal, type OfficialCourseListModalProps } from "./OfficialCourseListModal";
 import "./RideRoutePanel.css";
 
 /**
@@ -29,6 +29,8 @@ type RideRoutePanelProps = {
   publishedPublicCourses: PublishedPublicCourseSummary[];
   publishedPublicCoursesLoading: boolean;
   publishedPublicCoursesError: string | null;
+  publicRouteEditor?: OfficialCourseListModalProps["publicRouteEditor"];
+  onRenamePublicRoute?: OfficialCourseListModalProps["onRenamePublicRoute"];
   /** 퍼블릭 탭 진입 시 카탈로그 재조회 */
   onRefreshPublishedPublicCourses?: () => void;
   /** 코스별 activity aggregate(메뉴·카탈로그 로드 후) */
@@ -375,6 +377,8 @@ export function RideRoutePanel(props: RideRoutePanelProps) {
           publishedPublicCourses={props.publishedPublicCourses}
           publishedPublicCoursesLoading={props.publishedPublicCoursesLoading}
           publishedPublicCoursesError={props.publishedPublicCoursesError}
+          publicRouteEditor={props.publicRouteEditor}
+          onRenamePublicRoute={props.onRenamePublicRoute}
           signedIn={props.signedIn}
           homeCountry={props.homeCountry}
           publicationActivityByPublicationId={props.publicationActivityByPublicationId}

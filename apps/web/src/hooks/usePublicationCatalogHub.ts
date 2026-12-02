@@ -28,6 +28,7 @@ import {
 import type { RouteProfile } from "../services/mapboxDirections";
 import { formatDuration } from "../services/mapboxDirections";
 import type { SavedRoute } from "../lib/route/repo/firestoreSavedRoutes";
+import { PublicRouteTitleConflict, renamePublicRoute } from "../lib/route/repo/renamePublicRoute";
 import type { RideSessionStatus } from "./useVirtualRideSession";
 
 export type UsePublicationCatalogHubOptions = {
@@ -94,11 +95,13 @@ export function usePublicationCatalogHub(options: UsePublicationCatalogHubOption
   const basicStartHubLeftExplicitRef = useRef(false);
   const catalogLastSuccessAtMsRef = useRef<number | null>(null);
   const catalogInflightRef = useRef(createInflightDeduper<PublishedPublicCourseSummary[]>());
+  const pendingTitlesRef = useRef(new Map<string, { previous: string; title: string; expiresAt: number }>());
 
   useEffect(() => {
     if (configured) return;
     catalogLastSuccessAtMsRef.current = null;
     catalogInflightRef.current.reset();
+    pendingTitlesRef.current.clear();
     setPublishedPublicCourses([]);
     setPublishedPublicCoursesError(null);
     setPublishedPublicCoursesLoading(false);
@@ -136,7 +139,15 @@ export function usePublicationCatalogHub(options: UsePublicationCatalogHubOption
           listPublishedPublicCourses(getUserPublicLabelsByUid, 50, formatUserPublicLabel),
         );
         catalogLastSuccessAtMsRef.current = Date.now();
-        setPublishedPublicCourses(rows);
+        setPublishedPublicCourses(rows.map((row) => {
+          const pending = pendingTitlesRef.current.get(row.id);
+          if (!pending) return row;
+          if (row.title === pending.previous && Date.now() < pending.expiresAt) {
+            return { ...row, title: pending.title };
+          }
+          pendingTitlesRef.current.delete(row.id);
+          return row;
+        }));
       } catch (e: unknown) {
         // 실패는 성공 freshness 로 기록하지 않는다. 직전 성공 rows 는 유지.
         if (catalogLastSuccessAtMsRef.current == null) {
@@ -149,6 +160,32 @@ export function usePublicationCatalogHub(options: UsePublicationCatalogHubOption
       }
     },
     [configured],
+  );
+
+  const renamePublishedPublicCourse = useCallback(
+    async (course: PublishedPublicCourseSummary, expectedTitle: string, newTitle: string) => {
+      if (!user) throw new Error("로그인 후 공개 이름을 수정할 수 있어요.");
+      const updateCatalogTitle = (title: string) => {
+        if (course.title !== title) {
+          const pending = pendingTitlesRef.current.get(course.id);
+          pendingTitlesRef.current.set(course.id, {
+            previous: pending?.previous ?? course.title,
+            title,
+            expiresAt: Date.now() + PUBLISHED_CATALOG_TTL_MS,
+          });
+        }
+        setPublishedPublicCourses((rows) => rows.map((row) => row.id === course.id ? { ...row, title } : row));
+      };
+      try {
+        const title = await renamePublicRoute(user, course.publicationId ?? course.id, expectedTitle, newTitle);
+        updateCatalogTitle(title);
+        return title;
+      } catch (error) {
+        if (error instanceof PublicRouteTitleConflict) updateCatalogTitle(error.currentTitle);
+        throw error;
+      }
+    },
+    [user],
   );
 
   const publishedPublicSavedRouteIds = useMemo(
@@ -299,8 +336,9 @@ export function usePublicationCatalogHub(options: UsePublicationCatalogHubOption
         setRouteDurationSec(resolved.durationSec);
         resetRide();
         enterBasicHubArtifactsRef.current();
+        const title = publishedPublicCourses.find((course) => course.id === resolved.id)?.title ?? resolved.title;
         setRouteSummary(
-          `${resolved.title} · 거리 ${(resolved.distanceMeters / 1000).toFixed(2)} km / 예상 ${formatDuration(resolved.durationSec)}`,
+          `${title} · 거리 ${(resolved.distanceMeters / 1000).toFixed(2)} km / 예상 ${formatDuration(resolved.durationSec)}`,
         );
         basicStartHubLeftExplicitRef.current = false;
         setPlaceSearchMarkerLngLat(null);
@@ -322,6 +360,7 @@ export function usePublicationCatalogHub(options: UsePublicationCatalogHubOption
       user,
       resetRide,
       basicActiveHubCourseId,
+      publishedPublicCourses,
       setRouteGeometry,
       setStartLngLat,
       setEndLngLat,
@@ -355,6 +394,7 @@ export function usePublicationCatalogHub(options: UsePublicationCatalogHubOption
     publishedPublicCoursesLoading,
     publishedPublicCoursesError,
     refreshPublishedPublicCourseCatalog,
+    renamePublishedPublicCourse,
     publishedPublicSavedRouteIds,
     publishedPublicRouteFingerprints,
     basicActiveHubCourseId,

@@ -2,7 +2,7 @@
  * `publicationListings/{id}` 읽기·쓰기. 판정·투영 규칙은 `publicationListingCore.ts`(순수).
  * 트리거(`publicationListingProjection.ts`)와 채우기 CLI(`cliBackfillPublicationListings.ts`)가 함께 쓴다.
  */
-import { FieldValue, type Firestore, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, type Firestore, Timestamp, type Transaction } from "firebase-admin/firestore";
 import {
   buildPublicationListing,
   type GeoResolver,
@@ -22,22 +22,28 @@ export async function syncPublicationListing(
   publicationId: string,
   source: Record<string, unknown> | undefined,
   resolveGeo: GeoResolver,
-  options: { apply?: boolean; existing?: Record<string, unknown> | undefined | null } = {},
+  options: { apply?: boolean; existing?: Record<string, unknown> | undefined | null; tx?: Transaction } = {},
 ): Promise<RecomputePublicationListingResult> {
   const apply = options.apply !== false;
+  const { tx } = options;
   const ref = db.collection(PUBLICATION_LISTINGS_COLLECTION).doc(publicationId);
   const existing =
-    options.existing !== undefined ? (options.existing ?? undefined) : (await ref.get()).data();
+    options.existing !== undefined ? (options.existing ?? undefined) : (await (tx ? tx.get(ref) : ref.get())).data();
   const fields = buildPublicationListing(publicationId, source, resolveGeo);
   if (!fields) {
     if (!existing) return "absent";
-    if (apply) await ref.delete();
+    if (apply) {
+      if (tx) tx.delete(ref);
+      else await ref.delete();
+    }
     return "removed";
   }
   if (listingFieldsEqual(fields, existing)) return "unchanged";
   if (apply) {
     const createdAt = source?.createdAt instanceof Timestamp ? source.createdAt : (existing?.createdAt ?? Timestamp.now());
-    await ref.set({ ...fields, createdAt, updatedAt: FieldValue.serverTimestamp() });
+    const row = { ...fields, createdAt, updatedAt: FieldValue.serverTimestamp() };
+    if (tx) tx.set(ref, row);
+    else await ref.set(row);
   }
   return "upserted";
 }
@@ -48,6 +54,8 @@ export async function recomputePublicationListing(
   publicationId: string,
   resolveGeo: GeoResolver,
 ): Promise<RecomputePublicationListingResult> {
-  const snap = await db.collection(ROUTE_PUBLICATIONS_COLLECTION).doc(publicationId).get();
-  return syncPublicationListing(db, publicationId, snap.exists ? snap.data() : undefined, resolveGeo);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(db.collection(ROUTE_PUBLICATIONS_COLLECTION).doc(publicationId));
+    return syncPublicationListing(db, publicationId, snap.data(), resolveGeo, { tx });
+  });
 }

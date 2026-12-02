@@ -44,19 +44,6 @@ export function buildPublicationRoutesItems(
   return items;
 }
 
-export async function rebuildPublicationRoutesSnapshot(db: Firestore): Promise<number | null> {
-  const snap = await db.collection(ROUTE_PUBLICATIONS_COLLECTION).where("status", "==", "published").limit(1000).get();
-  const items = buildPublicationRoutesItems(snap.docs.map((d) => ({ id: d.id, data: d.data() })));
-  const ref = db.collection(CATALOG_SNAPSHOTS_COLLECTION).doc(PUBLICATION_ROUTES_SNAPSHOT_DOC);
-  if (!items) {
-    await ref.delete();
-    console.warn("[publicationRoutesSnapshot] over size cap — removed, clients fall back to per-course reads");
-    return null;
-  }
-  await ref.set({ schemaVersion: 1, complete: true, items, builtAt: FieldValue.serverTimestamp() });
-  return Object.keys(items).length;
-}
-
 export type PublisherLabelSource = { nickname: string | null; displayName: string | null };
 
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
@@ -78,29 +65,41 @@ export function buildPublicCatalogSnapshotRows(
 }
 
 export async function rebuildPublicCatalogSnapshot(db: Firestore): Promise<number> {
-  const snap = await db
-    .collection(PUBLICATION_LISTINGS_COLLECTION)
-    .orderBy("createdAt", "desc")
-    .limit(PUBLIC_CATALOG_SNAPSHOT_MAX_ROWS)
-    .get();
-  const listings = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
-  const uids = [...new Set(listings.map((l) => str(l.data.applicantUid)).filter((u): u is string => u != null))];
-  const labelSources = new Map<string, PublisherLabelSource>();
-  if (uids.length > 0) {
-    const userSnaps = await db.getAll(...uids.map((uid) => db.collection("users").doc(uid)));
-    for (const us of userSnaps) {
-      const data = us.exists ? (us.data() ?? {}) : {};
-      labelSources.set(us.id, { nickname: str(data.nickname), displayName: str(data.displayName) });
+  const listingQuery = db.collection(PUBLICATION_LISTINGS_COLLECTION)
+    .orderBy("createdAt", "desc").limit(PUBLIC_CATALOG_SNAPSHOT_MAX_ROWS);
+  const publicationQuery = db.collection(ROUTE_PUBLICATIONS_COLLECTION).where("status", "==", "published").limit(1000);
+  const snapshots = db.collection(CATALOG_SNAPSHOTS_COLLECTION);
+  const listingRef = snapshots.doc(PUBLIC_CATALOG_SNAPSHOT_DOC);
+  const routesRef = snapshots.doc(PUBLICATION_ROUTES_SNAPSHOT_DOC);
+
+  // 동시에 수정해도 이전 이름으로 만든 묶음이 새 이름을 덮지 않도록 읽기와 쓰기를 함께 처리한다.
+  const result = await db.runTransaction(async (tx) => {
+    const [listingDocs, publicationDocs] = await Promise.all([tx.get(listingQuery), tx.get(publicationQuery)]);
+    const listings = listingDocs.docs.map((doc) => ({ id: doc.id, data: doc.data() }));
+    const uids = [...new Set(listings.map(({ data }) => str(data.applicantUid)).filter((uid) => uid !== null))];
+    const labelSources = new Map<string, PublisherLabelSource>();
+    if (uids.length > 0) {
+      const userSnaps = await tx.getAll(...uids.map((uid) => db.collection("users").doc(uid)));
+      for (const user of userSnaps) {
+        const data = user.data() ?? {};
+        labelSources.set(user.id, { nickname: str(data.nickname), displayName: str(data.displayName) });
+      }
     }
-  }
-  const rows = buildPublicCatalogSnapshotRows(listings, labelSources);
-  await db.collection(CATALOG_SNAPSHOTS_COLLECTION).doc(PUBLIC_CATALOG_SNAPSHOT_DOC).set({
-    schemaVersion: PUBLIC_CATALOG_SNAPSHOT_SCHEMA,
-    rows,
-    builtAt: FieldValue.serverTimestamp(),
+    const rows = buildPublicCatalogSnapshotRows(listings, labelSources);
+    const items = buildPublicationRoutesItems(publicationDocs.docs.map((doc) => ({ id: doc.id, data: doc.data() })));
+    const builtAt = FieldValue.serverTimestamp();
+    tx.set(listingRef, { schemaVersion: PUBLIC_CATALOG_SNAPSHOT_SCHEMA, rows, builtAt });
+    if (items) {
+      tx.set(routesRef, { schemaVersion: PUBLIC_CATALOG_SNAPSHOT_SCHEMA, complete: true, items, builtAt });
+    } else {
+      tx.delete(routesRef);
+    }
+    return { rows: rows.length, routesOmitted: !items };
   });
-  await rebuildPublicationRoutesSnapshot(db);
-  return rows.length;
+  if (result.routesOmitted) {
+    console.warn("[publicationRoutesSnapshot] over size cap — removed, clients fall back to per-course reads");
+  }
+  return result.rows;
 }
 
 /** 닉네임 변경 등 트리거가 못 보는 변화를 늦게라도 반영. 1회 비용 ≈ 목록 80 + 등록자 수 read. */

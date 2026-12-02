@@ -528,6 +528,7 @@ export const getDistanceAutoRoute = onRequest(
 );
 
 export { adminPromoteSavedRoute };
+export { renamePublicRoute } from "./renamePublicRoute.js";
 export { getAdminDashboard } from "./adminDashboard.js";
 export { getLeaderboard } from "./leaderboard.js";
 export { autoReviewPublicRouteRequest };

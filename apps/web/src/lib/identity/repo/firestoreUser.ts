@@ -23,7 +23,7 @@ import {
   normalizeNicknameKey,
   NICKNAME_CHANGE_COOLDOWN_DAYS,
 } from "../nickname";
-import { nicknameOrNull, riderDisplayName } from "../riderName";
+import { riderDisplayName } from "../riderName";
 import { isValidHomeCountry } from "../homeCountry";
 
 export type UserTier = "anonymous" | "registered_free" | "registered_paid" | "admin";
@@ -84,18 +84,17 @@ export async function getUserProfileTier(uid: string): Promise<UserTier | null> 
 
 type UserProfilePublicLabel = {
   nickname: string | null;
-  displayName: string | null;
 };
 
 /**
- * 공개 UI용 — 닉네임 → (닉네임 규칙을 통과한) displayName → 「라이더-xxxx」.
- * displayName 에는 가입 직전 Google 실명이 남아 있을 수 있어 그대로 쓰지 않는다(riderName).
+ * 퍼블릭 경로 등록자 — 등록한 닉네임이 없으면 「라이더-xxxx」.
+ * 가입 직전 Google 이름이 남을 수 있는 displayName 은 표시하지 않는다.
  */
 export function formatUserPublicLabel(uid: string, profile: UserProfilePublicLabel | null): string {
   return riderDisplayName({
     uid,
     isGuest: false,
-    nickname: nicknameOrNull(profile?.nickname) ?? profile?.displayName,
+    nickname: profile?.nickname,
   });
 }
 
@@ -120,7 +119,6 @@ export async function getUserPublicLabelsByUid(uids: readonly string[]): Promise
           uid,
           formatUserPublicLabel(uid, {
             nickname: typeof data.nickname === "string" ? data.nickname : null,
-            displayName: typeof data.displayName === "string" ? data.displayName : null,
           }),
         );
       } catch {

@@ -945,6 +945,7 @@ export default function App() {
     publishedPublicCoursesLoading,
     publishedPublicCoursesError,
     refreshPublishedPublicCourseCatalog,
+    renamePublishedPublicCourse,
     publishedPublicSavedRouteIds,
     publishedPublicRouteFingerprints,
     basicActiveHubCourseId,
@@ -3523,6 +3524,8 @@ export default function App() {
           publishedPublicCourses={publishedPublicCourses}
           publishedPublicCoursesLoading={publishedPublicCoursesLoading}
           publishedPublicCoursesError={publishedPublicCoursesError}
+          publicRouteEditor={user?.isAnonymous ? null : user}
+          onRenamePublicRoute={renamePublishedPublicCourse}
           onRefreshPublishedPublicCourses={onRefreshPublishedPublicCourses}
           publicationActivityByPublicationId={publicationActivityByPublicationId}
           authGuest={userTier.isGuest}

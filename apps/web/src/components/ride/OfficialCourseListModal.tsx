@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
+import type { User } from "firebase/auth";
 import type { PublishedPublicCourseSummary } from "../../lib/route/repo/firestoreCourses";
 import {
   formatPublicationListMeta,
@@ -19,6 +20,7 @@ import { RouteProfileIcon } from "./RouteProfileIcon";
 import { ListRegionChip } from "../ui/ListRegionChip";
 import { useListRegion } from "../../hooks/useListRegion";
 import { filterByRegion, regionLabel, WORLD_REGION } from "../../lib/geo/listRegionFilter";
+import { PublicRouteDetails } from "./PublicRouteDetails";
 import "./OfficialCourseListModal.css";
 
 /*
@@ -69,6 +71,7 @@ function PublicCoursePickRow(props: {
   listTitle: string;
   detailTitle: string;
   onLoad: () => void;
+  onDetails?: () => void;
 }) {
   const c = props.course;
   const km = (c.distanceMeters / 1000).toFixed(2);
@@ -76,7 +79,7 @@ function PublicCoursePickRow(props: {
   const loadTitle = props.loadDisabled ? "Available when idle" : "Load course";
   const hoverTitle = [publicationDisplayTitle(c), props.detailTitle].filter(Boolean).join(" · ");
   return (
-    <li>
+    <li className={props.onDetails ? "oc-modal__public-row" : undefined}>
       <button
         type="button"
         className={`oc-modal__item oc-modal__item--map-row${props.selected ? " is-selected" : ""}`}
@@ -91,6 +94,9 @@ function PublicCoursePickRow(props: {
             {props.listTitle}
           </strong>
           {c.geoCountry ? <span className="oc-modal__item-cc">{c.geoCountry}</span> : null}
+          {props.onDetails && c.publisherNickname ? (
+            <span className="oc-modal__item-publisher" aria-hidden="true">{c.publisherNickname}</span>
+          ) : null}
           {props.detailTitle ? (
             <span id={detailId} className="oc-modal__item-detail-sr">
               {props.detailTitle}
@@ -106,6 +112,16 @@ function PublicCoursePickRow(props: {
           {km} <span className="oc-modal__item-distance-unit">km</span>
         </span>
       </button>
+      {props.onDetails ? (
+        <button
+          type="button"
+          className="oc-modal__detail-action oc-modal__row-details"
+          aria-label={`${props.listTitle} 상세`}
+          onClick={props.onDetails}
+        >
+          상세
+        </button>
+      ) : null}
     </li>
   );
 }
@@ -124,6 +140,8 @@ export type OfficialCourseListModalProps = {
   publishedPublicCoursesLoading: boolean;
   publishedPublicCoursesError: string | null;
   signedIn: boolean;
+  publicRouteEditor?: User | null;
+  onRenamePublicRoute?: ComponentProps<typeof PublicRouteDetails>["onRename"];
   /** 내 국가(users.homeCountry) — 지역 칩 메뉴의 「내 국가」. 게스트·미설정이면 null */
   homeCountry?: string | null;
   publicationActivityByPublicationId?: ReadonlyMap<string, RouteActivitySnapshot | null>;
@@ -148,6 +166,7 @@ export function OfficialCourseListModal(props: OfficialCourseListModalProps) {
    */
   const [sortKey, setSortKey] = useState<RouteSortKey>("recent");
   const [queryText, setQueryText] = useState("");
+  const [detailId, setDetailId] = useState<string | null>(null);
   const query = normalizeForSearch(queryText);
   const sortFields = (c: PublishedPublicCourseSummary) => ({
     name: publicationDisplayTitle(c),
@@ -216,6 +235,7 @@ export function OfficialCourseListModal(props: OfficialCourseListModalProps) {
               listTitle={listTitle}
               detailTitle={publicationRowDetailTitle(publication, listTitle)}
               onLoad={() => handleLoad(publication.id)}
+              onDetails={props.segment === "public" ? () => setDetailId(publication.id) : undefined}
             />
           );
         })}
@@ -286,6 +306,27 @@ export function OfficialCourseListModal(props: OfficialCourseListModalProps) {
         )}
       </>
     );
+
+  const detail = props.segment === "public" && props.publishedPublicCourses.find((course) => course.id === detailId);
+  if (detail) {
+    return (
+      <RouteListModalShell
+        key="public-route-details"
+        titleId="oc-modal-title"
+        title="퍼블릭"
+        dialogLabel="퍼블릭 경로 상세"
+        onClose={props.onClose}
+      >
+        <PublicRouteDetails
+          key={props.publicRouteEditor?.uid ?? "viewer"}
+          course={detail}
+          user={props.publicRouteEditor ?? null}
+          onBack={() => setDetailId(null)}
+          onRename={props.onRenamePublicRoute}
+        />
+      </RouteListModalShell>
+    );
+  }
 
   return (
     <RouteListModalShell

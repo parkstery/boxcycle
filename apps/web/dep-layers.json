@@ -327,6 +327,7 @@
       "route/repo/firestoreRoutePublications.ts",
       "route/repo/firestoreSavedRoutes.ts",
       "route/repo/publicRouteRequests.ts",
+      "route/repo/renamePublicRoute.ts",
       "route/repo/savedRoutesLocal.ts"
     ],
     "activity": [
@@ -472,6 +473,7 @@
       "map/rideViewDistance.ts",
       "map/riderPreservedLayer.ts",
       "map/rideMilestoneLayer.ts",
+      "map/rideMilestonePlacement.ts",
       "map/rtwMapConfig.ts",
       "map/standardShadows.ts"
     ],

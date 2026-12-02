@@ -814,6 +814,99 @@ body:has(.oc-modal--map) :is(.map-hud, .route-dock-anchor, .ride-control-bar, .m
   color: #64748b;
 }
 
+.oc-modal__public-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.oc-modal__public-row .oc-modal__item-publisher {
+  flex: 0 1 auto;
+  max-width: 28%;
+  color: #475569;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oc-modal__detail-action {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #172238;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.oc-modal__detail-action:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.oc-modal__row-details {
+  font-size: calc(15px - 2pt);
+  line-height: 1.2;
+  padding: 3px 6px;
+}
+
+.oc-modal__public-detail {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 0;
+  color: #172238;
+}
+
+.oc-modal__public-detail h3 {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.oc-modal__detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+}
+
+.oc-modal__detail-meta div,
+.oc-modal__detail-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.oc-modal__detail-meta dt {
+  font-weight: 600;
+}
+
+.oc-modal__detail-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.oc-modal__detail-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.oc-modal__detail-form input {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: #172238;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font: inherit;
+}
+
+.oc-modal__detail-form [role="alert"] {
+  flex-basis: 100%;
+}
+
 /* 내 경로 — map 목록 행 */
 .oc-modal--map .saved-routes__list {
   border-top: 1px solid #e2e8f0;

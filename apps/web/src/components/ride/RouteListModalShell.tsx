@@ -13,8 +13,8 @@ export type RouteListModalShellProps = {
   /** 대화상자 접근성 이름 — 짧은 칩 대신 온전한 이름(「입문 경로」 등)을 읽힌다 */
   dialogLabel: string;
   /** 제목 줄 검색 — 값·변경 핸들러는 목록을 거르는 쪽이 소유한다 */
-  searchValue: string;
-  onSearchChange: (value: string) => void;
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
   onClose: () => void;
   children: ReactNode;
   /** 한 모달 안에서 입문/퍼블릭/내 경로를 전환할 때 */
@@ -96,7 +96,7 @@ export function RouteListModalShell(props: RouteListModalShellProps) {
                 {props.title}
               </h2>
               {props.sourceNav}
-              <label className="oc-modal__search-wrap">
+              {props.onSearchChange ? <label className="oc-modal__search-wrap">
                 <svg
                   className="oc-modal__search-icon"
                   width="14"
@@ -116,12 +116,12 @@ export function RouteListModalShell(props: RouteListModalShellProps) {
                 <input
                   type="search"
                   className="oc-modal__search oc-modal__search--map"
-                  value={props.searchValue}
+                  value={props.searchValue ?? ""}
                   placeholder="경로 이름으로 찾기"
                   aria-label="경로 이름 검색"
-                  onChange={(e) => props.onSearchChange(e.target.value)}
+                  onChange={(e) => props.onSearchChange?.(e.target.value)}
                 />
-              </label>
+              </label> : null}
               {props.headTools}
               <button
                 type="button"
@@ -149,14 +149,14 @@ export function RouteListModalShell(props: RouteListModalShellProps) {
                 {props.title}
               </h2>
               {props.sourceNav}
-              <input
+              {props.onSearchChange ? <input
                 type="search"
                 className="oc-modal__search"
-                value={props.searchValue}
+                value={props.searchValue ?? ""}
                 placeholder="경로 이름 검색"
                 aria-label="경로 이름 검색"
-                onChange={(e) => props.onSearchChange(e.target.value)}
-              />
+                onChange={(e) => props.onSearchChange?.(e.target.value)}
+              /> : null}
               <button
                 type="button"
                 className="oc-modal__close"
