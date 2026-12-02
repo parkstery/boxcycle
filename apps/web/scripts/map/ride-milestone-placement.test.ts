@@ -12,7 +12,7 @@ const roundedSides = (...args: Parameters<typeof resolveMilestoneSides>) =>
     offset: Math.round(offset * 100) / 100, elevated,
   }));
 
-test("¼·¾ 깃발은 오른쪽 하나, HALF 깃발과 FINISH 아치 기둥은 양쪽에 배치한다", () => {
+test("¼·¾ 깃발은 오른쪽 하나, HALF 깃발과 FINISH 기둥은 양쪽에 배치한다", () => {
   const road = { roads: [alongNorth(0, 6)], dividedRoads: [] };
   for (const label of ["¼", "¾"] as const) {
     assert.deepEqual(roundedSides(road, 0, 12, label), [{ offset: 6.78, elevated: false }]);
@@ -46,7 +46,7 @@ test("교차로에서 바닥 받침 자리가 없으면 FINISH 양쪽 기둥을 
   ]);
 });
 
-test("건물에 막힌 쪽의 아치 받침만 올리고 반대쪽 받침은 지면에 둔다", () => {
+test("건물에 막힌 쪽의 기둥 받침만 올리고 반대쪽 받침은 지면에 둔다", () => {
   const road = {
     roads: [alongNorth(0, 2)],
     dividedRoads: [],
@@ -57,8 +57,8 @@ test("건물에 막힌 쪽의 아치 받침만 올리고 반대쪽 받침은 지
   ]);
 });
 
-test("접근 화살표는 기존 15·10·5m를 두 배로 늘린 30·20·10m에 표시한다", () => {
-  assert.deepEqual(RIDE_MILESTONE_GUIDE_OFFSETS_M, [-30, -20, -10]);
+test("접근 화살표는 각 이정표 50·40·30·20·10m 전에 표시한다", () => {
+  assert.deepEqual(RIDE_MILESTONE_GUIDE_OFFSETS_M, [-50, -40, -30, -20, -10]);
 });
 
 test("접근 표시 폭은 주행 방향에 맞는 인접 차도를 사용한다", () => {

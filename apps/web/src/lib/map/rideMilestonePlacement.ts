@@ -11,18 +11,27 @@ type RoadFootprint = { roads: readonly Road[]; dividedRoads: readonly Ring[]; bu
 const METERS_PER_DEGREE = 111_319.5;
 const SEARCH_M = 36;
 const DIVIDED_CLASSES = new Set(["trunk", "primary", "secondary", "tertiary"]);
-export const RIDE_MILESTONE_GUIDE_OFFSETS_M = [-30, -20, -10] as const;
+export const RIDE_MILESTONE_GUIDE_OFFSETS_M = [-50, -40, -30, -20, -10] as const;
+export const FINISH_FLAG_OFFSETS_M = [-70, -60, -50, -40, -30, -20, -10] as const;
 
-export function readMilestoneRoads(map: MapboxMap, origin: LngLat, route: readonly LngLat[]): RoadFootprint {
+export function readMilestoneMapFeatures(map: MapboxMap) {
+  return map.getSource(STANDARD_RIDE_DATA_SOURCE) ? {
+    roads: map.querySourceFeatures(STANDARD_RIDE_DATA_SOURCE, { sourceLayer: "road" }),
+    buildings: map.querySourceFeatures(STANDARD_RIDE_DATA_SOURCE, { sourceLayer: "building" }),
+  } : { roads: [], buildings: [] };
+}
+
+export function readMilestoneRoads(
+  features: ReturnType<typeof readMilestoneMapFeatures>, origin: LngLat, route: readonly LngLat[],
+): RoadFootprint {
   const eastScale = METERS_PER_DEGREE * Math.cos(origin[1] * Math.PI / 180);
   const local = ([lng, lat]: number[]): Point =>
     [((lng - origin[0] + 540) % 360 - 180) * eastScale, (lat - origin[1]) * METERS_PER_DEGREE];
   const roads: Road[] = route.slice(1).map((point, i) => ({
     a: local(route[i]), b: local(point), halfWidth: 2.3,
   }));
-  if (!map.getSource(STANDARD_RIDE_DATA_SOURCE)) return { roads, dividedRoads: [] };
   const oneWay: FillLine[] = [];
-  for (const feature of map.querySourceFeatures(STANDARD_RIDE_DATA_SOURCE, { sourceLayer: "road" })) {
+  for (const feature of features.roads) {
     const props = feature.properties ?? {};
     if (props.structure === "tunnel") continue;
     const roadClass = String(props.class);
@@ -46,7 +55,7 @@ export function readMilestoneRoads(map: MapboxMap, origin: LngLat, route: readon
     }
   }
   const buildings: Ring[] = [];
-  for (const { geometry } of map.querySourceFeatures(STANDARD_RIDE_DATA_SOURCE, { sourceLayer: "building" })) {
+  for (const { geometry } of features.buildings) {
     const polygons = geometry.type === "Polygon" ? [geometry.coordinates]
       : geometry.type === "MultiPolygon" ? geometry.coordinates : [];
     for (const [outer] of polygons) {
@@ -109,14 +118,14 @@ export function resolveMilestoneRoadWidth({ roads }: RoadFootprint, headingDeg: 
 export function resolveMilestoneSides(
   footprint: RoadFootprint, headingDeg: number, roadWidth: number, label: RideMilestone["label"],
 ) {
-  const isArch = label === "FINISH";
-  const halfWidthM = isArch ? 0.55 : 0.52;
-  const minimumM = Math.max(isArch ? 3.2 : 3.1, roadWidth / 2 + halfWidthM + 0.26);
+  const isFinish = label === "FINISH";
+  const halfWidthM = isFinish ? 0.55 : 0.52;
+  const minimumM = Math.max(isFinish ? 3.2 : 3.1, roadWidth / 2 + halfWidthM + 0.26);
   const right = findShoulder(footprint, headingDeg, 1, minimumM, halfWidthM);
   const left = findShoulder(footprint, headingDeg, -1, minimumM, halfWidthM);
-  const edge = Math.max(isArch ? 2.4 : 1, roadWidth / 2 - 0.18);
+  const edge = Math.max(isFinish ? 2.4 : 1, roadWidth / 2 - 0.18);
   const leftSide = { offset: left || -edge, elevated: !left };
   const rightSide = { offset: right || edge, elevated: !right };
-  if (label === "HALF" || isArch) return [leftSide, rightSide];
+  if (label === "HALF" || isFinish) return [leftSide, rightSide];
   return [right || !left ? rightSide : leftSide];
 }

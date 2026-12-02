@@ -85,6 +85,17 @@ test('간편 인터벌 경로에서도 ¼과 HALF 이정표가 나타나고 통�
 });
 
 test('이정표 일시정지·재개와 FINISH 도착에서 반복 렌더 오류 없이 결과를 연다', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.evaluate(() => {
+    const state = window as typeof window & { finishFlagDraws?: number };
+    state.finishFlagDraws = 0;
+    const draw = WebGL2RenderingContext.prototype.drawElementsInstanced;
+    WebGL2RenderingContext.prototype.drawElementsInstanced = function (mode, count, type, offset, instances) {
+      if (instances === 14) state.finishFlagDraws = (state.finishFlagDraws ?? 0) + 1;
+      draw.call(this, mode, count, type, offset, instances);
+    };
+  });
   await page.getByRole('button', { name: '주행 시작', exact: true }).click();
   await expect(page.locator('.ride-milestone-label')).toContainText('FINISH', { timeout: 55_000 });
   const pause = page.getByRole('button', { name: '일시정지', exact: true });
@@ -100,9 +111,12 @@ test('이정표 일시정지·재개와 FINISH 도착에서 반복 렌더 오류
   const readErrors = () => page.evaluate(() => (globalThis as unknown as { milestoneErrors: string[] }).milestoneErrors);
   expect(await readErrors()).toEqual([]);
   await page.getByRole('button', { name: '재개', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'finishFlagDraws')), { timeout: 20_000 }).toBeGreaterThan(0);
+  await page.screenshot({ path: path.join(evidence, 'finish-pillars-and-flags.png') });
   await expect(page.locator('.ride-milestone-label')).toContainText('FINISH', { timeout: 55_000 });
   await expect(page.getByRole('region', { name: '주행 결과' })).toBeVisible({ timeout: 35_000 });
   expect(await readErrors()).toEqual([]);
+  expect(pageErrors).toEqual([]);
 });
 
 for (const mode of ['auto', 'manual'] as const) {

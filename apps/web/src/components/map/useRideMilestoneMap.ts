@@ -1,17 +1,13 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import type { Map as MapboxMap } from "mapbox-gl";
 import { lineStringLengthMeters, type LineStringGeometry } from "../../lib/geo/geo";
-import { rideDistanceAlongRoute } from "../../lib/geo/routeProgressMath";
 import { RideMilestoneLayer, type RideMilestonePresentation } from "../../lib/map/rideMilestoneLayer";
-import {
-  buildRideMilestoneAdvanceGuides, buildRideMilestones, readRideMilestoneProgress,
-} from "../../lib/route/rideMilestones";
+import { buildRideMilestones, readRideMilestoneProgress } from "../../lib/route/rideMilestones";
 import "./rideMilestone.css";
 
 const APPROACH_M = 120;
 const FINISH_APPROACH_M = 180;
 const CROSSING_LIFETIME_MS = 1150;
-const ADVANCE_GUIDE_VISIBLE_M = 65;
 const EMPTY_FRAME: RideMilestonePresentation = {};
 
 export type RideMilestoneProgress = {
@@ -30,10 +26,12 @@ export function useRideMilestoneMap(
 ) {
   const layerRef = useRef<RideMilestoneLayer | null>(null);
   const plan = useMemo(() => buildRideMilestones(geometry, routeDistanceM), [geometry, routeDistanceM]);
-  const advanceGuides = useMemo(
-    () => geometry && routeDistanceM ? buildRideMilestoneAdvanceGuides(geometry, plan, routeDistanceM) : [],
-    [geometry, plan, routeDistanceM],
-  );
+  const route = useMemo(() => {
+    const finish = plan.at(-1);
+    return geometry && finish ? {
+      geometry, distanceM: finish.distanceM, lengthM: lineStringLengthMeters(geometry),
+    } : undefined;
+  }, [geometry, plan]);
   const cursor = useRef({
     plan,
     highWaterM: 0,
@@ -76,12 +74,6 @@ export function useRideMilestoneMap(
     const remainingM = result.next ? result.next.distanceM - distanceM : Infinity;
     const showAtM = result.next?.label === "FINISH" ? FINISH_APPROACH_M : APPROACH_M;
     const next = !arrival && result.next && remainingM <= showAtM ? { gate: result.next, remainingM } : undefined;
-    const route = geometry && finish ? { geometry, distanceM: finish.distanceM } : undefined;
-    const length = route ? lineStringLengthMeters(route.geometry) : 0;
-    const at = route ? rideDistanceAlongRoute(result.highWaterM, route.distanceM, length) : 0;
-    const start = route ? rideDistanceAlongRoute(progress.startOffsetM, route.distanceM, length) : 0;
-    const guides = arrival ? [] : advanceGuides.flatMap(({ at: markerAt, pose }) =>
-      markerAt >= Math.max(start, at - 10) && markerAt <= at + ADVANCE_GUIDE_VISIBLE_M ? [pose] : []);
-    layer.update({ route, next, crossing, arrival, guides }, reducedMotion);
-  }, [mapLoaded, plan, geometry, advanceGuides, progress, reducedMotion]);
+    layer.update({ route, next, crossing, arrival }, reducedMotion);
+  }, [mapLoaded, plan, route, progress, reducedMotion]);
 }
