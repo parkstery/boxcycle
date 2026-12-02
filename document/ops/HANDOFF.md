@@ -5,14 +5,14 @@
 | 담당 | **Codex**(12-01 인수) |
 | 갱신 | 12-02 Codex. |
 | 브랜치 | `main2` · 지형 기본1배 |
-| 마지막 배포 | 12-02 d9b2ae1f · index-B_H7PENI.js · SHA 7AA6F62DAA7B. |
+| 마지막 배포 | 12-02 f7ab10a1 · index-Dvpfywre.js · SHA 48BBEE36190B. |
 
 ## 진행 중
 
 배포(Codex): 871eb292·e0e7e36f·d9b2ae1f push, Functions 3개·Hosting 완료. SHA 일치·미인증 401.
 
-접속 지연: 인증 복원 대기, 미계측.
-이정표 부담: 접근 렌더·경로 재순회, 미계측.
+접속 지연: 인증 대기, 미계측.
+FINISH E안 배포(Codex). quick1853·빌드·운영 SHA 일치. Chief 실검 전.
 
 검증: quick1855·서버307·동행 재생·격리 주행 전체 흐름/이름 수정 통과. 격리 RTDB 쓰기 거부 경고. 실폰 전.
 
