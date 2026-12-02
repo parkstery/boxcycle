@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from './open-meteo-stub'
-import { chooseColosseumIfNeeded, guestStart, loadIntroCourse } from './rideEntryHelpers'
+import { chooseColosseumIfNeeded, guestStart, loadIntroCourse, prepareManualRideInput } from './rideEntryHelpers'
 import { readGuestUid } from './readGuestUid'
+import { stubMapboxStyle } from './mapbox-stub'
 
 const project = 'boxcycle-dc2df'
 const owner = { Authorization: 'Bearer owner' }
@@ -21,18 +22,36 @@ test('동시 시작, 정상 종료, 만료 후 재시작과 이전 세션의 지
   expect(signedIn.ok()).toBe(true)
   const { idToken, localId: uid } = await signedIn.json()
   const headers = { Authorization: `Bearer ${idToken}` }
+  const trailId = randomUUID()
+  const otherTrailId = randomUUID()
   const call = (action: string, rideId: string) => request.post(
-    `http://127.0.0.1:5001/${project}/asia-northeast3/activeRide`, { headers, data: { action, rideId } },
+    `http://127.0.0.1:5001/${project}/asia-northeast3/activeRide`, { headers, data: { action, rideId, trailId } },
   )
   const documents = `http://${firestore}/v1/projects/${project}/databases/(default)/documents`
   const createRecord = (rideId: string) => request.post(`${documents}/rides?documentId=${rideId}`, {
     headers, data: { fields: { userId: { stringValue: uid } } },
   })
-  const trailId = randomUUID()
-  const motion = (id: string) => `http://${database}/trails/${trailId}/motion/${uid}/${id}.json?ns=${project}-default-rtdb&auth=${encodeURIComponent(idToken)}`
-  const writeMotion = (id: string) => request.put(motion(id), {
+  const trailFields = {
+    visibility: { stringValue: "open" },
+    status: { stringValue: "open" },
+    publicationId: { stringValue: "test" },
+  }
+  for (const id of [trailId, otherTrailId]) {
+    expect((await request.patch(`${documents}/trails/${id}`, { headers: owner, data: { fields: trailFields } })).ok()).toBe(true)
+  }
+  const motion = (id: string, trail = trailId) => `http://${database}/trails/${trail}/motion/${uid}/${id}.json?ns=${project}-default-rtdb&auth=${encodeURIComponent(idToken)}`
+  const writeMotion = (id: string, trail = trailId) => request.put(motion(id, trail), {
     data: { p: 'test', d: 20, v: 5, ph: 'live', t: Date.now(), tSrv: Date.now() },
   })
+  const writeFirestoreMotion = (id: string, trail: string) => request.patch(
+    `${documents}/trails/${trail}/livePublicationRides/${uid}`,
+    { headers, data: { fields: {
+      activeRideId: { stringValue: id },
+      publicationId: { stringValue: 'test' },
+      progressRatio: { doubleValue: 0.1 },
+      lastSeenAt: { timestampValue: new Date().toISOString() },
+    } } },
+  )
 
   const ids = [randomUUID(), randomUUID()]
   const requests = await Promise.all(ids.map((id) => call('acquire', id)))
@@ -45,6 +64,9 @@ test('동시 시작, 정상 종료, 만료 후 재시작과 이전 세션의 지
   expect((await call('renew', first)).ok()).toBe(true)
   expect((await createRecord(second)).status()).toBe(403)
   expect((await writeMotion(firstMotion)).ok()).toBe(true)
+  expect((await writeMotion(firstMotion, otherTrailId)).ok()).toBe(false)
+  expect((await writeFirestoreMotion(firstMotion, trailId)).ok()).toBe(true)
+  expect((await writeFirestoreMotion(firstMotion, otherTrailId)).status()).toBe(403)
   expect((await writeMotion(second)).ok()).toBe(false)
   expect((await createRecord(firstMotion)).status()).toBe(403)
   expect((await createRecord(first)).ok()).toBe(true)
@@ -138,4 +160,95 @@ test('같은 계정의 다른 브라우저에서 일시정지 중 시작을 막�
   } finally {
     await second.close().catch(() => {})
   }
+})
+
+test('공개 Trail 40명 동시 요청과 만석 후 다른 Trail 선택 @ride-lease', async ({ page, request }) => {
+  test.setTimeout(150_000)
+  const trailId = randomUUID()
+  const alternative = randomUUID()
+  const different = randomUUID()
+  const publicationId = 'basic-intro-seoul-namsan'
+  const documents = `projects/${project}/databases/(default)/documents`
+  const base = `http://${firestore}/v1/${documents}`
+  const text = (stringValue: string) => ({ stringValue })
+  const integer = (value: number) => ({ integerValue: String(value) })
+  const expires = Date.now() + 10 * 60_000
+  const updatedAt = { timestampValue: new Date().toISOString() }
+  const commit = await request.post(`${base}:commit`, { headers: owner, data: { writes: [
+    ...[trailId, alternative, different].flatMap((id, i) => {
+      const fields = {
+        publicationId: text(id === different ? 'another-course' : publicationId),
+        hostUid: text('fixture-host'),
+        displayNumber: integer(341 + i),
+        regionLabel: text('서울'),
+        status: text('open'),
+        visibility: text('open'),
+      }
+      return [
+        { update: { name: `${documents}/trails/${id}`, fields } },
+        { update: { name: `${documents}/openTrailListings/${id}`, fields: {
+          ...fields, updatedAt, riderCount: integer(1),
+        } } },
+        { update: { name: `${documents}/trails/${id}/livePublicationRides/fixture-host`, fields: {
+          publicationId: fields.publicationId, progressRatio: { doubleValue: 0.1 }, lastSeenAt: updatedAt,
+        } } },
+      ]
+    }),
+    { update: { name: `${documents}/trails/${trailId}/admissionSeats/capacity`, fields: { allocated: integer(38) } } },
+    ...Array.from({ length: 38 }, (_, i) => ({ update: {
+      name: `${documents}/trails/${trailId}/admissionSeats/${i}`,
+      fields: { motionId: text(randomUUID()), expiresAtMs: integer(expires) },
+    } })),
+  ] } })
+  expect(commit.ok()).toBe(true)
+
+  const contenders = await Promise.all(Array.from({ length: 6 }, async () => {
+    const signup = await request.post(`http://${auth}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key`, {
+      data: { returnSecureToken: true },
+    })
+    expect(signup.ok()).toBe(true)
+    return { token: (await signup.json()).idToken as string, rideId: randomUUID() }
+  }))
+  const call = (rider: typeof contenders[number], action = 'acquire', selected = trailId) => request.post(
+    `http://127.0.0.1:5001/${project}/asia-northeast3/activeRide`, {
+      headers: { Authorization: `Bearer ${rider.token}` },
+      data: { action, rideId: rider.rideId, trailId: selected },
+    },
+  )
+  const decisions = await Promise.all(contenders.map((rider) => call(rider)))
+  expect(decisions.map((response) => response.status()).sort()).toEqual([200, 200, 429, 429, 429, 429])
+  const winner = contenders[decisions.findIndex((response) => response.ok())]
+  const deniedIndex = decisions.findIndex((response) => response.status() === 429)
+  expect((await decisions[deniedIndex].json()).error.details.reason).toBe('trail-full')
+  expect((await call(winner)).status()).toBe(200)
+  expect((await call(winner, 'acquire', alternative)).status()).toBe(409)
+
+  await page.setViewportSize({ width: 800, height: 360 })
+  await stubMapboxStyle(page)
+  await page.goto(`/?trail=${trailId}`)
+  await guestStart(page)
+  await prepareManualRideInput(page)
+  const start = page.getByRole('group', { name: '주행 제어' }).getByRole('button', { name: '주행 시작' })
+  await start.click()
+  const dialog = page.getByRole('dialog', { name: '이 Trail은 40명으로 만석입니다' })
+  await expect(dialog).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('trail')).toBe(trailId)
+  const option = dialog.getByRole('button', { name: 'Trail 342 선택' })
+  await expect(option).toBeVisible({ timeout: 12_000 })
+  await expect(dialog.getByRole('button', { name: /Trail 343/ })).toHaveCount(0)
+  await option.click()
+  await expect.poll(() => new URL(page.url()).searchParams.get('trail')).toBe(alternative)
+  await expect(page.getByRole('button', { name: '일시정지', exact: true })).toHaveCount(0)
+  await start.click()
+  await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible({ timeout: 25_000 })
+  await page.getByRole('button', { name: '주행 종료', exact: true }).click()
+
+  const denied = contenders.filter((_, i) => decisions[i].status() === 429)
+  expect((await call(winner, 'release')).status()).toBe(200)
+  const expire = await request.patch(`${base}/trails/${trailId}/admissionSeats/0?updateMask.fieldPaths=expiresAtMs`, {
+    headers: owner, data: { fields: { expiresAtMs: integer(0) } },
+  })
+  expect(expire.ok()).toBe(true)
+  const reclaimed = await Promise.all(denied.map((rider) => call(rider)))
+  expect(reclaimed.map((response) => response.status()).sort()).toEqual([200, 200, 429, 429])
 })

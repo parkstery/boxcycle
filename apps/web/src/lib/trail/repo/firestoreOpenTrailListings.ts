@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -11,6 +12,7 @@ import {
   setDoc,
   Timestamp,
   updateDoc,
+  where,
   type FirestoreError,
   type Unsubscribe,
 } from "firebase/firestore";
@@ -142,6 +144,16 @@ export async function fetchOpenTrailListingPublicationId(trailId: string): Promi
   const snap = await getDoc(listingRef(trailId));
   if (!snap.exists()) return null;
   return resolveListingPublicationId(snap.data() as Record<string, unknown>);
+}
+
+export async function fetchOpenTrailsForCourse(publicationId: string): Promise<TrailInstance[]> {
+  const listings = collection(getFirebaseFirestore(), OPEN_TRAIL_LISTINGS_COLLECTION);
+  const result = await getDocs(query(listings, where("publicationId", "==", publicationId), limit(OPEN_TRAIL_LISTINGS_LIMIT)));
+  const oldest = Date.now() - OPEN_TRAIL_LISTING_STALE_MS;
+  return result.docs
+    .filter((snap) => (timestampToMs(snap.data().updatedAt) ?? 0) >= oldest)
+    .map((snap) => listingToTrailInstance(snap.id, snap.data()))
+    .filter(isActiveOpenTrailListing);
 }
 
 export async function removeOpenTrailListing(trailId: string): Promise<void> {

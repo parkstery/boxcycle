@@ -430,7 +430,7 @@ service cloud.firestore {
         && trailParticipantWriteAllowed(trailId)
         && request.resource.data.keys().hasAll(['publicationId', 'progressRatio', 'lastSeenAt', 'activeRideId'])
         && request.resource.data.keys().hasOnly(['publicationId', 'progressRatio', 'lastSeenAt', 'displayName', 'distMeters', 'speedMps', 'ridePhase', 'activeRideId'])
-        && ownsActiveRideMotion(request.resource.data.activeRideId)
+        && ownsActiveRideMotion(request.resource.data.activeRideId, trailId)
         && request.resource.data.publicationId is string
         && request.resource.data.publicationId.size() >= 1
         && request.resource.data.publicationId.size() <= 128
@@ -472,9 +472,10 @@ service cloud.firestore {
         && get(lease).data.expiresAtMs > request.time.toMillis();
     }
 
-    function ownsActiveRideMotion(motionId) {
+    function ownsActiveRideMotion(motionId, trailId) {
       let lease = /databases/$(database)/documents/activeRides/$(request.auth.uid);
       return exists(lease) && get(lease).data.motionId == motionId
+        && get(lease).data.trailId == trailId
         && get(lease).data.expiresAtMs > request.time.toMillis();
     }
 

@@ -22,13 +22,13 @@ export function useActiveRide(user: User | null, onLost: () => void) {
     await updateActiveRide(lease.user, "release", id).catch(() => {});
   }, []);
 
-  const acquire = useCallback(async (owner: User) => {
+  const acquire = useCallback(async (owner: User, trailId: string) => {
     if (current.current) throw new Error("이 기기의 이전 주행을 정리하고 있습니다. 잠시 후 다시 시도해 주세요.");
     const id = createRideRecordId();
     const lease = { user: owner, id, deadline: 0 };
     current.current = lease;
     try {
-      const { deadline, motionId } = await updateActiveRide(owner, "acquire", id);
+      const { deadline, motionId } = await updateActiveRide(owner, "acquire", id, trailId);
       lease.deadline = deadline;
       if (current.current !== lease || !motionId || deadline <= performance.now()) {
         throw new Error("주행 권한을 확인할 수 없습니다. 다시 시작해 주세요.");
@@ -36,7 +36,8 @@ export function useActiveRide(user: User | null, onLost: () => void) {
       setActive({ rideId: id, motionId });
       return id;
     } catch (error) {
-      if (error instanceof ActiveRideError && error.status === 409 && current.current === lease) {
+      if (error instanceof ActiveRideError && (error.status === 409 || error.reason === "trail-full") &&
+          current.current === lease) {
         current.current = null;
       } else {
         void release(id);

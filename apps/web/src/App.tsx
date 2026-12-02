@@ -77,6 +77,7 @@ import { MapBottomLeftStack } from "./features/map-overlays/MapBottomLeftStack";
 import { PlaceSearchPanel } from "./components/PlaceSearchPanel";
 import { MenuPlaceSearch } from "./components/MenuPlaceSearch";
 import { TrailHubPanel } from "./components/trail/TrailHubPanel";
+import { TrailFullDialog } from "./components/trail/TrailFullDialog";
 import { useOpenTrails } from "./hooks/useOpenTrails";
 import { useTrailInstanceMeta } from "./hooks/useTrailInstanceMeta";
 import {
@@ -183,6 +184,7 @@ import { usePublicRouteReviewMeta } from "./hooks/usePublicRouteReviewMeta";
 import { useSavedRoutesWorkspace } from "./hooks/useSavedRoutesWorkspace";
 import { useRideEndAndPersistence } from "./hooks/useRideEndAndPersistence";
 import { useActiveRide } from "./hooks/useActiveRide";
+import { ActiveRideError } from "./lib/ride/repo/activeRide";
 import { useRecentRoadDisplay } from "./hooks/useRecentRoadDisplay";
 import { computeConquestOverviewFrame } from "./lib/conquest/conquestOverviewFrame";
 import type { ConquestDisplayMode } from "./components/map/routeConquestLayers";
@@ -509,6 +511,7 @@ export default function App() {
   /** leaveBasicHub 등에서 최신 주행 종료 로직을 호출하기 위한 ref */
   const handleEndRideRef = useRef<() => void>(() => {});
   const [rideSessionNotice, setRideSessionNotice] = useState<string | null>(null);
+  const [fullTrail, setFullTrail] = useState<{ id: string; courseId: string } | null>(null);
   const onActiveRideLost = useCallback(() => {
     handleEndRideRef.current();
     setRideSessionNotice("이 기기의 주행 권한이 만료되었습니다. 연결을 확인한 뒤 다시 시작해 주세요.");
@@ -670,7 +673,9 @@ export default function App() {
   }, [isQuickIntervalRoute]);
   const [rideIntervalSettingsOpen, setRideIntervalSettingsOpen] = useState(false);
   const [intervalSettingsFromRideSettings, setIntervalSettingsFromRideSettings] = useState(false);
-  const [intervalRouteConfirmation, setIntervalRouteConfirmation] = useState<{ fromStart: boolean; key: string; speedKmh: number } | null>(null);
+  const [intervalRouteConfirmation, setIntervalRouteConfirmation] = useState<{
+    fromStart: boolean; key: string; speedKmh: number; newTrailCourseId?: string;
+  } | null>(null);
   const [coachingResumeRunKey, setCoachingResumeRunKey] = useState<string | null>(null);
   useEffect(() => {
     if (rideInterval?.phase !== "complete" || rideStatus !== "running") return;
@@ -1420,7 +1425,7 @@ export default function App() {
   );
 
   const joinTrailAndCloseMenu = useCallback(
-    (nextTrailId: string, listingPublicationId?: string | null) => {
+    (nextTrailId: string, listingPublicationId?: string | null, expectedCourseId?: string) => {
       if (rideStatus !== "idle") {
         setRouteSummary("주행 중에는 Trail을 바꿀 수 없습니다.");
         return;
@@ -1437,6 +1442,10 @@ export default function App() {
           listingPublicationId?.trim() ||
           (await fetchOpenTrailListingPublicationId(next).catch(() => null));
         const resolvedMeta = withResolvedTrailPublicationId(meta, listingPub);
+        if (expectedCourseId && (resolvedMeta.visibility !== "open" || resolvedMeta.publicationId !== expectedCourseId)) {
+          setRideSessionNotice("이 Trail은 더 이상 같은 코스의 공개 Trail이 아닙니다.");
+          return;
+        }
         const gate = canUserJoinTrail(resolvedMeta, user);
         if (!gate.ok) {
           setRouteSummary(gate.message);
@@ -1525,7 +1534,7 @@ export default function App() {
       : null;
   })();
 
-  function handleStartRide(fromStart?: boolean, acceptedWarningKey?: string) {
+  function handleStartRide(fromStart?: boolean, acceptedWarningKey?: string, newTrailCourseId?: string) {
     if (!routeGeometry || rideStatus !== "idle" || !user || !configured || trailStartBusy) return;
     // 이름 없는 라이더는 달리지 않는다 — 닉네임 카드부터(가입 카드를 건너뛴 경로의 마지막 확인)
     if (memberNeedsNickname(user)) {
@@ -1574,7 +1583,7 @@ export default function App() {
     if (rideIntervalEnabled && shortfall.short) {
       const key = JSON.stringify([routeGeometry, remainingMeters, shortfall.basisKmh, rideIntervalConfig, restart]);
       if (acceptedWarningKey !== key) {
-        setIntervalRouteConfirmation({ fromStart: restart, key, speedKmh: shortfall.basisKmh });
+        setIntervalRouteConfirmation({ fromStart: restart, key, speedKmh: shortfall.basisKmh, newTrailCourseId });
         return;
       }
     }
@@ -1582,7 +1591,7 @@ export default function App() {
     setRideSessionNotice(null);
     disarm();
     setTrailStartBusy(true);
-    const courseId = basicActiveHubCourseId ?? activeOfficialCourseId;
+    const courseId = newTrailCourseId ?? basicActiveHubCourseId ?? activeOfficialCourseId;
     const courseTitle = courseId
       ? (BASIC_SHARED_HUB_IDS as readonly string[]).includes(courseId)
         ? getBasicHubCoursePayload(courseId).title
@@ -1596,9 +1605,9 @@ export default function App() {
     void (async () => {
       let leaseId: string | null = null;
       let running = false;
+      let selectedTrail: TrailInstance | null = null;
       try {
-        leaseId = await acquireActiveRide(user);
-        const currentTid = sanitizeTrailId(trailId);
+        const currentTid = newTrailCourseId ? DEFAULT_TRAIL_ID : sanitizeTrailId(trailId);
 
         /** MENU에서 연 Trail 합류 후 ▶ — 새 Trail 생성하지 않음 */
         if (currentTid !== DEFAULT_TRAIL_ID) {
@@ -1618,6 +1627,8 @@ export default function App() {
             setError("이 Trail은 종료되었습니다.");
             return;
           }
+          selectedTrail = existing;
+          leaseId = await acquireActiveRide(user, existing.id);
           rememberTrailDisplayNumber(existing.id, existing.displayNumber);
           setTrailMetaSeed(existing);
           void touchTrailInstanceActivity(currentTid);
@@ -1647,6 +1658,7 @@ export default function App() {
           distanceKm: routeDistanceMeters > 0 ? routeDistanceMeters / 1000 : null,
           visibility,
         });
+        leaseId = await acquireActiveRide(user, trail.id);
         rememberTrailDisplayNumber(trail.id, trail.displayNumber);
         setTrailMetaSeed(trail);
         const prev = sanitizeTrailId(trailId);
@@ -1673,6 +1685,11 @@ export default function App() {
         running = true;
         setRideStatus("running");
       } catch (e: unknown) {
+        if (e instanceof ActiveRideError && e.reason === "trail-full" &&
+            selectedTrail?.visibility === "open" && selectedTrail.publicationId) {
+          setFullTrail({ id: selectedTrail.id, courseId: selectedTrail.publicationId });
+          return;
+        }
         const message = e instanceof Error ? e.message : String(e);
         setRideSessionNotice(message);
       } finally {
@@ -3662,7 +3679,7 @@ export default function App() {
         onConfirm={() => {
           const pending = intervalRouteConfirmation;
           setIntervalRouteConfirmation(null);
-          if (pending) handleStartRide(pending.fromStart, pending.key);
+          if (pending) handleStartRide(pending.fromStart, pending.key, pending.newTrailCourseId);
         }}
       />
 
@@ -3823,6 +3840,22 @@ export default function App() {
             setReopenSavedNonce((n) => n + 1);
           }}
           onSubmit={handleSubmitPublicRouteRequest}
+        />
+      ) : null}
+
+      {fullTrail && user && rideStatus === "idle" && sanitizeTrailId(trailId) === fullTrail.id ? (
+        <TrailFullDialog
+          trailId={fullTrail.id}
+          courseId={fullTrail.courseId}
+          onClose={() => setFullTrail(null)}
+          onSelect={(next) => {
+            setFullTrail(null);
+            joinTrailAndCloseMenu(next, undefined, fullTrail.courseId);
+          }}
+          onStartNew={() => {
+            setFullTrail(null);
+            handleStartRide(false, undefined, fullTrail.courseId);
+          }}
         />
       ) : null}
 
