@@ -68,7 +68,7 @@ function segmentDistance(x: number, y: number, a: XY, b: XY): number {
   return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
 }
 
-function inRing(x: number, y: number, ring: Ring): boolean {
+export function inRing(x: number, y: number, ring: Ring): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i];

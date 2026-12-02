@@ -1,13 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getPointOnRouteByDistance, type LineStringGeometry } from "../../src/lib/geo/geo.ts";
-import { buildRideMilestones, readRideMilestoneProgress } from "../../src/lib/route/rideMilestones.ts";
+import {
+  buildRideMilestoneAdvanceGuides, buildRideMilestones, readRideMilestoneProgress,
+} from "../../src/lib/route/rideMilestones.ts";
 
 const geometry: LineStringGeometry = {
   type: "LineString",
   coordinates: [[127, 37.5], [127.15, 37.5]],
 };
 const plan = buildRideMilestones(geometry, 10_000);
+
+test("four advance guides follow the route and are exactly 200m before their own gates", () => {
+  const guides = buildRideMilestoneAdvanceGuides(geometry, plan, 10_000);
+  assert.deepEqual(guides.map(({ at }) => at), [2300, 4800, 7300, 9800]);
+  assert.deepEqual(guides.map(({ pose }) => pose.label), ["¼", "HALF", "¾", "FINISH"]);
+  for (const { pose, at } of guides) assert.deepEqual(pose.position, getPointOnRouteByDistance(geometry, at));
+});
+
+test("advance guides can precede the previous gate and stay within the route start", () => {
+  const shortPlan = buildRideMilestones(geometry, 600);
+  const guides = buildRideMilestoneAdvanceGuides(geometry, shortPlan, 600);
+  assert.deepEqual(guides.map(({ at, pose }) => [at, pose.label]), [
+    [100, "HALF"], [250, "¾"], [400, "FINISH"],
+  ]);
+  assert.ok(guides[0].at < shortPlan[0].distanceM);
+});
 
 test("milestones use the same route position as the live rider, even when geometry length differs", () => {
   assert.deepEqual(plan.map((gate) => [gate.label, gate.distanceM]), [

@@ -1,5 +1,6 @@
 import {
   getPointOnRouteByDistance,
+  headingAtRouteDistanceMeters,
   lineStringLengthMeters,
   smoothedCurveHeadingAtRouteDistanceMeters,
   type LineStringGeometry,
@@ -20,6 +21,22 @@ export type RideMilestone = {
   headingDeg: number;
   label: (typeof milestones)[number]["label"];
 };
+
+export const RIDE_MILESTONE_ADVANCE_M = 200;
+
+export function buildRideMilestoneAdvanceGuides(
+  geometry: LineStringGeometry, plan: readonly RideMilestone[], routeDistanceM: number,
+) {
+  const length = lineStringLengthMeters(geometry);
+  return plan.flatMap((gate) => {
+    const at = rideDistanceAlongRoute(gate.distanceM, routeDistanceM, length) - RIDE_MILESTONE_ADVANCE_M;
+    if (at < 0) return [];
+    const position = getPointOnRouteByDistance(geometry, at);
+    if (!position) return [];
+    const headingDeg = headingAtRouteDistanceMeters(geometry, at) ?? gate.headingDeg;
+    return [{ at, pose: { ...gate, position, headingDeg } }];
+  });
+}
 
 export function buildRideMilestones(
   geometry: LineStringGeometry | null,
