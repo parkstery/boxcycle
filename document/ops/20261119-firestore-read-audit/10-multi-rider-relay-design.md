@@ -67,6 +67,7 @@ Set-Location "C:\20.HDev\boxcycle\apps\web"; node --test "C:\20.HDev\boxcycle\ap
 - 만석 응답을 받은 앱은 같은 출판 ID의 활성 공개 목록을 불러온다. 후보를 고르면 선택한 Trail이 바뀌고, 별도로 주행 시작을 눌렀을 때 서버가 그 Trail의 정원을 확인한다. 사용자는 같은 코스에서 새 Trail을 시작할 수도 있다.
 - 제품 경로 격리 시험에서 기존 38석에 요청 6건 중 2건만 승인됐고, 정상 종료와 만료로 빈 두 자리도 동시 요청에서 각각 한 번씩 배정됐다. 다른 Trail에 위치를 쓰는 요청은 Firestore와 RTDB 모두 거절했다. 같은 코스 선택과 카운트다운·카메라·일시정지(FPS 정지)·재개·종료를 포함해 Chromium E2E 4개, Functions 단위시험 307개를 통과했다.
 - 배포는 진행 중인 구버전 주행이 종료된 시간에 Functions, Hosting, Firestore Rules, 양쪽 RTDB Rules를 맞춰 적용한다. 변경 전 발급된 리스에는 Trail 식별자가 없고, 변경 전 앱은 획득 요청에 Trail을 보내지 않는다. 운영에서는 새 앱 로드 후 확인한다.
+- 2026-12-03 운영 배포(Codex). `main2`의 정원 구현 `97e17688`과 비용 절감 1·2단계를 `c69d8ecb` 기준으로 배포했다. 전환 전후 유효 주행 리스 0건, Functions 5개 활성, `activeRide` 미인증 401, 요약 큐 시험 호출 204를 확인했다. Firestore·기본/유럽 RTDB Rules를 원본과 직접 대조했고, 운영 `index-CuwNXpow.js`의 SHA-256은 `b74222204c8cb8c95ab06690a13ea9220a09b38e810557fedddd48a840bab36e`로 로컬과 일치했다. 운영 다인 주행과 청구 효과는 미계측이다.
 
 ```powershell
 Set-Location "C:\20.HDev\boxcycle"; firebase emulators:exec --only firestore --project demo-trail-admission --config "C:\20.HDev\boxcycle\firebase.json" 'node "C:\20.HDev\boxcycle\.out\phase3-trail-admission-proof.cjs"'

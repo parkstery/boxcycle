@@ -5,17 +5,17 @@
 | 담당 | **Codex**(12-01 인수) |
 | 갱신 | 12-03 Codex. |
 | 브랜치 | `main2` · 지형 기본1배 |
-| 마지막 배포 | 12-02 f7ab10a1 · index-Dvpfywre.js · SHA 48BBEE36190B. |
+| 마지막 배포 | 12-03 c69d8ecb · index-CuwNXpow.js · SHA B74222204C8C. |
 
 ## 진행 중
 
 3단계(Codex): 공개 Trail 40명·만석 시 같은 코스 직접 선택 구현. 38+6→2 승인, 좌석 재사용, E2E4·Functions307 PASS.
-배포 중: 커밋·푸시 후 빌드·Firebase 배포. 전환 전 운영 주행 리스 확인.
+운영 배포·대조 완료(Codex): 함수 5개·Hosting·Firestore·양쪽 RTDB Rules, 전환 시 리스 0.
 
-다인 비용 2단계 관전 42069fe3 커밋. 데모2·관전5·주행1 PASS. 운영 IAM·과금 미확인.
-라이더(Codex): 밀집 Trail Firestore 전체→16+요약. 단위14·replay25·빌드·실앱1 통과. RTDB 수신 단절 시 개별 원본 유지 확인. `c64b909a` 커밋, 전체 미배포.
+다인 비용 2단계 관전 42069fe3 운영 반영. 작업 큐 204 확인, 운영 과금 미계측.
+라이더(Codex): 밀집 Trail Firestore 전체→16+요약. 단위14·replay25·빌드·실앱1 통과. RTDB 단절 시 개별 원본 유지 확인. `c64b909a` 운영 반영.
 
-다인 비용 1단계(Codex): 밀집 Trail RTDB 16명 제한 77940777 커밋(pre-commit ESLint 통과). 하향 20인 −18.3%·50인 −67.3%, 단위3·replay25·실앱 밀집 전체 주행1·빌드 통과. 기존 idle 추가 3프레임 실패, 실폰·배포 전. 다음 2단계 Firestore 요약과 상시 백업 복구 검증. [기록](20261119-firestore-read-audit/10-multi-rider-relay-design.md).
+다인 비용 1단계(Codex): 밀집 Trail RTDB 16명 제한 77940777 운영 반영. 하향 20인 −18.3%·50인 −67.3%, 단위3·replay25·실앱 밀집 전체 주행1·빌드 통과. 기존 idle 추가 3프레임 실패, 실폰 전. [기록](20261119-firestore-read-audit/10-multi-rider-relay-design.md).
 
 다인 비용 조사(Codex·MiniMax): 데모 RTDB 10·20·50명 전체→타인4명 구독 하향 −59·80·92%. [설계·재현](20261119-firestore-read-audit/10-multi-rider-relay-design.md). 우선 후보는 구독 범위 제한. 제품·운영 변경 없음.
 
