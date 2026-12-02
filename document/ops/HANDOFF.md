@@ -5,13 +5,13 @@
 | 담당 | **Codex**(12-01 인수) |
 | 갱신 | 12-03 Codex. |
 | 브랜치 | `main2` · 지형 기본1배 |
-| 마지막 배포 | 12-03 c69d8ecb · index-CuwNXpow.js · SHA B74222204C8C. |
+| 마지막 배포 | 12-03 ce29ce73 · index-Bc8LBsP2.js · SHA 9D7218D42A5F. |
 
 ## 진행 중
 
-지도(Codex): 펄스 탭 정보→선택 합류. 지도1·주행2·빌드 PASS. 로컬.
+지도(Codex): 펄스 탭 정보→선택 합류. 운영 반영·번들 대조. E2E1·quick1866 PASS.
 
-주간 순위 7e5dfa1c: 탭·주행 거리 한 글자 들여쓰기. 순위8·주행1·빌드 PASS, 툴바 12 실패. 미배포.
+주간 순위 7e5dfa1c: 탭·주행 거리 한 글자 들여쓰기. 순위8·주행1·빌드 PASS, 툴바 12 실패. 운영 반영.
 
 3단계(Codex): 공개 Trail 40명·만석 시 같은 코스 직접 선택 구현. 38+6→2 승인, 좌석 재사용, E2E4·Functions307 PASS.
 운영 배포·대조 완료(Codex): 함수 5개·Hosting·Firestore·양쪽 RTDB Rules, 전환 시 리스 0.
