@@ -572,3 +572,4 @@ export { publicationListingOnPublicationWritten } from "./publicationListingProj
 export { publicCatalogSnapshotSweep } from "./publicCatalogSnapshot.js";
 export { routeActivitySnapshotDailyRebuild, routeActivitySnapshotOnWrite } from "./routeActivitySnapshot.js";
 export { activeRide } from "./activeRide.js";
+export { queueTrailSpectatorSnapshotAfterDeletion, refreshTrailSpectatorSnapshot } from "./trailSpectatorSnapshot.js";

@@ -4,6 +4,7 @@ import { OPEN_TRAIL_LISTINGS_COLLECTION } from "./openTrailListingCore.js";
 
 import { TRAIL_LIVE_PUBLICATION_RIDES_SUBCOLLECTION } from "./trailPaths.js";
 import { REGION } from "./region.js";
+import { TRAIL_SPECTATOR_SNAPSHOTS, TRAIL_SPECTATOR_SNAPSHOT_ID } from "./trailSpectatorSnapshot.js";
 import {
   ARCHIVED_PURGE_MS,
   CLOSED_TO_ARCHIVED_MS,
@@ -121,7 +122,10 @@ export const trailInstanceLifecycle = onSchedule(
       await db.collection(OPEN_TRAIL_LISTINGS_COLLECTION).doc(trailId).delete().catch(() => {});
       await deleteSubcollection(trailId, MEMBERS_SUB);
       await deleteSubcollection(trailId, LIVE_SUB);
-      await doc.ref.delete();
+      const batch = db.batch();
+      batch.delete(doc.ref.collection(TRAIL_SPECTATOR_SNAPSHOTS).doc(TRAIL_SPECTATOR_SNAPSHOT_ID));
+      batch.delete(doc.ref);
+      await batch.commit();
       purgedCount += 1;
     }, outOfTime);
 

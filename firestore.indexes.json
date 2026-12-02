@@ -557,6 +557,11 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "trailSpectatorSnapshots",
+      "fieldPath": "rows",
+      "indexes": []
+    },
+    {
       "collectionGroup": "livePublicationRides",
       "fieldPath": "lastSeenAt",
       "indexes": [

@@ -28,6 +28,7 @@ import {
 
 import { readPublicationIdFromLiveRideData } from "./trailPaths.js";
 import { REGION } from "./region.js";
+import { queueTrailSpectatorRefresh } from "./trailSpectatorSnapshot.js";
 
 
 
@@ -109,15 +110,10 @@ function isHeartbeatOnlyUpdate(before: DocumentSnapshot, after: DocumentSnapshot
 
  */
 
-export const routeActivityOnLivePublicationRideWritten = onDocumentWritten(
-
-  { document: "trails/{trailId}/livePublicationRides/{uid}", region: REGION },
-
-  async (event) => {
-
-    const before = event.data?.before;
-
-    const after = event.data?.after;
+async function updateRouteActivity(
+  before: DocumentSnapshot | undefined,
+  after: DocumentSnapshot | undefined,
+): Promise<void> {
 
     const existedBefore = before?.exists ?? false;
 
@@ -239,7 +235,22 @@ export const routeActivityOnLivePublicationRideWritten = onDocumentWritten(
 
     }
 
+}
+
+export const routeActivityOnLivePublicationRideWritten = onDocumentWritten(
+  { document: "trails/{trailId}/livePublicationRides/{uid}", region: REGION },
+  async (event) => {
+    const before = event.data?.before;
+    const after = event.data?.after;
+    const refresh = after?.exists
+      ? queueTrailSpectatorRefresh(event.params.trailId).catch((error: unknown) => {
+        console.warn("[trailSpectatorSnapshot] enqueue failed", event.params.trailId, error);
+      })
+      : undefined;
+    try {
+      await updateRouteActivity(before, after);
+    } finally {
+      await refresh;
+    }
   },
-
 );
-

@@ -3,7 +3,7 @@ import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import type { LineStringGeometry, LngLat } from "../lib/geo/geo";
 import { decimateLineStringVertices, maxLineStringVerticesForMapZoom } from "../lib/geo/geoDecimate";
-import { acquireTrailLivePublicationRidesSubscription } from "../lib/trail/repo/livePublicationRidesSubscriptionHub";
+import { acquireTrailSpectatorSubscription } from "../lib/trail/repo/trailSpectatorSubscription";
 import { sanitizeTrailId } from "../lib/trail/repo/firestoreTrail";
 import {
   isTrailLivePublicationRideRowFresh,
@@ -57,7 +57,7 @@ export function useTrailLivePublicationRideSpectatorOverlay(opts: UseTrailLivePu
     let cancelled = false;
     startTransition(() => setError(null));
 
-    const release = acquireTrailLivePublicationRidesSubscription(
+    const release = acquireTrailSpectatorSubscription(
       tid,
       (next) => {
         if (!cancelled) startTransition(() => setRows(next));

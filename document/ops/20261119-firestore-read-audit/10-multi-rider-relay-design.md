@@ -29,6 +29,21 @@ Set-Location "C:\20.HDev\boxcycle\apps\web"; node "C:\20.HDev\boxcycle\apps\web\
 Set-Location "C:\20.HDev\boxcycle\.out"; firebase emulators:exec --only database --project demo-peer-traffic --config "C:\20.HDev\boxcycle\.out\motion-delta-emulator.json" 'node "C:\20.HDev\boxcycle\.out\trail-fanout-phase1.cjs"'
 ```
 
+### 2단계 관전·세계 지도 구현
+
+- 공개 목록에서 인원이 16명 이상인 Trail을 대상으로 기존 활동 Firestore 트리거가 요약을 예약한다. Trail과 8초 구간으로 만든 작업 ID와 인스턴스 내 중복 제거를 함께 사용한다. Cloud Tasks는 상태 변경마다 새 요약을 쓰는 대신 최신 원본을 한 번 조회한다. 위치 문서 삭제는 이전에 게시된 요약을 지울 수 있도록 재시도하는 별도 삭제 트리거로 연결했다.
+- 요약은 서명된 클라이언트가 단건으로 읽고 서버만 쓴다. 기존 관전에 필요한 위치·시각·이름·상태만 투영하며 활성 주행 권한 ID를 복사하지 않는다. 읽기는 게시 후 4분까지 허용하고, 아카이브 정리 시 Trail과 함께 삭제한다. 요약 행 배열에는 색인을 만들지 않는다. 512행 또는 문서 크기 제한을 넘으면 원본 구독을 사용한다.
+- 관전과 세계 지도는 같은 브라우저에서 Trail별 구독을 공유한다. 16명이 관측되면 요약을 확인한다. 유효한 요약을 받으면 관전 용도의 원본 구독을 닫고, 요약이 없거나 오래되거나 접근할 수 없으면 원본으로 돌아온다. 라이더의 상시 Firestore 백업과 1단계 동행 발견 구독은 이 전환과 독립적으로 유지한다.
+- 50명 Trail을 50명이 관전하고 원본 하트비트가 12초인 예에서 원본 관전 전달은 시간당 750,000 읽기다. 8초마다 발생하는 요약 작업과 전달은 시간당 약 45,900 읽기(원본 스캔·Trail/요약 확인·관전 전달)다. 이 추정은 초기 원본 로딩, 기존 라이더용 백업, 목록 확인, 규칙 평가 및 Cloud Tasks·Functions 비용을 제외한다. 관전자가 적으면 워커 자체가 읽기를 추가하므로 비용 개선을 일반화하지 않는다.
+- 운영 반영 전 Cloud Tasks API·큐 배포 권한, 런타임의 enqueue 권한과 비공개 함수 호출 주체를 확인한다. 요약 규칙·색인과 worker/트리거를 앱보다 먼저 준비한다. 앱은 운영에 요약이 없는 동안 기존 원본으로 동작한다.
+
+**2단계 관전 검증 12-02 (Codex, MiniMax 호출부 정리).** Auth·Firestore·Functions·Tasks 데모 2/2(실제 작업 예약·갱신·축소·인증/만료 Rules), 관전 구독 5/5, peer replay 25, 웹/Functions 빌드와 도메인 의존 방향 검사 통과. 밀집 Trail 실제 앱 E2E 1/1로 3·2·1→running→카메라→FPS 정지→재개→종료를 확인했다. lint 오류 0·기존 경고 9. 관전자의 실제 운영 과금 및 다인 실폰은 미실행. 커밋·푸시·배포 없음. 다음 단계는 라이더의 가까운 동행 Firestore 백업을 계속 열어두면서 전체 원본을 하나의 요약 구독으로 줄일 수 있는지 검증한다.
+
+```powershell
+Set-Location "C:\20.HDev\boxcycle\apps\web"; node --test "C:\20.HDev\boxcycle\apps\web\scripts\trail\trail-spectator-subscription.test.mjs" "C:\20.HDev\boxcycle\apps\web\scripts\trail\spectator-subscription-lifecycle.test.mjs"
+Set-Location "C:\20.HDev\boxcycle"; npm --prefix "C:\20.HDev\boxcycle\functions" run build; if ($LASTEXITCODE -eq 0) { firebase emulators:exec --only "auth,firestore,functions" --project demo-trail-spectator --config "C:\20.HDev\boxcycle\firebase.json" 'node --test "C:\20.HDev\boxcycle\functions\lib\trailSpectatorSnapshot.emulator.test.js"' }
+```
+
 ### 로컬 전송 측정
 
 현행 저장소 Rules를 적용한 데모 RTDB에서 송신·수신 연결을 분리했다. 모든 송신자가 같은 정속 변경분 6개를 보냈다. 각 수신자가 Trail 전체를 구독한 경우와 다른 라이더 4명의 경로만 구독한 경우의 수신 소켓 하향 TCP 바이트를 비교했다. 4명은 전송 비용 검증용 수치다.

@@ -454,6 +454,12 @@ service cloud.firestore {
       allow delete: if isSelfWriter(userId);
     }
 
+    match /trails/{trailId}/trailSpectatorSnapshots/current {
+      allow get: if isSignedIn()
+        && (resource == null || request.time.toMillis() - resource.data.generatedAtMs < 240000);
+      allow list, write: if false;
+    }
+
     /** @deprecated `rooms/` — 마이그레이션 후 read-only(클라이언트 write 금지) */
     match /rooms/{roomId}/members/{userId} {
       allow read: if isSignedIn();

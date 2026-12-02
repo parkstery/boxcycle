@@ -7,7 +7,7 @@ import {
   isSpectatorLiveRideRowVisible,
   type TrailLivePublicationRideRow,
 } from "../../lib/trail/repo/firestoreTrailLivePublicationRides";
-import { acquireTrailLivePublicationRidesSubscription } from "../../lib/trail/repo/livePublicationRidesSubscriptionHub";
+import { acquireTrailSpectatorSubscription } from "../../lib/trail/repo/trailSpectatorSubscription";
 import { DEFAULT_TRAIL_ID, sanitizeTrailId } from "../../lib/trail/repo/firestoreTrail";
 import type { LineStringGeometry, LngLat } from "../../lib/geo/geo";
 import { spectatorPointOnRoute } from "../../lib/peerMotion/spectatorRideExtrap";
@@ -110,7 +110,7 @@ export function useWorldLivePublicationRideMapOverlay(opts: {
     };
 
     const releases = trailIdList.map((tid, index) =>
-      acquireTrailLivePublicationRidesSubscription(
+      acquireTrailSpectatorSubscription(
         tid,
         (next) => {
           const map = rowMaps[index]!;
