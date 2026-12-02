@@ -35,8 +35,11 @@ import {
   resetSelfDisplayBuffer,
   getPeerMotionRegistry,
   subscribeServerClockDiscontinuity,
+  estimateServerNowMs,
+  sampleSelfDisplayDistM,
 } from "../lib/peerMotion";
-import type { RtdbTrailMotionRow } from "../lib/peerMotion/repo/rtdbTrailMotion";
+import { subscribeTrailRiderMotion, type RtdbTrailMotionRow } from "../lib/peerMotion/repo/rtdbTrailMotion";
+import { createTrailMotionReceiveScope } from "../lib/peerMotion/repo/trailMotionReceiveScope";
 import { countOtherLiveRidePeers, peerHudStableKey, type PeerHudEntry } from "../lib/peerMotion/peerHud";
 import { publishOtherLiveRiderCount } from "../lib/ride/liveRideHudSignal";
 import {
@@ -127,6 +130,8 @@ export function PublicationSharedPresence({
   const sessionScopeIdRef = useRef(sessionScopeId);
   const routeLenMRef = useRef(routeLenM);
   const liveRideRowsRef = useRef(liveRideRows);
+  const motionRosterRef = useRef<TrailLivePublicationRideRow[] | null>(null);
+  const refreshMotionScopeRef = useRef<(() => void) | null>(null);
   const motionRowsRef = useRef(motionRows);
   const sessionRowsRef = useRef(rows);
   const [visibilityNowMs, setVisibilityNowMs] = useState(0);
@@ -232,6 +237,7 @@ export function PublicationSharedPresence({
   }, [user.uid, publicationId, sessionScopeId, pageVisible]);
 
   useEffect(() => {
+    motionRosterRef.current = null;
     if (!pageVisible) {
       startTransition(() => setLiveRideRows([]));
       liveRideRowsRef.current = [];
@@ -253,9 +259,12 @@ export function PublicationSharedPresence({
     const release = acquireTrailLivePublicationRidesSubscription(
       tid,
       (next) => {
+        if (cancelled) return;
         liveRideRowsRef.current = next;
+        motionRosterRef.current = next;
         publishOtherLiveRiderCount(countOtherLiveRidePeers(next, userRef.current.uid));
-        if (!cancelled) startTransition(() => setLiveRideRows(next));
+        startTransition(() => setLiveRideRows(next));
+        refreshMotionScopeRef.current?.();
         syncPeerMotionFromPresence({
           publicationId: publicationIdRef.current,
           myUid: userRef.current.uid,
@@ -267,6 +276,9 @@ export function PublicationSharedPresence({
       },
       () => {
         /* live ride 구독 오류는 멤버 presence 와 분리 — 맵 동행만 생략 */
+        if (cancelled) return;
+        motionRosterRef.current = null;
+        refreshMotionScopeRef.current?.();
       },
       user.uid,
     );
@@ -274,6 +286,7 @@ export function PublicationSharedPresence({
     return () => {
       cancelled = true;
       liveRideRowsRef.current = [];
+      motionRosterRef.current = null;
       publishOtherLiveRiderCount(0);
       release();
     };
@@ -303,9 +316,14 @@ export function PublicationSharedPresence({
     }
 
     let cancelled = false;
-    const release = acquireTrailMotionSubscription(
-      tid,
-      (next) => {
+    motionRowsRef.current = [];
+    startTransition(() => setMotionRows([]));
+    const scope = createTrailMotionReceiveScope({
+      uid: user.uid,
+      publicationId: publicationId.trim(),
+      subscribeTrail: (onRows, onError) => acquireTrailMotionSubscription(tid, onRows, onError),
+      subscribeRider: (uid, onRow) => subscribeTrailRiderMotion(tid, uid, onRow),
+      onRows: (next) => {
         if (cancelled) return;
         const pid = publicationIdRef.current.trim();
         const peers = next.filter((r) => r.uid !== userRef.current.uid && r.publicationId.trim() === pid);
@@ -343,7 +361,7 @@ export function PublicationSharedPresence({
           routeLenM: routeLenMRef.current,
         });
       },
-      (err) => {
+      onError: (err) => {
         // RTDB motion 구독 실패 시 마지막 motionRows 를 남기면, 신선도 선택 전·시계 동률
         // 구간에서 얼어 있는 RTDB 행이 FS 폴백을 가릴 수 있다(TASK-30A). 행을 비우고
         // FS-only 로 sync 한다. 정상 RTDB-first 는 콜백이 다시 채울 때 복구.
@@ -362,14 +380,34 @@ export function PublicationSharedPresence({
           routeLenM: routeLenMRef.current,
         });
       },
-    );
+    });
+
+    // Give the existing Firestore roster a brief head start so a crowded Trail
+    // does not need a full initial RTDB snapshot. RTDB-only discovery still works.
+    let allowFullFallback = false;
+    const refresh = () => {
+      const roster = motionRosterRef.current;
+      if (!roster && !allowFullFallback) return;
+      const nowMs = estimateServerNowMs() ?? Date.now();
+      scope.refresh(roster, sampleSelfDisplayDistM(nowMs) ?? 0, routeLenMRef.current, nowMs);
+    };
+    refreshMotionScopeRef.current = refresh;
+    refresh();
+    const fallback = window.setTimeout(() => {
+      allowFullFallback = true;
+      refresh();
+    }, 1_200);
+    const refreshTimer = window.setInterval(refresh, 1_000);
 
     return () => {
       cancelled = true;
       motionRowsRef.current = [];
-      release();
+      refreshMotionScopeRef.current = null;
+      window.clearTimeout(fallback);
+      window.clearInterval(refreshTimer);
+      scope.stop();
     };
-  }, [pageVisible, trailId]);
+  }, [pageVisible, trailId, publicationId, user.uid]);
 
   useEffect(() => {
     if (!pageVisible) return;

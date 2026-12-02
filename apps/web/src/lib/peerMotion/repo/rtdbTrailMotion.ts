@@ -1,4 +1,5 @@
 import {
+  child,
   onDisconnect,
   onValue,
   ref,
@@ -290,6 +291,34 @@ export async function deleteTrailMotion(uid: string, trailId: string, rideId: st
   });
 }
 
+function decodeRiderMotion(uid: string, node: unknown): RtdbTrailMotionRow | null {
+  if (!node || typeof node !== "object") return null;
+  let row = decodeRow(uid, node); // Legacy rows age out normally during a mixed-version session.
+  for (const value of Object.values(node)) {
+    const candidate = decodeRow(uid, value);
+    if (candidate && (!row || (candidate.tSrv ?? candidate.serverAtMs) > (row.tSrv ?? row.serverAtMs))) {
+      row = candidate;
+    }
+  }
+  return row;
+}
+
+export function subscribeTrailRiderMotion(
+  trailId: string,
+  uid: string,
+  onChange: (row: RtdbTrailMotionRow | null) => void,
+): Unsubscribe {
+  if (!isFirebaseDatabaseConfigured()) {
+    onChange(null);
+    return () => {};
+  }
+  const riderRef = child(trailMotionCollectionRef(getFirebaseDatabase(), trailId), uid);
+  return trackUnderlyingReadSubscription(
+    "rtdbRiderOnValue",
+    onValue(riderRef, (snap) => onChange(decodeRiderMotion(uid, snap.val())), () => onChange(null)),
+  );
+}
+
 export function subscribeTrailMotion(
   trailId: string,
   onChange: (rows: RtdbTrailMotionRow[]) => void,
@@ -310,14 +339,7 @@ export function subscribeTrailMotion(
         const val = snap.val();
         if (val && typeof val === "object") {
           for (const [uid, node] of Object.entries(val as Record<string, unknown>)) {
-            if (!node || typeof node !== "object") continue;
-            let row = decodeRow(uid, node); // Existing rows stay visible until their normal freshness cutoff.
-            for (const value of Object.values(node)) {
-              const candidate = decodeRow(uid, value);
-              if (candidate && (!row || (candidate.tSrv ?? candidate.serverAtMs) > (row.tSrv ?? row.serverAtMs))) {
-                row = candidate;
-              }
-            }
+            const row = decodeRiderMotion(uid, node);
             if (row) rows.push(row);
           }
         }

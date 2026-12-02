@@ -5,7 +5,7 @@
  * `open` 은 현재 게이지. `*Total` 은 페이지 로드 이후 누적(상태 A~F 비교는 open 으로).
  */
 
-export type UnderlyingReadKind = "rtdbOnValue" | "trailOnSnapshot" | "collectionGroup";
+export type UnderlyingReadKind = "rtdbOnValue" | "rtdbRiderOnValue" | "trailOnSnapshot" | "collectionGroup";
 
 export type UnderlyingReadMeter = {
   open: number;
@@ -15,6 +15,7 @@ export type UnderlyingReadMeter = {
 
 const meters: Record<UnderlyingReadKind, UnderlyingReadMeter> = {
   rtdbOnValue: { open: 0, openTotal: 0, closeTotal: 0 },
+  rtdbRiderOnValue: { open: 0, openTotal: 0, closeTotal: 0 },
   trailOnSnapshot: { open: 0, openTotal: 0, closeTotal: 0 },
   collectionGroup: { open: 0, openTotal: 0, closeTotal: 0 },
 };
@@ -43,6 +44,7 @@ export function trackUnderlyingReadSubscription(
 /** DEV·단위시험용. 제품 수명주기에서 호출하지 마라. */
 export function resetUnderlyingReadMeters(): void {
   meters.rtdbOnValue = emptyMeter();
+  meters.rtdbRiderOnValue = emptyMeter();
   meters.trailOnSnapshot = emptyMeter();
   meters.collectionGroup = emptyMeter();
 }
@@ -52,6 +54,7 @@ export function snapshotUnderlyingReadSubscriptions(): {
   totalsAreCumulative: true;
   compareStatesUsing: "open";
   rtdbOnValue: UnderlyingReadMeter;
+  rtdbRiderOnValue: UnderlyingReadMeter;
   trailOnSnapshot: UnderlyingReadMeter;
   collectionGroup: UnderlyingReadMeter;
 } {
@@ -60,6 +63,7 @@ export function snapshotUnderlyingReadSubscriptions(): {
     totalsAreCumulative: true,
     compareStatesUsing: "open",
     rtdbOnValue: { ...meters.rtdbOnValue },
+    rtdbRiderOnValue: { ...meters.rtdbRiderOnValue },
     trailOnSnapshot: { ...meters.trailOnSnapshot },
     collectionGroup: { ...meters.collectionGroup },
   };
