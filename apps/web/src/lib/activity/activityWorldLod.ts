@@ -33,6 +33,20 @@ export type ActivityWorldMapDot = {
   traceStrength: number;
 };
 
+export type ActivityWorldPinInfo = {
+  label: string;
+  courseTitle?: string;
+  trails?: readonly {
+    id: string;
+    label: string;
+    details: string;
+  }[];
+};
+
+export type ActivityWorldTrailPulse = Pick<ActivityWorldMapDot, "publicationId" | "lngLat"> & {
+  expiresAtMs: number;
+};
+
 export type ActivityWorldMapRoute = {
   publicationId: string;
   geometry: LineStringGeometry;

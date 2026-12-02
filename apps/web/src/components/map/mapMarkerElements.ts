@@ -7,12 +7,59 @@
  * 옛 import 경로(`mapPopupElements`)는 그쪽에서 다시 내보내 깨지지 않는다.
  */
 import mapboxgl from "mapbox-gl";
+import type { ActivityWorldPinInfo, ActivityWorldTrailPulse } from "../../lib/activity/activityWorldLod";
 import { ensureRiderPedalStripKeyframes } from "../../lib/rider/riderPedalStripKeyframes";
 import { RIDER_PEDAL_SPRITE_REVISION } from "../../lib/rider/riderPedalSpriteMeta";
 import {
   ACTIVITY_HEAT_DOTS_LAYER,
   ACTIVITY_PULSE_DOTS_LAYER,
 } from "./mapLiveOverlayLayers";
+import { mountPickPopupViewportClamp } from "./mountPickPopupViewportClamp";
+
+type WorldTrailPulseMarker = {
+  marker: mapboxgl.Marker;
+  expiresAtMs: number;
+  timeout: ReturnType<typeof setTimeout>;
+};
+const worldTrailPulsesByMap = new WeakMap<mapboxgl.Map, Map<string, WorldTrailPulseMarker>>();
+
+export function syncWorldTrailPulses(map: mapboxgl.Map, pulses: readonly ActivityWorldTrailPulse[]): void {
+  const markers = worldTrailPulsesByMap.get(map) ?? new Map<string, WorldTrailPulseMarker>();
+  const now = Date.now();
+  const active = new Map(pulses.filter((pulse) => pulse.expiresAtMs > now).map((pulse) => [pulse.publicationId, pulse]));
+  for (const [id, entry] of markers) {
+    if (active.has(id)) continue;
+    clearTimeout(entry.timeout);
+    entry.marker.remove();
+    markers.delete(id);
+  }
+
+  for (const [id, pulse] of active) {
+    const old = markers.get(id);
+    const [lng, lat] = pulse.lngLat;
+    if (old) {
+      const current = old.marker.getLngLat();
+      if (current.lng !== lng || current.lat !== lat) old.marker.setLngLat(pulse.lngLat);
+    }
+    if (old?.expiresAtMs === pulse.expiresAtMs) continue;
+
+    let marker = old?.marker;
+    if (old) clearTimeout(old.timeout);
+    if (!marker) {
+      const element = document.createElement("div");
+      element.className = "map-view__trail-pulse";
+      element.setAttribute("aria-hidden", "true");
+      element.dataset.publicationId = id;
+      marker = new mapboxgl.Marker({ element }).setLngLat(pulse.lngLat).addTo(map);
+    }
+    const timeout = setTimeout(() => {
+      markers.get(id)?.marker.remove();
+      markers.delete(id);
+    }, pulse.expiresAtMs - now);
+    markers.set(id, { marker, expiresAtMs: pulse.expiresAtMs, timeout });
+  }
+  worldTrailPulsesByMap.set(map, markers);
+}
 
 export function pickPickPopupAnchor(
   map: mapboxgl.Map,
@@ -133,13 +180,17 @@ export function createWaypointMarkerEl(order: number): HTMLDivElement {
   return el;
 }
 
-function buildActivityWorldPopupElement(text: string, kind: "pulse" | "heat"): HTMLElement {
+function buildActivityWorldPopupElement(
+  info: ActivityWorldPinInfo,
+  kind: "pulse" | "heat",
+  onJoin?: (trailId: string) => void,
+): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = `map-view__activity-popup map-view__activity-popup--${kind}`;
-  const lines = text.split("\n").filter((line) => line.length > 0);
+  const lines = info.label.split("\n").filter((line) => line.length > 0);
   const title = document.createElement("div");
   title.className = "map-view__activity-popup-title";
-  title.textContent = lines[0] ?? "Activity";
+  title.textContent = info.courseTitle || lines[0] || "지도 활동";
   wrap.appendChild(title);
   if (lines.length > 1) {
     const body = document.createElement("div");
@@ -147,40 +198,76 @@ function buildActivityWorldPopupElement(text: string, kind: "pulse" | "heat"): H
     body.textContent = lines.slice(1).join(" · ");
     wrap.appendChild(body);
   }
+  if (info.trails?.length) {
+    const list = document.createElement("ul");
+    list.className = "map-view__activity-popup-trails";
+    for (const trail of info.trails) {
+      const item = document.createElement("li");
+      const summary = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = trail.label;
+      summary.append(name);
+      if (trail.details) {
+        const details = document.createElement("div");
+        details.textContent = trail.details;
+        summary.append(details);
+      }
+      item.append(summary);
+      if (onJoin) {
+        const join = document.createElement("button");
+        join.type = "button";
+        join.textContent = "합류";
+        join.setAttribute("aria-label", `${trail.label} 합류`);
+        join.addEventListener("click", () => onJoin(trail.id));
+        item.append(join);
+      }
+      list.append(item);
+    }
+    wrap.append(list);
+  }
   return wrap;
 }
 
 export function tryOpenActivityWorldPinPopup(
   map: mapboxgl.Map,
   event: mapboxgl.MapMouseEvent,
-  getLabel: (publicationId: string, kind: "pulse" | "heat") => string | null,
+  getInfo: (publicationId: string, kind: "pulse" | "heat") => ActivityWorldPinInfo,
   popupRef: { current: mapboxgl.Popup | null },
-  pickAnchor: (map: mapboxgl.Map, event: mapboxgl.MapMouseEvent) => mapboxgl.Anchor,
+  pickAnchor: (map: mapboxgl.Map, event: mapboxgl.MapMouseEvent) => ReturnType<typeof pickPickPopupAnchor>,
+  onJoin?: (trailId: string, publicationId: string) => void,
 ): boolean {
   const layers = [ACTIVITY_PULSE_DOTS_LAYER, ACTIVITY_HEAT_DOTS_LAYER].filter((id) =>
     map.getLayer(id),
   );
-  if (!layers.length) return false;
-  const features = map.queryRenderedFeatures(event.point, { layers });
-  if (!features.length) return false;
-  const hit = features[0];
-  const publicationId = hit.properties?.publicationId;
-  if (typeof publicationId !== "string" || !publicationId.trim()) return false;
+  const hit = layers.length ? map.queryRenderedFeatures(event.point, { layers })[0] : undefined;
+  if (!hit) {
+    if (popupRef.current?.getElement()?.classList.contains("map-view__activity-popup-wrap")) {
+      popupRef.current.remove();
+    }
+    return false;
+  }
+  const publicationId = typeof hit.properties?.publicationId === "string" ? hit.properties.publicationId.trim() : "";
+  if (!publicationId) return false;
   const kind: "pulse" | "heat" = hit.layer?.id === ACTIVITY_HEAT_DOTS_LAYER ? "heat" : "pulse";
-  const label = getLabel(publicationId.trim(), kind);
-  if (!label) return false;
+  const info = getInfo(publicationId, kind);
 
   popupRef.current?.remove();
+  const anchor = pickAnchor(map, event);
   const popup = new mapboxgl.Popup({
-    closeOnClick: true,
+    // The pointer-up handler opens this before Mapbox receives the same gesture's click.
+    closeOnClick: false,
     className: "map-view__activity-popup-wrap",
     maxWidth: "min(16rem, calc(100vw - 1.5rem))",
-    anchor: pickAnchor(map, event),
-    offset: 12,
+    anchor,
+    offset: 18,
   })
     .setLngLat(event.lngLat)
-    .setDOMContent(buildActivityWorldPopupElement(label, kind))
+    .setDOMContent(buildActivityWorldPopupElement(info, kind, onJoin && ((id) => {
+      onJoin(id, publicationId);
+      popup.remove();
+    })))
     .addTo(map);
+  mountPickPopupViewportClamp(popup, map.getContainer(), anchor);
   popup.on("close", () => {
     if (popupRef.current === popup) popupRef.current = null;
   });

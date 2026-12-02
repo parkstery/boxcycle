@@ -15,12 +15,16 @@ import {
   resolveActivityWorldLodDebug,
   resolveActivityWorldRender,
   runActivityWorldLodP0Checks,
+  type ActivityWorldPinInfo,
+  type ActivityWorldTrailPulse,
 } from "../../lib/activity/activityWorldLod";
 import { runActivityWorldPollPolicyChecks } from "../../lib/activity/activityWorldPollPolicy";
-import { BASIC_SHARED_HUB_IDS } from "../../lib/route/repo/firestoreCourses";
+import { BASIC_SHARED_HUB_IDS, getBasicHubCoursePayload } from "../../lib/route/repo/firestoreCourses";
 import type { PublishedPublicCourseSummary } from "../../lib/route/repo/firestoreCourses";
 import type { TrailInstance } from "../../lib/trail/repo/firestoreTrailInstance";
 import { sanitizeTrailId, DEFAULT_TRAIL_ID } from "../../lib/trail/repo/firestoreTrail";
+import { formatTrailDisplayNumber } from "../../lib/trail/trailDisplayNumber";
+import { SPECTATOR_LIVE_RIDE_STALE_MS } from "../../lib/trail/trailLivePolicy";
 import { useActiveLiveRideTrailIds } from "../../hooks/useActiveLiveRideTrailIds";
 import { debugTrailLivePublicationRidesSubscriptionCount } from "../../lib/trail/repo/livePublicationRidesSubscriptionHub";
 import type { LineStringGeometry } from "../../lib/geo/geo";
@@ -77,8 +81,9 @@ export type UseAppMapOverlaysOpts = {
 export type AppMapOverlaysResult = {
   activityWorldRaw: ReturnType<typeof resolveWorldMapOverlay>;
   activityWorldRender: ReturnType<typeof resolveActivityWorldRender>;
+  activityWorldTrailPulses: readonly ActivityWorldTrailPulse[];
   activityWorldLodDebug: ReturnType<typeof resolveActivityWorldLodDebug>;
-  getActivityWorldPinLabel: (publicationId: string, kind: "pulse" | "heat") => string | null;
+  getActivityWorldPinInfo: (publicationId: string, kind: "pulse" | "heat") => ActivityWorldPinInfo;
   trailSpectatorDots: ReturnType<typeof useTrailLivePublicationRideSpectatorOverlay>["spectatorDots"];
   trailSpectatorRoutes: ReturnType<typeof useTrailLivePublicationRideSpectatorOverlay>["spectatorRouteGeometries"];
   /** 현재 라이브 중인 peer publication — 이탈(완주) 감지용 */
@@ -459,21 +464,66 @@ export function useAppMapOverlays(opts: UseAppMapOverlaysOpts): AppMapOverlaysRe
     [mapLodZoom, activityWorldRaw, activityWorldRender],
   );
 
-  const getActivityWorldPinLabel = useCallback(
-    (publicationId: string, kind: "pulse" | "heat") => {
+  const liveTrailsByPublication = useMemo(() => {
+    const byPublication = new Map<string, { trail: TrailInstance; expiresAtMs: number }[]>();
+    if (!worldLivePublicationRideEligible || !pageVisible) return byPublication;
+    for (const trail of openTrails) {
+      const publicationId = trail.publicationId?.trim();
+      const lastRideAt = livePublicationRideOverlay.latestLiveRideAtByTrail.get(trail.id);
+      if (!publicationId || lastRideAt == null || trail.id === DEFAULT_TRAIL_ID ||
+          trail.status !== "open" || trail.visibility !== "open") continue;
+      const entry = { trail, expiresAtMs: lastRideAt + SPECTATOR_LIVE_RIDE_STALE_MS };
+      const group = byPublication.get(publicationId);
+      if (group) group.push(entry);
+      else byPublication.set(publicationId, [entry]);
+    }
+    return byPublication;
+  }, [openTrails, livePublicationRideOverlay.latestLiveRideAtByTrail, worldLivePublicationRideEligible, pageVisible]);
+
+  const activityWorldTrailPulses = useMemo(() => {
+    const pulses = new Map<string, ActivityWorldTrailPulse>();
+    for (const dot of [...activityWorldRaw.pulseDots, ...activityWorldRaw.heatDots]) {
+      const trails = liveTrailsByPublication.get(dot.publicationId);
+      if (!trails || pulses.has(dot.publicationId)) continue;
+      const expiresAtMs = Math.max(...trails.map((trail) => trail.expiresAtMs));
+      pulses.set(dot.publicationId, { publicationId: dot.publicationId, lngLat: dot.lngLat, expiresAtMs });
+    }
+    return [...pulses.values()];
+  }, [activityWorldRaw.pulseDots, activityWorldRaw.heatDots, liveTrailsByPublication]);
+
+  const getActivityWorldPinInfo = useCallback(
+    (publicationId: string, kind: "pulse" | "heat"): ActivityWorldPinInfo => {
       const id = publicationId.trim();
+      let presenceLabel: string | null = null;
       if (publicationPresenceWorldMapEnabled && id) {
-        const presenceLabel = formatPublicationPresencePinPopup(
+        presenceLabel = formatPublicationPresencePinPopup(
           publicationOverlay.presenceByPublicationId.get(id),
           kind,
         );
-        if (presenceLabel) return presenceLabel;
       }
       const row =
         id && id === trackedPublicationId?.trim()
           ? courseActivity
           : catalogOverlay.activityByPublicationId.get(id) ?? null;
-      return formatActivityWorldPinPopup(row, kind);
+      const label = presenceLabel ?? formatActivityWorldPinPopup(row, kind);
+      const now = Date.now();
+      const trails = (liveTrailsByPublication.get(id) ?? [])
+        .filter(({ expiresAtMs }) => expiresAtMs > now)
+        .map(({ trail }) => ({
+        id: trail.id,
+        label: `Trail ${formatTrailDisplayNumber(trail.displayNumber)}`,
+        details: [
+          trail.regionLabel?.trim(),
+          trail.distanceKm != null ? `${trail.distanceKm.toFixed(1)} km` : null,
+          trail.liveRiderCount ? `목록 인원 ${trail.liveRiderCount}명` : null,
+        ].filter(Boolean).join(" · "),
+      }));
+      const courseTitle = BASIC_SHARED_HUB_IDS.includes(id)
+        ? getBasicHubCoursePayload(id).title
+        : publishedPublicCourses.find((course) => course.id === id || course.publicationId === id)?.title;
+      if (trails.length) return { label: "라이브 경로\n공개 Trail 주행 중", courseTitle, trails };
+      if (kind === "heat") return { label };
+      return { label: "최근 활동\n현재 확인된 주행 Trail이 없습니다.", courseTitle };
     },
     [
       publicationPresenceWorldMapEnabled,
@@ -481,6 +531,8 @@ export function useAppMapOverlays(opts: UseAppMapOverlaysOpts): AppMapOverlaysRe
       trackedPublicationId,
       courseActivity,
       catalogOverlay.activityByPublicationId,
+      publishedPublicCourses,
+      liveTrailsByPublication,
     ],
   );
 
@@ -641,8 +693,9 @@ export function useAppMapOverlays(opts: UseAppMapOverlaysOpts): AppMapOverlaysRe
   return {
     activityWorldRaw,
     activityWorldRender,
+    activityWorldTrailPulses,
     activityWorldLodDebug,
-    getActivityWorldPinLabel,
+    getActivityWorldPinInfo,
     trailSpectatorDots: mapTrailSpectatorDots,
     trailSpectatorRoutes: mapTrailSpectatorRoutes,
     trailLivePublicationIds,

@@ -62,6 +62,10 @@ const EMPTY_LIVE_OVERLAY: RouteActivityMapOverlay = {
   pulseDots: [],
   heatDots: [],
 };
+const EMPTY_LIVE_SNAPSHOT = {
+  rows: [] as TrailLivePublicationRideRow[],
+  latestLiveRideAtByTrail: new Map<string, number | null>() as ReadonlyMap<string, number | null>,
+};
 
 /**
  * `livePublicationRides` → Activity World **pulse line only** (per-user dot 은 global livePresence).
@@ -77,11 +81,12 @@ export function useWorldLivePublicationRideMapOverlay(opts: {
 }): RouteActivityMapOverlay & {
   livePublicationCount: number;
   liveRideRowCount: number;
+  latestLiveRideAtByTrail: ReadonlyMap<string, number | null>;
   trailheadSpectatorDots: TrailSpectatorDot[];
   trailheadSpectatorRoutes: LineStringGeometry[];
 } {
   const { enabled, mapZoom, myUid, excludePublicationId, trailIds } = opts;
-  const [rows, setRows] = useState<TrailLivePublicationRideRow[]>([]);
+  const [{ rows, latestLiveRideAtByTrail }, setSnapshot] = useState(EMPTY_LIVE_SNAPSHOT);
   const [geomEpoch, setGeomEpoch] = useState(0);
   const [spectatorTickMs, setSpectatorTickMs] = useState(() => Date.now());
   const geomByPublicationRef = useRef<Map<string, PublicationGeomState>>(new Map());
@@ -97,7 +102,7 @@ export function useWorldLivePublicationRideMapOverlay(opts: {
 
   useEffect(() => {
     if (!enabled || !trailIdsKey) {
-      startTransition(() => setRows([]));
+      startTransition(() => setSnapshot(EMPTY_LIVE_SNAPSHOT));
       geomByPublicationRef.current.clear();
       setGeomEpoch((n) => n + 1);
       return;
@@ -105,8 +110,10 @@ export function useWorldLivePublicationRideMapOverlay(opts: {
 
     const trailIdList = trailIdsKey.split(",").filter(Boolean);
     const rowMaps = trailIdList.map(() => new Map<string, TrailLivePublicationRideRow>());
+    const latestByTrail = new Map<string, number | null>();
     const emit = () => {
-      startTransition(() => setRows(mergeLiveRows(rowMaps)));
+      const snapshot = { rows: mergeLiveRows(rowMaps), latestLiveRideAtByTrail: new Map(latestByTrail) };
+      startTransition(() => setSnapshot(snapshot));
     };
 
     const releases = trailIdList.map((tid, index) =>
@@ -115,10 +122,15 @@ export function useWorldLivePublicationRideMapOverlay(opts: {
         (next) => {
           const map = rowMaps[index]!;
           map.clear();
+          let latest: number | null = null;
           for (const row of next) {
             if (!isTrailLivePublicationRideRowFresh(row)) continue;
             map.set(row.uid, row);
+            if (row.ridePhase === "live" && row.lastSeenAtMs != null) {
+              latest = Math.max(latest ?? 0, row.lastSeenAtMs);
+            }
           }
+          latestByTrail.set(tid, latest);
           emit();
         },
         (err) => {
@@ -263,6 +275,7 @@ export function useWorldLivePublicationRideMapOverlay(opts: {
     ...overlay,
     livePublicationCount: aggregates.length,
     liveRideRowCount: rows.length,
+    latestLiveRideAtByTrail,
     trailheadSpectatorDots: trailheadSpectator.trailheadSpectatorDots,
     trailheadSpectatorRoutes: trailheadSpectator.trailheadSpectatorRoutes,
   };

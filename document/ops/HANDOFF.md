@@ -9,7 +9,9 @@
 
 ## 진행 중
 
-주간 순위(Codex): 주간 순위 탭·주행 거리 왼쪽 라벨(한 글자 들여쓰기). 순위 E2E8·주행1·빌드 PASS, 툴바 버튼 수 12 실패. 로컬.
+지도(Codex): 실주행 확인 점만 펄스·합류. 추가 조회 없음. E2E2·빌드 PASS. 로컬.
+
+주간 순위 7e5dfa1c: 탭·주행 거리 한 글자 들여쓰기. 순위8·주행1·빌드 PASS, 툴바 12 실패. 미배포.
 
 3단계(Codex): 공개 Trail 40명·만석 시 같은 코스 직접 선택 구현. 38+6→2 승인, 좌석 재사용, E2E4·Functions307 PASS.
 운영 배포·대조 완료(Codex): 함수 5개·Hosting·Firestore·양쪽 RTDB Rules, 전환 시 리스 0.
@@ -19,7 +21,7 @@
 
 다인 비용 1단계(Codex): 밀집 Trail RTDB 16명 제한 77940777 운영 반영. 하향 20인 −18.3%·50인 −67.3%, 단위3·replay25·실앱 밀집 전체 주행1·빌드 통과. 기존 idle 추가 3프레임 실패, 실폰 전. [기록](20261119-firestore-read-audit/10-multi-rider-relay-design.md).
 
-다인 비용 조사(Codex·MiniMax): 데모 RTDB 10·20·50명 전체→타인4명 구독 하향 −59·80·92%. [설계·재현](20261119-firestore-read-audit/10-multi-rider-relay-design.md). 우선 후보는 구독 범위 제한. 제품·운영 변경 없음.
+RTDB 데모(Codex·MiniMax): 10·20·50명→타인4명 구독 하향 −59·80·92%. [설계·재현](20261119-firestore-read-audit/10-multi-rider-relay-design.md).
 
 
 비용분석(MiniMax Code): 11월 ₩394 완전 재현(6job→8job·184 count·무료 93 초과분 91). 스케줄 8종 필수성 판정. [문서](../reference/operations/261202-Firebase-비용-분석-Cloud-Scheduler와-스케줄-필수성.md). 코드·배포 없음.

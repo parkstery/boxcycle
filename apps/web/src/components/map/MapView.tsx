@@ -15,6 +15,8 @@ import {
   lngLatBoundsToViewport,
   viewportSpanKm,
   type ActivityWorldRawOverlay,
+  type ActivityWorldPinInfo,
+  type ActivityWorldTrailPulse,
   type MapViewportBounds,
 } from "../../lib/activity/activityWorldLod";
 import {
@@ -217,6 +219,7 @@ import {
   tryOpenActivityWorldPinPopup,
   type PickPopupAutoRouteUi,
 } from "./mapPopupElements";
+import { syncWorldTrailPulses } from "./mapMarkerElements";
 import {
   attachMapRoutePickGesture,
   type MapRoutePickCommit,
@@ -377,8 +380,10 @@ export type MapViewProps = {
   globalPresenceDots?: GlobalLivePresenceDot[] | null;
   /** Activity World loader 출력 — MapView 가 map zoom 으로 LINE/DOT 적용 */
   activityWorldRaw?: ActivityWorldRawOverlay | null;
+  activityWorldTrailPulses?: readonly ActivityWorldTrailPulse[];
   /** Activity World 점 탭 시 팝업 문구 (없으면 기본 pick 팝업) */
-  getActivityWorldPinLabel?: ((publicationId: string, kind: "pulse" | "heat") => string | null) | null;
+  getActivityWorldPinInfo?: ((publicationId: string, kind: "pulse" | "heat") => ActivityWorldPinInfo) | null;
+  onJoinActivityWorldTrail?: (trailId: string, publicationId: string) => void;
   /** 맵 이동·줌 완료 시 뷰포트(span km 포함) */
   onMapViewport?: (viewport: MapViewportBounds, spanKm: number) => void;
   /**
@@ -540,7 +545,9 @@ export function MapView({
   trailSpectatorRoutes = null,
   globalPresenceDots = null,
   activityWorldRaw = null,
-  getActivityWorldPinLabel = null,
+  activityWorldTrailPulses,
+  getActivityWorldPinInfo = null,
+  onJoinActivityWorldTrail,
   onMapViewport,
   onMapLodViewport,
   rideFollowCameraNonce = 0,
@@ -732,7 +739,8 @@ export function MapView({
   const onMapLodViewportRef = useRef(onMapLodViewport);
   const conquestDisplayModeRef = useRef(conquestDisplayMode);
   conquestDisplayModeRef.current = conquestDisplayMode;
-  const getActivityWorldPinLabelRef = useRef(getActivityWorldPinLabel);
+  const getActivityWorldPinInfoRef = useRef(getActivityWorldPinInfo);
+  const onJoinActivityWorldTrailRef = useRef(onJoinActivityWorldTrail);
   const prevLiveRef = useRef<LngLat | null>(null);
   /** 지명 검색 flyTo 직후 `liveLngLat` 추적 jumpTo 가 카메라를 되돌리는 것을 막는다 */
   const suppressCameraFollowUntilRef = useRef(0);
@@ -989,7 +997,8 @@ export function MapView({
   useAssignRef(onMapViewportRef, onMapViewport);
   useAssignRef(onMapLodViewportRef, onMapLodViewport);
 
-  useAssignRef(getActivityWorldPinLabelRef, getActivityWorldPinLabel);
+  useAssignRef(getActivityWorldPinInfoRef, getActivityWorldPinInfo);
+  useAssignRef(onJoinActivityWorldTrailRef, onJoinActivityWorldTrail);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1790,15 +1799,21 @@ export function MapView({
       onDirectionShortTap: (commit) => runDirectionMapPick(commit.lngLat),
       onStartShortTap: (commit) => runStartMapPick(commit.lngLat),
       onActivityPinShortTap: (commit) => {
-        const pinLabel = getActivityWorldPinLabelRef.current;
-        if (!pinLabel) return false;
+        const pinInfo = getActivityWorldPinInfoRef.current;
+        if (!pinInfo) return false;
         const event = mapMouseEventFromPickCommit(commit);
         return tryOpenActivityWorldPinPopup(
           map,
           event,
-          pinLabel,
+          pinInfo,
           popupRef,
           pickPickPopupAnchor,
+          onJoinActivityWorldTrailRef.current && ((id, publicationId) => {
+            const latest = getActivityWorldPinInfoRef.current?.(publicationId, "pulse");
+            if (latest?.trails?.some((trail) => trail.id === id)) {
+              onJoinActivityWorldTrailRef.current?.(id, publicationId);
+            }
+          }),
         );
       },
       onShortTapNoPick: showRoutePickHint,
@@ -1840,6 +1855,7 @@ export function MapView({
       if (lodRaf) cancelAnimationFrame(lodRaf);
       window.removeEventListener("resize", onResize);
       clearPinMarkersRef.current();
+      syncWorldTrailPulses(map, []);
       clearAutoRouteClickDebugMarkerOnMap(autoRouteClickDebugMarkerRef);
       liveMarkerRef.current?.remove();
       glbLiveNametagMarkerRef.current?.remove();
@@ -3259,6 +3275,11 @@ export function MapView({
   const hasActivityDots =
     (activityWorldRaw?.pulseDots.length ?? 0) > 0 ||
     (activityWorldRaw?.heatDots.length ?? 0) > 0;
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && mapLoaded) syncWorldTrailPulses(map, activityWorldTrailPulses ?? []);
+  }, [mapLoaded, activityWorldTrailPulses]);
 
   /** style.reload 후 dot layer 유실 시 주기적 재동기화 */
   useEffect(() => {

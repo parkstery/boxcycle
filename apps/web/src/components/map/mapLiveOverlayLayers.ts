@@ -170,7 +170,7 @@ function isValidActivityDotLngLat(lngLat: LngLat): boolean {
   );
 }
 
-/** 운영 World dot — publication aggregate(trail당 1개). 단일 source + 단일 circle layer, 고정 red. */
+/** 활동 집계에서 나온 코스별 점. 실제 주행 펄스는 별도 DOM 마커가 맡는다. */
 function ensureWorldRedDotLayer(map: mapboxgl.Map): boolean {
   if (!map.getSource(ACTIVITY_PULSE_DOTS_SRC)) {
     try {

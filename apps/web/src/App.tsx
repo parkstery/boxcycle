@@ -1136,7 +1136,8 @@ export default function App() {
 
   const {
     activityWorldRaw,
-    getActivityWorldPinLabel,
+    activityWorldTrailPulses,
+    getActivityWorldPinInfo,
     trailSpectatorDots: spectatorDots,
     trailSpectatorRoutes: spectatorRouteGeometries,
     trailLivePublicationIds,
@@ -3401,7 +3402,11 @@ export default function App() {
               trailSpectatorRoutes: spectatorRouteGeometries,
               globalPresenceDots: debugGlobalPresenceOnMap ? globalPresenceDots : null,
               activityWorldRaw,
-              getActivityWorldPinLabel,
+              activityWorldTrailPulses,
+              getActivityWorldPinInfo,
+              onJoinActivityWorldTrail: rideStatus === "idle" && !trailStartBusy
+                ? (id, publicationId) => joinTrailAndCloseMenu(id, publicationId, publicationId)
+                : undefined,
               rideFollowCameraNonce,
               distanceTargetCircle: circleGeometry,
                   userMileageTotalMeters: userTier.mileageTotalMeters,
