@@ -23,6 +23,7 @@ type ReceiveScopeOptions = {
   subscribeRider: (uid: string, onRow: (row: RtdbTrailMotionRow | null) => void) => Stop;
   onRows: PushRows;
   onError: (error: Error) => void;
+  onTargetsChange?: (uids: readonly string[] | null, activePeerCount: number) => void;
 };
 
 export function createTrailMotionReceiveScope(options: ReceiveScopeOptions) {
@@ -33,6 +34,14 @@ export function createTrailMotionReceiveScope(options: ReceiveScopeOptions) {
   const riders = new Map<string, { stop?: Stop }>();
   const motion = new Map<string, RtdbTrailMotionRow>();
   const emit = () => options.onRows([...motion.values()].sort((a, b) => a.uid.localeCompare(b.uid)));
+  let lastTargetKey: string | null = null;
+
+  function publishTargets(uids: readonly string[] | null, activePeerCount = 0) {
+    const key = uids === null ? null : JSON.stringify([uids, activePeerCount]);
+    if (lastTargetKey === key) return;
+    lastTargetKey = key;
+    options.onTargetsChange?.(uids, activePeerCount);
+  }
 
   function openFull() {
     if (mode === "full") return;
@@ -50,6 +59,7 @@ export function createTrailMotionReceiveScope(options: ReceiveScopeOptions) {
       motion.clear();
       options.onError(error);
     });
+    publishTargets(null);
   }
 
   return {
@@ -113,6 +123,7 @@ export function createTrailMotionReceiveScope(options: ReceiveScopeOptions) {
           emit();
         });
       }
+      publishTargets([...target].sort(), active.length);
     },
     stop() {
       stopped = true;

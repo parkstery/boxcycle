@@ -9,6 +9,18 @@
 
 ## 진행 중
 
+3단계(Codex): 40석 데모 동시 6건→승인2·만석4, 재시도·만료 회수 PASS. 공개 Trail 정원·만석 동선 Chief 결정 대기. 제품 미변경.
+
+다인 비용 2단계 관전 42069fe3 커밋. 데모2·관전5·주행1 PASS. 운영 IAM·과금 미확인.
+라이더(Codex): 밀집 Trail Firestore 전체→16+요약. 단위14·replay25·빌드·실앱1 통과. RTDB 수신 단절 시 개별 원본 유지 확인. 라이더 미커밋, 전체 미배포.
+
+다인 비용 1단계(Codex): 밀집 Trail RTDB 16명 제한 77940777 커밋(pre-commit ESLint 통과). 하향 20인 −18.3%·50인 −67.3%, 단위3·replay25·실앱 밀집 전체 주행1·빌드 통과. 기존 idle 추가 3프레임 실패, 실폰·배포 전. 다음 2단계 Firestore 요약과 상시 백업 복구 검증. [기록](20261119-firestore-read-audit/10-multi-rider-relay-design.md).
+
+다인 비용 조사(Codex·MiniMax): 데모 RTDB 10·20·50명 전체→타인4명 구독 하향 −59·80·92%. [설계·재현](20261119-firestore-read-audit/10-multi-rider-relay-design.md). 우선 후보는 구독 범위 제한. 제품·운영 변경 없음.
+
+
+비용분석(MiniMax Code): 11월 ₩394 완전 재현(6job→8job·184 count·무료 93 초과분 91). 스케줄 8종 필수성 판정. [문서](../reference/operations/261202-Firebase-비용-분석-Cloud-Scheduler와-스케줄-필수성.md). 코드·배포 없음.
+
 배포(Codex): 871eb292·e0e7e36f·d9b2ae1f push, Functions 3개·Hosting 완료. SHA 일치·미인증 401.
 
 접속 지연: 인증 대기, 미계측.
@@ -43,18 +55,7 @@ TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·�
 
 표고터치: [기록](20261111-rider15-app-integration/20261129-elevation-touch.md). 표고탭 숨긴 레일 터치 차단. map264/0·build·lint PASS. 실폰·배포 전.
 
-**11-29 자원정책 첫 구현(Codex)**: Chief 측정선행금지·제안순실행지시. 표시30공통(60쿼리무시)·비주행예약취소/시작준비보존→UI좌표200ms→presence중복조회차단. [기록](20261111-rider15-app-integration/20261129-device-resource-strategy.md#실행-결과--11-29-codex). quick1799/0·build·의존방향·실앱E2E1 PASS. 전체화면60초실측/실폰미실행. UI/센서/저장/동기화보존·미커밋/미배포.
-
-**11-29 LAN 주행 종료 복구·공용지침(Codex)**: 종료눌러도계속주행 제보·pause FPS0확인. LAN HTTP에서 crypto.randomUUID미제공 확인→종료기록예외→idle미도달 수정(rideRecordId신규·종료/인터벌2훅·App재시도가드). UI유지. [기록](20261111-rider15-app-integration/20261129-end-record-and-shared-guidance.md). 전용3·실앱E2E1(3·2·1/카메라/pause/resume/종료/결과)·quick1793/0·build PASS. LAN하나·임의UI변경금지·전체주행흐름검증 공용지침 반영. 종료재시도→실폰확인 남음. 커밋/푸시/배포없음.
-
-11-29 시작/카메라복구는 [기록](20261111-rider15-app-integration/20261129-start-staging-regression.md): staging내부paused오판수정·E2E1·quick1790/0. 기존「pause완료」판정의시작검증누락/초기E2E실패보존. App은이후종료가드수정됨.
-동행 툭툭 원인 미확정. 6인 저FPS, 재생25/0·공백2 FAIL.
-
-**11-29 LAN 인증(Codex)**: 192.168.219.107 승인·재조회·설정API200 PASS. 기존5000으로 로그인 재시도. [기록](20261111-rider15-app-integration/20261129-thermal-display.md#lan-인증-후속).
-
-11-29 발열1·2·3 기본 구현/검증은 [기록](20261111-rider15-app-integration/20261129-thermal-display.md). 모바일30fps·비가시중지·재그리기억제·화면LOD, quick1786/0·peer25·WebGL검증. 후속은 위시작/종료회귀기록우선. 운영미배포·기존two-view변경보존.
-
-11-29 자리배정 릴리스 [기록](20261111-rider15-app-integration/20261129-rider-seat-release.md).
+**11-29 자원정책·LAN종료복구·LAN인증·발열·자리배정·시작카메라복구 원문**: [12-02 보존 기록](20261202-handoff-background.md).
 
 11-28~27 원문 [11-29 보존 기록](20261129-handoff-background.md), 이전 [11-27 보존 기록](20261127-handoff-background.md).
 
@@ -63,6 +64,7 @@ TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·�
 1. 지형OFF 1~6단계 배포(11-26)·[3D View 보고서](20261119-camera-terrain-follow/20261126-3d-view-report.md). 남은 것: 실폰(7단계)·Mapbox 토큰 주소 제한.
 2. 중계 보드/장애 복구와 반응형·적응형 정책은 후속. Guest 감사는 매일 유지로 확정, 상시 Firestore 백업 유지.
 3. 인터벌·이정표 실폰/실센서 확인, 반복 렌더링 스택 확보. 거리 안내·센서/RPM·관전 UID 수정은 로컬 커밋·미배포.
+4. 12-02 비용 재검토(Codex). Scheduler 운영 8개, 31일 약 ₩672 유지 권장. 11월 PT Monitoring RTDB 송신 219MB·Firestore read 52.1만/write 7.1만. 기존 1,000명 모형 서울 단가·라이더 시간·전송 구조 정정. 후속 우선순위는 1·3·10명 RTDB 송신량과 Trail별 동행 라이더 시간 계측. 운영 쓰기·배포 없음.
 
 ## Chief 결정 대기
 

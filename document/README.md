@@ -64,6 +64,7 @@
 | 문서 | 역할 | 문서 상태 |
 |---|---|---|
 | [Firebase 비용 체크리스트](reference/operations/260523-Firebase-비용-운영-체크리스트.md) | 반복 비용 관측·대응 절차 | 검토됨·운영 문서 |
+| [Cloud Scheduler 비용 분석·스케줄 필수성](reference/operations/261202-Firebase-비용-분석-Cloud-Scheduler와-스케줄-필수성.md) | 11월 ₩394 재현·스케줄 8종 필수성·100/1,000명 비용 모형 | 검토됨·기록 |
 | [수퍼바이저 교대 플레이북](reference/operations/261023-RTW-수퍼바이저-교대-플레이북.md) | Claude Code·Codex 수퍼바이저 교대·인수인계·감리 명령·배포·환경 함정 | 채택 |
 | [에이전트 상세 작업 규칙](reference/operations/261027-RTW-에이전트-상세-작업-규칙.md) | 작업 종류별 운영·문서 규칙과 문서 경로 | 채택 |
 | [개발 에이전트 협업·감리](reference/operations/261009-RTW-개발에이전트-협업-감리.md) | 실행자 교대·모바일 검수·파일 인계 계약 | 채택 |

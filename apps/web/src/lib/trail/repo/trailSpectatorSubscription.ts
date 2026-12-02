@@ -9,10 +9,11 @@ import { acquireTrailLivePublicationRidesSubscription } from "./livePublicationR
 import { isTrailLivePublicationRideRowFresh } from "./firestoreTrailLivePublicationRides";
 
 const MIN_RIDERS = 16;
-const SNAPSHOT_MAX_AGE_MS = 24_000;
+export const SNAPSHOT_MAX_AGE_MS = 24_000;
 type Rows = TrailLivePublicationRideRow[];
 type Publish = (rows: Rows) => void;
-type Board = { generatedAtMs: number; rows: Rows };
+export type TrailSpectatorBoard = { generatedAtMs: number; rows: Rows };
+type Board = TrailSpectatorBoard;
 type Stop = () => void;
 type Listener = { stop?: Stop };
 
@@ -89,8 +90,7 @@ export function subscribeSpectatorRows(options: {
       if (!opening.stop && rows.length === 0) return;
       options.onRows(rows);
       if (rows.filter(isTrailLivePublicationRideRowFresh).length >= MIN_RIDERS) openBoard();
-      // An empty synchronous cache entry is followed by the real snapshot.
-      // Keep any board listener alive so it can recover after a delayed refresh.
+      else closeBoard();
     });
     if (raw !== opening) opening.stop();
   }
@@ -102,6 +102,34 @@ export function subscribeSpectatorRows(options: {
   };
 }
 
+const boardHub = createTrailSubscriptionHub<Board, FirestoreError>({
+  sanitizeTrailId,
+  noteUnderlyingDelivery: () => {},
+  defaultSubscribe: (trailId, publish, fail) => trackUnderlyingReadSubscription(
+    "trailSpectatorSnapshot",
+    onSnapshot(
+      doc(getFirebaseFirestore(), TRAILS_COLLECTION, trailId, "trailSpectatorSnapshots", "current"),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (snapshot.metadata.fromCache) return;
+        const board = decodeTrailSpectatorSnapshot(snapshot.data(), Date.now());
+        publish(board ? [board] : []);
+      },
+      fail,
+    ),
+  ),
+});
+
+export function acquireTrailSpectatorBoard(
+  trailId: string,
+  onBoard: (board: Board | null) => void,
+  onError: () => void,
+): Stop {
+  return boardHub.acquire(trailId, ([board]) => {
+    onBoard(board && Date.now() - board.generatedAtMs < SNAPSHOT_MAX_AGE_MS ? board : null);
+  }, onError);
+}
+
 const hub = createTrailSubscriptionHub<TrailLivePublicationRideRow, FirestoreError>({
   sanitizeTrailId: (key) => key,
   noteUnderlyingDelivery: () => {},
@@ -111,17 +139,7 @@ const hub = createTrailSubscriptionHub<TrailLivePublicationRideRow, FirestoreErr
       viewerUid,
       onRows,
       subscribeRaw: (publish) => acquireTrailLivePublicationRidesSubscription(trailId, publish, onError, viewerUid),
-      subscribeBoard: (publish, fail) => trackUnderlyingReadSubscription(
-        "trailSpectatorSnapshot",
-        onSnapshot(
-          doc(getFirebaseFirestore(), TRAILS_COLLECTION, trailId, "trailSpectatorSnapshots", "current"),
-          { includeMetadataChanges: true },
-          (snapshot) => {
-            if (!snapshot.metadata.fromCache) publish(decodeTrailSpectatorSnapshot(snapshot.data(), Date.now()));
-          },
-          fail,
-        ),
-      ),
+      subscribeBoard: (publish, fail) => acquireTrailSpectatorBoard(trailId, publish, fail),
     });
   },
 });

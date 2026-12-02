@@ -13,7 +13,7 @@ import {
   isTrailLivePublicationRideRowPeerVisible,
   type TrailLivePublicationRideRow,
 } from "../lib/trail/repo/firestoreTrailLivePublicationRides";
-import { acquireTrailLivePublicationRidesSubscription } from "../lib/trail/repo/livePublicationRidesSubscriptionHub";
+import { acquireTrailRiderBackupSubscription, MIN_RIDER_BACKUP_PEERS } from "../lib/trail/repo/trailRiderBackupSubscription";
 import { acquireTrailMotionSubscription } from "../lib/peerMotion/repo/rtdbMotionSubscriptionHub";
 import { isFirebaseDatabaseConfigured } from "../lib/firebase/app";
 import { DEFAULT_TRAIL_ID, sanitizeTrailId } from "../lib/trail/repo/firestoreTrail";
@@ -131,6 +131,7 @@ export function PublicationSharedPresence({
   const routeLenMRef = useRef(routeLenM);
   const liveRideRowsRef = useRef(liveRideRows);
   const motionRosterRef = useRef<TrailLivePublicationRideRow[] | null>(null);
+  const setBackupTargetsRef = useRef<((uids: readonly string[] | null) => void) | null>(null);
   const refreshMotionScopeRef = useRef<(() => void) | null>(null);
   const motionRowsRef = useRef(motionRows);
   const sessionRowsRef = useRef(rows);
@@ -256,8 +257,11 @@ export function PublicationSharedPresence({
     }
 
     let cancelled = false;
-    const release = acquireTrailLivePublicationRidesSubscription(
+    liveRideRowsRef.current = [];
+    startTransition(() => setLiveRideRows([]));
+    const backup = acquireTrailRiderBackupSubscription(
       tid,
+      user.uid,
       (next) => {
         if (cancelled) return;
         liveRideRowsRef.current = next;
@@ -280,15 +284,16 @@ export function PublicationSharedPresence({
         motionRosterRef.current = null;
         refreshMotionScopeRef.current?.();
       },
-      user.uid,
     );
+    setBackupTargetsRef.current = backup.setTargets;
 
     return () => {
       cancelled = true;
       liveRideRowsRef.current = [];
       motionRosterRef.current = null;
       publishOtherLiveRiderCount(0);
-      release();
+      setBackupTargetsRef.current = null;
+      backup.stop();
     };
   }, [pageVisible, trailId, user.uid]);
 
@@ -323,6 +328,7 @@ export function PublicationSharedPresence({
       publicationId: publicationId.trim(),
       subscribeTrail: (onRows, onError) => acquireTrailMotionSubscription(tid, onRows, onError),
       subscribeRider: (uid, onRow) => subscribeTrailRiderMotion(tid, uid, onRow),
+      onTargetsChange: (uids, count) => setBackupTargetsRef.current?.(count >= MIN_RIDER_BACKUP_PEERS ? uids : null),
       onRows: (next) => {
         if (cancelled) return;
         const pid = publicationIdRef.current.trim();
@@ -406,6 +412,7 @@ export function PublicationSharedPresence({
       window.clearTimeout(fallback);
       window.clearInterval(refreshTimer);
       scope.stop();
+      setBackupTargetsRef.current?.(null);
     };
   }, [pageVisible, trailId, publicationId, user.uid]);
 

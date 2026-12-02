@@ -44,6 +44,32 @@ Set-Location "C:\20.HDev\boxcycle\apps\web"; node --test "C:\20.HDev\boxcycle\ap
 Set-Location "C:\20.HDev\boxcycle"; npm --prefix "C:\20.HDev\boxcycle\functions" run build; if ($LASTEXITCODE -eq 0) { firebase emulators:exec --only "auth,firestore,functions" --project demo-trail-spectator --config "C:\20.HDev\boxcycle\firebase.json" 'node --test "C:\20.HDev\boxcycle\functions\lib\trailSpectatorSnapshot.emulator.test.js"' }
 ```
 
+### 2단계 라이더 백업 범위
+
+- 2단계 관전·세계 지도 요약은 `42069fe3`으로 커밋했다. 라이더용 후속은 본인 외 신선한 동행 24명 이상일 때 같은 요약 문서를 공유한다. 큰 그룹에서만 전환하도록 한 값으로, RTDB 16명 주행 전송 상한과 별개다.
+- 근거리 원본은 RTDB 수신 대상과 동일한 UID의 Firestore 문서를 개별 구독한다. 전 대상의 첫 서버 응답까지 전체 원본을 열어 두고, 대상 교체 때는 이전 개별 백업을 새 대상이 준비될 때까지 보존한다. 안정 시 최대 16개, 교체 대기 중 이전·다음 집합 합계 최대 32개다. 원본 삭제를 받으면 과거 요약 행으로 되살리지 않는다.
+- 요약 만료·축소, 개별 오류, 대상 교체 2.5초 초과 시 전체 원본을 다시 연다. RTDB 수신 단절만으로 Firestore 구독을 새로 열 필요가 없다. Firestore 문서 기록 정책과 동행 보간·외삽은 그대로 사용한다.
+- 50인·라이더만·정상 원본 12초 조건에서 시간당 라이더 백업 문서 읽기 735,000건이 대상 16명 240,000건 + 요약 전달 22,500건 + 서버 스캔·검사 23,400건으로 약 285,900건(약 61% 감소)이 된다. 초기 동기화·대상 교체·보드 폴백·관전·목록 확인 및 Cloud Tasks 등의 요금은 제외한 모형이다. 운영 권한·실청구·실기기 전환은 별도 확인해야 한다.
+
+**라이더 검증 12-02 (Codex, MiniMax 진단 경로 정리).** 구독 단위 14/14, replay 25, 간격 11·소스 전환 7·잔차 10, lint·의존 방향·웹 빌드 통과. 실앱 격리 E2E 1/1 (43초). 30명 조건에서 Firestore 전체 1→개별 16+요약 1 전환, 수신 브라우저 RTDB 단절 뒤 원격 RTDB 행 유지와 최신 Firestore 원본 42.25m ingest, 전체 구독 0 유지, 재접속과 전체 폴백을 확인했다. 시작 3·2·1→running→카메라3→FPS 정지→재개→종료 및 개별·요약 해지까지 통과. 첫 E2E에서 인원 감소 뒤 관전 요약이 남아 종료 조건 추가. 두 번째 E2E에서 별도의 idle 세계 지도 원본 구독까지 0으로 가정한 단언이 실패하여 라이더 개별·요약 해지를 별도로 검사했다. 라이더 변경 미커밋·미푸시·미배포, 실폰 및 운영 청구 미확인.
+
+```powershell
+Set-Location "C:\20.HDev\boxcycle\apps\web"; node --test "C:\20.HDev\boxcycle\apps\web\scripts\trail\trail-rider-backup-subscription.test.mjs"
+```
+
+### 3단계 공개 Trail 정원
+
+- Trail 선택은 접근 가능 여부와 코스를 확인하는 단계다. 실제 주행 시작은 별도의 `activeRide` 리스와 카운트다운으로 진행한다. Trailhead에서 ▶를 누르는 경로는 새 Trail을 개설한다. `openTrailListings.riderCount`는 최근 접속 멤버 수와 라이브 문서 수의 최댓값인 표시용 집계다. 동시 승인을 제어할 권한은 없다.
+- 정원은 공개 Trail의 **유효한 주행 리스**로만 센다. 메뉴·관전·합류 화면은 좌석을 점유하지 않고, 일시정지 중에는 자리를 유지한다. 승인 위치는 선택한 Trail을 모두 확인한 뒤 카운트다운 전이다. 현재 주행자를 이동시키지 않는다.
+- 기존 90초 주행 리스와 선택한 Trail을 서버 트랜잭션에서 묶는다. 같은 리스의 재시도는 자리를 재사용한다. 정상 종료는 좌석을 즉시 반환하고, 단절은 리스 만료 후 반환한다. Firestore·RTDB 위치 쓰기가 선택한 Trail의 리스를 확인하도록 배포 호환성을 설계한다. 하트비트나 리스 갱신마다 공용 Trail 문서를 쓰는 경로는 피한다. 만석 트래픽에서 후보 전체 리스를 매번 다시 읽지 않도록 반환·만료 확인 비용도 제한한다.
+- 시험 후보는 공개 Trail 40명이다. 1,000명이 한곳에 몰리고 전체 구독으로 폴백하는 가정에서 타인 업데이트 전달 관계는 999,000개다. 40명씩 25개 Trail이면 39,000개다. 이는 장애 시의 동행 전송 모델이며 총 Firebase 청구 예측은 아니다.
+- 데모 Firestore 트랜잭션 시험에서 38석에 6건을 동시에 요청해 2건만 승인했다. 같은 리스 재요청, 다른 Trail에 묶인 리스 차단, 만료 좌석 재사용을 확인했다. 제품 입장·리스 미러·Rules 연결은 미실행이다. MiniMax는 재시도에서 호출부 목록을 정리했고, 소스 판정과 격리 계측은 Codex가 수행했다.
+- 결정 대기는 공개 Trail 정원 수치와 만석 동선이다. 권고안은 40명에서 최초 검증하고, 선택한 Trail의 만석을 알린 뒤 같은 코스의 다른 Trail을 사용자가 선택하게 하는 것이다.
+
+```powershell
+Set-Location "C:\20.HDev\boxcycle"; firebase emulators:exec --only firestore --project demo-trail-admission --config "C:\20.HDev\boxcycle\firebase.json" 'node "C:\20.HDev\boxcycle\.out\phase3-trail-admission-proof.cjs"'
+```
+
 ### 로컬 전송 측정
 
 현행 저장소 Rules를 적용한 데모 RTDB에서 송신·수신 연결을 분리했다. 모든 송신자가 같은 정속 변경분 6개를 보냈다. 각 수신자가 Trail 전체를 구독한 경우와 다른 라이더 4명의 경로만 구독한 경우의 수신 소켓 하향 TCP 바이트를 비교했다. 4명은 전송 비용 검증용 수치다.

@@ -66,6 +66,41 @@ function liveRidesCollectionRef(trailId: string) {
   return collection(db, TRAILS_COLLECTION, rid, TRAIL_LIVE_PUBLICATION_RIDES_SUBCOLLECTION);
 }
 
+function decodeLiveRide(uid: string, data: Record<string, unknown>): TrailLivePublicationRideRow | null {
+  const publicationId = readPublicationIdFromDoc(data);
+  const progress = data.progressRatio;
+  if (!publicationId || typeof progress !== "number" || !Number.isFinite(progress)) return null;
+  const distance = data.distMeters;
+  const speed = data.speedMps;
+  return {
+    uid,
+    publicationId,
+    progressRatio: Math.max(0, Math.min(1, progress)),
+    distMeters: typeof distance === "number" && Number.isFinite(distance) ? Math.max(0, distance) : null,
+    lastSeenAtMs: lastSeenAtToMillis(data.lastSeenAt),
+    receivedAtLocalMs: Date.now(),
+    displayName: typeof data.displayName === "string" ? data.displayName : null,
+    speedMps: typeof speed === "number" && Number.isFinite(speed) ? Math.max(0, speed) : null,
+    ridePhase: readRidePhase(data),
+  };
+}
+
+export function subscribeTrailRiderLiveRide(
+  trailId: string,
+  uid: string,
+  onChange: (row: TrailLivePublicationRideRow | null) => void,
+  onError: (error: FirestoreError) => void,
+): Unsubscribe {
+  return trackUnderlyingReadSubscription(
+    "trailRiderOnSnapshot",
+    onSnapshot(doc(liveRidesCollectionRef(trailId), uid), { includeMetadataChanges: true }, (snapshot) => {
+      if (snapshot.metadata.fromCache) return;
+      const data = snapshot.data();
+      onChange(data ? decodeLiveRide(uid, data) : null);
+    }, onError),
+  );
+}
+
 export function subscribeTrailLivePublicationRides(
   trailId: string,
   onChange: (rows: TrailLivePublicationRideRow[]) => void,
@@ -83,29 +118,8 @@ export function subscribeTrailLivePublicationRides(
           noteFsLiveRideUnderlyingDocChanges(snap.docChanges().length);
           const rows: TrailLivePublicationRideRow[] = [];
           for (const d of snap.docs) {
-            const data = d.data() as Record<string, unknown>;
-            const publicationId = readPublicationIdFromDoc(data);
-            const pr = data.progressRatio;
-            const progressRatio =
-              typeof pr === "number" && Number.isFinite(pr) ? Math.max(0, Math.min(1, pr)) : Number.NaN;
-            const dm = data.distMeters;
-            const distMeters =
-              typeof dm === "number" && Number.isFinite(dm) ? Math.max(0, dm) : null;
-            const sm = data.speedMps;
-            const speedMps =
-              typeof sm === "number" && Number.isFinite(sm) ? Math.max(0, sm) : null;
-            if (!publicationId || Number.isNaN(progressRatio)) continue;
-            rows.push({
-              uid: d.id,
-              publicationId,
-              progressRatio,
-              distMeters,
-              lastSeenAtMs: lastSeenAtToMillis(data.lastSeenAt),
-              receivedAtLocalMs: Date.now(),
-              displayName: typeof data.displayName === "string" ? data.displayName : null,
-              speedMps,
-              ridePhase: readRidePhase(data),
-            });
+            const row = decodeLiveRide(d.id, d.data());
+            if (row) rows.push(row);
           }
           onChange(rows);
         },

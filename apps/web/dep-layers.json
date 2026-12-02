@@ -289,6 +289,7 @@
       "trail/repo/firestoreTrailPaths.ts",
       "trail/repo/livePublicationRidesSubscriptionHub.ts",
       "trail/repo/trailSpectatorSubscription.ts",
+      "trail/repo/trailRiderBackupSubscription.ts",
       "trail/repo/livePublicationRidesQuery.ts",
       "trail/repo/trailDocParse.ts"
     ],

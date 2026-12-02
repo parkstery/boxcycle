@@ -5,7 +5,7 @@
  * `open` 은 현재 게이지. `*Total` 은 페이지 로드 이후 누적(상태 A~F 비교는 open 으로).
  */
 
-export type UnderlyingReadKind = "rtdbOnValue" | "rtdbRiderOnValue" | "trailOnSnapshot" | "trailSpectatorSnapshot" | "collectionGroup";
+export type UnderlyingReadKind = "rtdbOnValue" | "rtdbRiderOnValue" | "trailOnSnapshot" | "trailRiderOnSnapshot" | "trailSpectatorSnapshot" | "collectionGroup";
 
 export type UnderlyingReadMeter = {
   open: number;
@@ -17,6 +17,7 @@ const meters: Record<UnderlyingReadKind, UnderlyingReadMeter> = {
   rtdbOnValue: { open: 0, openTotal: 0, closeTotal: 0 },
   rtdbRiderOnValue: { open: 0, openTotal: 0, closeTotal: 0 },
   trailOnSnapshot: { open: 0, openTotal: 0, closeTotal: 0 },
+  trailRiderOnSnapshot: { open: 0, openTotal: 0, closeTotal: 0 },
   trailSpectatorSnapshot: { open: 0, openTotal: 0, closeTotal: 0 },
   collectionGroup: { open: 0, openTotal: 0, closeTotal: 0 },
 };
@@ -47,6 +48,7 @@ export function resetUnderlyingReadMeters(): void {
   meters.rtdbOnValue = emptyMeter();
   meters.rtdbRiderOnValue = emptyMeter();
   meters.trailOnSnapshot = emptyMeter();
+  meters.trailRiderOnSnapshot = emptyMeter();
   meters.trailSpectatorSnapshot = emptyMeter();
   meters.collectionGroup = emptyMeter();
 }
@@ -58,6 +60,7 @@ export function snapshotUnderlyingReadSubscriptions(): {
   rtdbOnValue: UnderlyingReadMeter;
   rtdbRiderOnValue: UnderlyingReadMeter;
   trailOnSnapshot: UnderlyingReadMeter;
+  trailRiderOnSnapshot: UnderlyingReadMeter;
   trailSpectatorSnapshot: UnderlyingReadMeter;
   collectionGroup: UnderlyingReadMeter;
 } {
@@ -68,6 +71,7 @@ export function snapshotUnderlyingReadSubscriptions(): {
     rtdbOnValue: { ...meters.rtdbOnValue },
     rtdbRiderOnValue: { ...meters.rtdbRiderOnValue },
     trailOnSnapshot: { ...meters.trailOnSnapshot },
+    trailRiderOnSnapshot: { ...meters.trailRiderOnSnapshot },
     trailSpectatorSnapshot: { ...meters.trailSpectatorSnapshot },
     collectionGroup: { ...meters.collectionGroup },
   };
