@@ -3,7 +3,7 @@
 | 항목 | 값 |
 |---|---|
 | 담당 | **Codex**(12-01 인수) |
-| 갱신 | 12-02 Codex. |
+| 갱신 | 12-03 Codex. |
 | 브랜치 | `main2` · 지형 기본1배 |
 | 마지막 배포 | 12-02 f7ab10a1 · index-Dvpfywre.js · SHA 48BBEE36190B. |
 
@@ -12,7 +12,7 @@
 3단계(Codex): 40석 데모 동시 6건→승인2·만석4, 재시도·만료 회수 PASS. 공개 Trail 정원·만석 동선 Chief 결정 대기. 제품 미변경.
 
 다인 비용 2단계 관전 42069fe3 커밋. 데모2·관전5·주행1 PASS. 운영 IAM·과금 미확인.
-라이더(Codex): 밀집 Trail Firestore 전체→16+요약. 단위14·replay25·빌드·실앱1 통과. RTDB 수신 단절 시 개별 원본 유지 확인. 라이더 미커밋, 전체 미배포.
+라이더(Codex): 밀집 Trail Firestore 전체→16+요약. 단위14·replay25·빌드·실앱1 통과. RTDB 수신 단절 시 개별 원본 유지 확인. `c64b909a` 커밋, 전체 미배포.
 
 다인 비용 1단계(Codex): 밀집 Trail RTDB 16명 제한 77940777 커밋(pre-commit ESLint 통과). 하향 20인 −18.3%·50인 −67.3%, 단위3·replay25·실앱 밀집 전체 주행1·빌드 통과. 기존 idle 추가 3프레임 실패, 실폰·배포 전. 다음 2단계 Firestore 요약과 상시 백업 복구 검증. [기록](20261119-firestore-read-audit/10-multi-rider-relay-design.md).
 
