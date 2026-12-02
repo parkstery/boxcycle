@@ -50,7 +50,6 @@ export {
   createRouteEndpointPinEl,
   createTemporaryRoutePinEl,
   createWaypointMarkerEl,
-  tryOpenActivityWorldPinPopup,
 } from "./mapMarkerElements";
 
 /** 거리·방향 탐색의 기본 수단(10-25 Chief 고정). 사용자가 맨 아래 수단 버튼으로 바꾼다. */

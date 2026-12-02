@@ -2,7 +2,7 @@ import { publishOvertakeDisplayFrame } from "../../lib/riderPrototype/overtakeTh
 import { syncRideStartLine, waitForRideStartRender, frameRideStart } from "../../lib/map/rideStartLine";
 import { getRiderPreservedDebugState } from "../../lib/map/riderPreservedLayer";
 /* eslint-disable react-hooks/refs */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import mapboxgl from "mapbox-gl";
 import { useRideMilestoneMap, type RideMilestoneProgress } from "./useRideMilestoneMap";
 import { RideTerrainGuard, readRideTerrainHealth, TERRAIN_GUARD_INTERVAL_MS } from "./rideTerrainGuard";
@@ -216,10 +216,10 @@ import {
   buildPickPopup,
   createLiveRiderMarkerRoot,
   pickPickPopupAnchor,
-  tryOpenActivityWorldPinPopup,
   type PickPopupAutoRouteUi,
 } from "./mapPopupElements";
-import { openActivityWorldPinPopup, syncWorldTrailPulses } from "./mapMarkerElements";
+import { syncWorldTrailPulses } from "./mapMarkerElements";
+import { useActivityWorldPinInteraction } from "./useActivityWorldPinInteraction";
 import {
   attachMapRoutePickGesture,
   type MapRoutePickCommit,
@@ -739,23 +739,6 @@ export function MapView({
   const onMapLodViewportRef = useRef(onMapLodViewport);
   const conquestDisplayModeRef = useRef(conquestDisplayMode);
   conquestDisplayModeRef.current = conquestDisplayMode;
-  const getActivityWorldPinInfoRef = useRef(getActivityWorldPinInfo);
-  const onJoinActivityWorldTrailRef = useRef(onJoinActivityWorldTrail);
-  const activityWorldPopupOptions = useCallback(() => {
-    const getInfo = getActivityWorldPinInfoRef.current;
-    if (!getInfo) return null;
-    return {
-      getInfo,
-      popupRef,
-      onJoin: onJoinActivityWorldTrailRef.current && (async (id: string, publicationId: string) => {
-        const latest = getActivityWorldPinInfoRef.current?.(publicationId, "pulse");
-        const join = onJoinActivityWorldTrailRef.current;
-        if (!join) return "대기 화면에서 Trail에 합류할 수 있습니다.";
-        if (!latest?.trails?.some((trail) => trail.id === id)) return "이 Trail에서 현재 주행이 확인되지 않습니다.";
-        return join(id, publicationId);
-      }),
-    };
-  }, []);
   const prevLiveRef = useRef<LngLat | null>(null);
   /** 지명 검색 flyTo 직후 `liveLngLat` 추적 jumpTo 가 카메라를 되돌리는 것을 막는다 */
   const suppressCameraFollowUntilRef = useRef(0);
@@ -779,6 +762,10 @@ export function MapView({
     lastTs: null,
   });
   const [mapLoaded, setMapLoaded] = useState(false);
+  const openActivityPin = useActivityWorldPinInteraction({
+    mapRef, mapLoaded, popupRef, pulses: activityWorldTrailPulses,
+    enabled: !autoRouteMapPick, getInfo: getActivityWorldPinInfo, onJoin: onJoinActivityWorldTrail,
+  });
 
   /** 핀 마커(출발·도착·장소 검색·재개점·경유지) 생명주기 — A-5b 에서 훅으로 뽑았다. */
   const {
@@ -1012,8 +999,6 @@ export function MapView({
   useAssignRef(onMapViewportRef, onMapViewport);
   useAssignRef(onMapLodViewportRef, onMapLodViewport);
 
-  useAssignRef(getActivityWorldPinInfoRef, getActivityWorldPinInfo);
-  useAssignRef(onJoinActivityWorldTrailRef, onJoinActivityWorldTrail);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1813,10 +1798,7 @@ export function MapView({
       onLongPressPick: runLongPressRoutePick,
       onDirectionShortTap: (commit) => runDirectionMapPick(commit.lngLat),
       onStartShortTap: (commit) => runStartMapPick(commit.lngLat),
-      onActivityPinShortTap: (commit) => {
-        const options = activityWorldPopupOptions();
-        return options ? tryOpenActivityWorldPinPopup(map, mapMouseEventFromPickCommit(commit), options) : false;
-      },
+      onActivityPinShortTap: (commit) => openActivityPin(map, commit),
       onShortTapNoPick: showRoutePickHint,
     });
 
@@ -1903,7 +1885,7 @@ export function MapView({
       }
       setMapLoaded(false);
     };
-  }, [accessToken]);
+  }, [accessToken, openActivityPin]);
 
   useRideMilestoneMap(mapRef, mapLoaded, routeGeometry, routeDistanceMeters, rideMilestoneProgress, prefersReducedMotion);
 
@@ -3276,18 +3258,6 @@ export function MapView({
   const hasActivityDots =
     (activityWorldRaw?.pulseDots.length ?? 0) > 0 ||
     (activityWorldRaw?.heatDots.length ?? 0) > 0;
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapLoaded) return;
-    syncWorldTrailPulses(map, activityWorldTrailPulses ?? [], {
-      enabled: !autoRouteMapPick,
-      onOpen: (publicationId, lngLat) => {
-        const options = activityWorldPopupOptions();
-        if (options) openActivityWorldPinPopup(map, lngLat, publicationId, "pulse", options);
-      },
-    });
-  }, [mapLoaded, activityWorldTrailPulses, autoRouteMapPick, activityWorldPopupOptions]);
 
   /** style.reload 후 dot layer 유실 시 주기적 재동기화 */
   useEffect(() => {
