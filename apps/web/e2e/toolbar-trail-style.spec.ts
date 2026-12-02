@@ -105,9 +105,23 @@ for (const size of [{width:800,height:360},{width:736,height:300},{width:699,hei
       await list.getByRole('button').first().press('Enter');
       await expect(page.locator('#trail-preview-calls')).toHaveAttribute('data-joined','preview-trail-0');
     }
-    await panel.getByRole('tab',{name:'순위',exact:true}).click();
+    await panel.getByRole('tab',{name:'주간 순위',exact:true}).click();
     await expect(panel.locator('.lb-glance__list--trail')).toHaveCount(0);
     await expect(panel).toHaveAttribute('aria-label',riding?'주행 중 순위':'이번 주 순위');
+    if (!riding) {
+      const footer = panel.locator('.lb-glance__footer--gap');
+      await expect(footer.locator('.lb-glance__metric')).toHaveText('주행 거리');
+      await expect(footer).toContainText('1위까지 0.5 km');
+      const aligned = await footer.evaluate(row => {
+        const bounds = row.getBoundingClientRect();
+        const [label, gap] = Array.from(row.children, child => child.getBoundingClientRect());
+        const oneCharacter = parseFloat(getComputedStyle(row.children[0]).fontSize);
+        return Math.abs(label.left - bounds.left - oneCharacter) <= 1 &&
+          Math.abs(gap.right - bounds.right) <= 1 && label.right <= gap.left &&
+          Math.abs(label.bottom - gap.bottom) <= 4;
+      });
+      expect(aligned).toBe(true);
+    }
     // 11-02: 주행 중 점(●)이 있는 줄도 이름이 줄 가운데 — 점 칸의 글자 줄 높이가 13px 줄을 밀어 다음 줄과 겹쳤다.
     const offsets=await panel.evaluate(el=>[...el.querySelectorAll('.lb-glance__row')].map(r=>{
       const b=r.getBoundingClientRect(),n=r.querySelector('.lb-glance__name')!.getBoundingClientRect();

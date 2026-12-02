@@ -9,6 +9,8 @@
 
 ## 진행 중
 
+주간 순위(Codex): 주간 순위 탭·주행 거리 왼쪽 라벨(한 글자 들여쓰기). 순위 E2E8·주행1·빌드 PASS, 툴바 버튼 수 12 실패. 로컬.
+
 3단계(Codex): 공개 Trail 40명·만석 시 같은 코스 직접 선택 구현. 38+6→2 승인, 좌석 재사용, E2E4·Functions307 PASS.
 운영 배포·대조 완료(Codex): 함수 5개·Hosting·Firestore·양쪽 RTDB Rules, 전환 시 리스 0.
 

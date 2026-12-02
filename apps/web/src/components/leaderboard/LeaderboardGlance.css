@@ -138,6 +138,19 @@
   text-align: right;
 }
 
+.lb-glance__footer--gap {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.lb-glance__metric {
+  margin-inline-start: 1em;
+  text-align: left;
+}
+
 .map-hud--active-ride .lb-glance__footer {
   font-size: 13px;
 }
