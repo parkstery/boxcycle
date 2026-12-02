@@ -140,14 +140,17 @@ function collect() {
   return { byGroup, excluded, skipped, unmapped };
 }
 
-function runGroup(files) {
+function runGroup(group, files) {
   return new Promise((resolve) => {
+    // On Windows, the Trail tests can race when their Vite servers rename the shared cache.
+    const concurrency = group === "peer" && process.platform === "win32" ? ["--test-concurrency=1"] : [];
     const args = [
       "--experimental-strip-types",
       "--no-warnings=ExperimentalWarning",
       "--import",
       "./scripts/s42/register-vite-env.mjs",
       "--test",
+      ...concurrency,
       "--test-force-exit",
       "--test-reporter=spec",
       ...files,
@@ -214,7 +217,7 @@ async function main() {
 
   for (const g of targets) {
     const files = byGroup.get(g);
-    const r = await runGroup(files);
+    const r = await runGroup(g, files);
     const countsMissing = r.pass === null || r.fail === null;
     const failed = r.code !== 0 || countsMissing || r.fail > 0;
     totalPass += r.pass ?? 0;
