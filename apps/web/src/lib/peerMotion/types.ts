@@ -80,6 +80,9 @@ export type PeerMotionEntity = {
    * `serverTimeline` 이면 0 — 버퍼가 이미 추정 서버축이다.
    */
   clockOffsetMs: number | null;
+  /** 새 RTDB 캡처의 수신−송신 시각 차. 서버 시각 추정이 무너졌을 때만 쓴다. */
+  captureArrivalOffsetsMs: number[];
+  captureClockAdjusted: boolean;
   /**
    * true: 버퍼 시각이 추정 서버 ms. render 는 commonNow−고정D.
    * false: 수신축 stamp + gap EMA 지연(구버전·FS-only).

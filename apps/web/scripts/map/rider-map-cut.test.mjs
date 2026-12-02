@@ -27,7 +27,9 @@ test("production rider render skips pose and draw with riders cut and preserves 
     measureRiderRenderFrame: (_count, run) => { draws++; run(); },
     // The sentinel proves normal rendering reaches the draw path. Cut must not touch it.
   };
-  const render = runInNewContext(ts.transpileModule(`({${method.getText(source)}}).render`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
+  // Vite replaces the development flag in production; node:vm cannot parse import.meta.
+  const productionMethod = method.getText(source).replaceAll("import.meta.env.DEV", "false");
+  const render = runInNewContext(ts.transpileModule(`({${productionMethod}}).render`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
   const layer = { map: { getZoom: () => 18, getTerrain: () => null, getCanvas: () => ({ clientWidth: 800, clientHeight: 360 }) }, rig: {}, specs: [{}],
     renderer: { resetState: () => { throw Error("draw-path"); } }, lod2State: "ready" };
   render.call(layer, {}, []);

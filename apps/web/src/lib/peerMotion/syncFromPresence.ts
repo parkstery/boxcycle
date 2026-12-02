@@ -488,6 +488,7 @@ export function syncPeerMotionFromPresence(input: SyncPeerMotionFromPresenceInpu
         source: pickSource,
         tSrvQuality: resolvePacketTimeQuality(packet, pickSource),
         tSrv: packetHasFiniteTsrv(packet) ? packet.tSrv! : null,
+        ...(pickSource === "rtdb" ? { senderWriteAtMs: selected.serverAtMs } : {}),
         distM: packet.distM,
         speedMps: packet.speedMps,
         serverTimeline: packetHasFiniteTsrv(packet),

@@ -9,6 +9,16 @@
   ],
   "tools": [
     {
+      "id": "peer-field-clock-replay",
+      "kind": "script",
+      "path": "apps/web/scripts/peer-sync/field-clock-replay.mjs",
+      "class": "permanent",
+      "purpose": "두 동행 진단 캡처로 시계 차이와 보간 정체를 오프라인 재현",
+      "enable": "node \"C:/20.HDev/boxcycle/apps/web/scripts/peer-sync/field-clock-replay.mjs\" <캡처1 절대경로> <캡처2 절대경로>",
+      "bundle": "20261005-peer-spacing-jitter",
+      "added": "2026-12-02"
+    },
+    {
       "id": "ride-display-check-run",
       "kind": "script",
       "path": "apps/web/scripts/rider-preserve/ride-display-check.run.mjs",

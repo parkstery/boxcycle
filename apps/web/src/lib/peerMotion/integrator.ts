@@ -19,6 +19,7 @@ const MAX_SPEED_MPS = 85 / 3.6;
 const PEDAL_SPEED_EMA = 0.35;
 /** 시계 오프셋이 위로 따라가는 속도 — 시계 드리프트만 흡수하고 지연 튐은 무시한다. */
 const CLOCK_OFFSET_DRIFT = 0.01;
+const CAPTURE_CLOCK_SAMPLE_LIMIT = 8;
 
 function packetHasServerTimeline(packet: PeerMotionPacket): boolean {
   return typeof packet.tSrv === "number" && Number.isFinite(packet.tSrv) && packet.tSrv > 0;
@@ -29,6 +30,13 @@ function readSrcAtMs(packet: PeerMotionPacket): number | null {
   if (packetHasServerTimeline(packet)) return packet.tSrv!;
   const t = packet.serverAtMs;
   return typeof t === "number" && Number.isFinite(t) && t > 0 ? t : null;
+}
+
+function noteCaptureArrival(entity: PeerMotionEntity, packet: PeerMotionPacket, nowMs: number): void {
+  if (packet.phase !== "live" || packet.tSrvQuality !== "capture" || !packetHasServerTimeline(packet)) return;
+  const offsets = entity.captureArrivalOffsetsMs;
+  offsets.push(nowMs - packet.tSrv!);
+  if (offsets.length > CAPTURE_CLOCK_SAMPLE_LIMIT) offsets.shift();
 }
 
 /**
@@ -125,6 +133,8 @@ export function applyPeerMotionIngest(
     entity.lastStepNowMs = serverTimeline ? 0 : now;
     entity.arrivalGapMsEma = 0;
     entity.clockOffsetMs = null;
+    entity.captureArrivalOffsetsMs.length = 0;
+    entity.captureClockAdjusted = false;
   }
   entity.serverTimeline = serverTimeline;
 
@@ -168,6 +178,7 @@ export function applyPeerMotionIngest(
     ...(packet.seq != null ? { seq: packet.seq } : {}),
   });
   if (entity.buffer.length > PEER_INTERP_BUFFER_MAX) entity.buffer.shift();
+  noteCaptureArrival(entity, packet, now);
   return "accepted";
 }
 
@@ -179,7 +190,7 @@ export function createPeerMotionEntity(
   const speed = packet.phase === "completed" ? 0 : capSpeedMps(packet.speedMps);
   const serverTimeline = packetHasServerTimeline(packet);
   const srcAtMs = readSrcAtMs(packet);
-  return {
+  const entity: PeerMotionEntity = {
     uid: packet.uid,
     label: label.slice(0, 48),
     publicationId: packet.publicationId,
@@ -203,10 +214,47 @@ export function createPeerMotionEntity(
     lastStepNowMs: serverTimeline ? 0 : now,
     serverTimeline,
     clockOffsetMs: serverTimeline ? 0 : srcAtMs == null ? null : now - srcAtMs,
+    captureArrivalOffsetsMs: [],
+    captureClockAdjusted: false,
     hdg: 0,
     phaseRev: 0,
     pedalSpeedKmh: speed * 3.6,
   };
+  noteCaptureArrival(entity, packet, now);
+  return entity;
+}
+
+/**
+ * 정상 동행은 공통 시계 그대로. 새 RTDB 패킷도 전부 과거/미래로 밀려
+ * 보간이 불가능할 때만 가장 짧은 도착 간격의 시각 차로 송신 시간축을 맞춘다.
+ * 동일 패킷 재전달과 FS 보조 표본은 이 기준을 갱신하지 않는다.
+ */
+function alignCaptureRenderTime(
+  entity: PeerMotionEntity,
+  sharedRenderTimeMs: number,
+  nowMs: number,
+  dtMs: number,
+): number {
+  const captureOffsetMs = Math.min(...entity.captureArrivalOffsetsMs);
+  const captureAgeMs = captureOffsetMs + (sharedRenderTimeMs - nowMs) + PEER_COMMON_DISPLAY_DELAY_MS;
+  const clockMismatch = Number.isFinite(captureAgeMs) && (
+    captureAgeMs >= PEER_COMMON_DISPLAY_DELAY_MS + PEER_INTERP_MAX_EXTRAP_MS ||
+    captureAgeMs < -PEER_COMMON_DISPLAY_DELAY_MS
+  );
+  if (!clockMismatch && !entity.captureClockAdjusted) return sharedRenderTimeMs;
+
+  const target = clockMismatch
+    ? nowMs - captureOffsetMs - PEER_COMMON_DISPLAY_DELAY_MS
+    : sharedRenderTimeMs;
+  if (entity.renderClockMs == null) {
+    entity.captureClockAdjusted = clockMismatch;
+    return target;
+  }
+  const advanced = entity.renderClockMs + dtMs;
+  const maxCorrection = dtMs * PEER_RENDER_CLOCK_CATCHUP_RATE;
+  const delta = target - advanced;
+  entity.captureClockAdjusted = clockMismatch || Math.abs(delta) > maxCorrection;
+  return advanced + Math.max(-maxCorrection, Math.min(maxCorrection, delta));
 }
 
 /**
@@ -304,8 +352,7 @@ export function stepPeerMotionEntity(
     typeof opts?.lockedRenderTimeMs === "number" &&
     Number.isFinite(opts.lockedRenderTimeMs)
   ) {
-    // 공통 frame renderTime — self/카메라와 동일 시각(별도 entity catch-up 금지).
-    renderTime = opts.lockedRenderTimeMs;
+    renderTime = alignCaptureRenderTime(entity, opts.lockedRenderTimeMs, nowMs, dtMs);
     entity.renderClockMs = renderTime;
     entity.lastStepNowMs = nowMs;
   } else {

@@ -8,11 +8,13 @@ import {
   stepPeerMotionEntity,
 } from "../../src/lib/peerMotion/integrator.ts";
 import {
+  PEER_COMMON_DISPLAY_DELAY_MS,
   PEER_DISPLAY_CATCHUP_FACTOR,
   PEER_DISPLAY_SNAP_M,
   PEER_INTERP_DELAY_GAP_FACTOR,
   PEER_INTERP_DELAY_MAX_MS,
   PEER_INTERP_DELAY_MS,
+  PEER_INTERP_MAX_EXTRAP_MS,
 } from "../../src/lib/peerMotion/peerSyncPolicy.ts";
 import type { PeerMotionPacket } from "../../src/lib/peerMotion/types.ts";
 
@@ -50,6 +52,49 @@ const packet = (capturedAt: number, over?: Partial<PeerMotionPacket>): PeerMotio
     seq: Math.round(capturedAt),
     ...over,
   }) as PeerMotionPacket;
+
+describe("RTDB 시계차와 공통 표시", () => {
+  for (const [senderOffset, receiverOffset] of [[-1300, 434], [434, -1300], [434, 434]] as const) {
+    it(`송신 ${senderOffset}, 수신 ${receiverOffset}ms에서도 등속·수신 중단 상한을 지킨다`, () => {
+      const start = 100_000;
+      const speed = 1.39;
+      let now = start;
+      let latestPacket: PeerMotionPacket | undefined;
+      let entity: ReturnType<typeof createPeerMotionEntity> | undefined;
+      let previousDist: number | undefined;
+      const realNow = Date.now;
+      Date.now = () => now;
+      try {
+        for (let age = 0; age <= 9_000; age += 50) {
+          now = start + age;
+          // 실기록처럼 약 250ms마다 새 좌표가 도착한다. 6초 뒤에는 캐시의 같은 패킷만 온다.
+          if (age <= 6_000 && age % 250 === 0) {
+            latestPacket = packet(now - 250, {
+              tSrv: now - 250 + senderOffset, tSrvQuality: "capture",
+              distM: 100 + speed * age / 1000, speedMps: speed,
+            });
+          }
+          if (!latestPacket) throw new Error("Missing fixture packet");
+          if (!entity) entity = createPeerMotionEntity(latestPacket, "peer");
+          else applyPeerMotionIngest(entity, latestPacket, "peer");
+          const shared = now + receiverOffset - PEER_COMMON_DISPLAY_DELAY_MS;
+          stepPeerMotionEntity(entity, 0.05, ROUTE_LEN, now, { lockedRenderTimeMs: shared });
+          if (senderOffset === receiverOffset) assert.equal(entity.renderClockMs, shared);
+          if (age > 2_000 && age < 6_000 && previousDist !== undefined) {
+            const stepM = entity.displayDistM - previousDist;
+            assert.ok(Math.abs(stepM - speed * 0.05) < 0.01, `등속 중 이동 ${stepM}m`);
+          }
+          previousDist = entity.displayDistM;
+        }
+        assert.ok(entity && latestPacket);
+        const end = latestPacket.distM + speed * PEER_INTERP_MAX_EXTRAP_MS / 1000;
+        assert.ok(Math.abs(entity.displayDistM - end) < 0.001, "실제 중단 시 1.2초 외삽 한도에 머문다");
+      } finally {
+        Date.now = realNow;
+      }
+    });
+  }
+});
 
 /**
  * 등속 송신 + 망 지터를 재생하고 **화면 속도의 폭**을 돌려준다.

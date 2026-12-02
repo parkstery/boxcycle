@@ -7,11 +7,13 @@
  *
  * 레거시: reset() → 관측 → export() / read()
  *
- * 없는 것(이번 도구에 없음): Firebase 원본 콜백 시각 · 송신 큐 시각 · clock offset · camera.
+ * 없는 것: Firebase 원본 콜백 시각 · 송신 큐 시각 · 실제 픽셀 프레임.
  */
 import {
+  companionDisplayDelayMs,
   peekFrameDisplayRenderTimeMs,
   peekSelfDisplayRenderTimeMs,
+  peekServerTimeOffsetMs,
 } from "../peerMotion/commonDisplayClock";
 import { sampleSelfDisplayDistM } from "../peerMotion/selfDisplayBuffer";
 
@@ -22,6 +24,8 @@ export type PeerIngestDiagSample = {
   source: "rtdb" | "fs";
   tSrvQuality: "capture" | "estimated" | "none";
   tSrv: number | null;
+  /** 송신 브라우저의 RTDB wire t. tSrv 추정 오차와 수신 지연을 비교하는 단서. */
+  senderWriteAtMs?: number;
   distM: number;
   speedMps: number;
   serverTimeline: boolean;
@@ -41,6 +45,23 @@ export type PeerFrameDiagSample = {
   source: "rtdb" | "fs" | null;
   tSrvQuality: "capture" | "estimated" | "none" | null;
   serverTimeline: boolean;
+  clock: { serverOffsetMs: number | null; displayDelayMs: number; wallMinusMonotonicMs: number };
+};
+
+export type PeerRiderRenderSample = {
+  id: string;
+  lngLat: readonly [number, number];
+  altitudeM: number;
+  bearingDeg: number;
+  screenAnchorPx: readonly [number, number];
+  lod: "detailed" | "static";
+};
+
+type PeerRenderFrame = {
+  atMs: number;
+  specsAtMs: number | null;
+  camera: { bearing: number; pitch: number; zoom: number; center: readonly [number, number] };
+  riders: PeerRiderRenderSample[];
 };
 
 /** 테스트·문서용 — capture 창 경계 */
@@ -50,6 +71,7 @@ export const PEER_INGEST_DIAG_CAPTURE = {
   minSec: 1,
   /** 20s@~25Hz 상한 — RING_MAX(240) 덮어쓰기 방지 */
   frameCap: 500,
+  renderFrameCap: 1200,
   ingestCap: 200,
   /** 프레임 표본 최소 간격(ms) — 메모리 상한과 함께 사용 */
   minFrameIntervalMs: 40,
@@ -112,6 +134,8 @@ type DiagExport = {
   lastIngestByUid: Record<string, PeerIngestDiagSample>;
   ingest: PeerIngestDiagSample[];
   frames: PeerFrameDiagSample[];
+  renderFrames: PeerRenderFrame[];
+  droppedRenderFrameForCap: number;
   capture: CaptureMeta;
   missing: string[];
 };
@@ -124,6 +148,8 @@ type CaptureState = {
   resolve: ((payload: DiagExport) => void) | null;
   ingest: PeerIngestDiagSample[];
   frames: PeerFrameDiagSample[];
+  renderFrames: PeerRenderFrame[];
+  droppedRenderFrameForCap: number;
   droppedFrameForCap: number;
   droppedIngestForCap: number;
   status: "running" | "done" | "empty";
@@ -158,6 +184,7 @@ function buildExportFrom(
   ingestSrc: PeerIngestDiagSample[],
   frameSrc: PeerFrameDiagSample[],
   captureMeta: CaptureMeta,
+  rendered?: Pick<CaptureState, "renderFrames" | "droppedRenderFrameForCap">,
 ): DiagExport {
   const lastIngestByUid: Record<string, PeerIngestDiagSample> = {};
   for (const s of ingestSrc) {
@@ -174,12 +201,14 @@ function buildExportFrom(
     lastIngestByUid,
     ingest: ingestSrc.slice(),
     frames: frameSrc.slice(),
+    renderFrames: rendered?.renderFrames.slice() ?? [],
+    droppedRenderFrameForCap: rendered?.droppedRenderFrameForCap ?? 0,
     capture: captureMeta,
     missing: [
       "firebase-original-callback-time",
       "publish-queue-time",
-      "clock-offset-ms",
       "camera-follow-state",
+      "framebuffer-pixels",
     ],
   };
 }
@@ -190,7 +219,7 @@ function finishCapture(reason: "timer" | "manual"): DiagExport {
   if (!st) {
     return exportDiag({ emptyReason: "no-capture" });
   }
-  const empty = st.ingest.length === 0 && st.frames.length === 0;
+  const empty = st.ingest.length === 0 && st.frames.length === 0 && st.renderFrames.length === 0;
   st.status = empty ? "empty" : "done";
   const emptyReason = empty
     ? reason === "timer"
@@ -213,7 +242,7 @@ function finishCapture(reason: "timer" | "manual"): DiagExport {
     droppedIngestForCap: st.droppedIngestForCap,
     emptyReason,
     payloadSource: empty ? "empty" : "last-completed",
-  });
+  }, st);
   if (!empty) {
     lastCompletedCapture = payload;
   }
@@ -241,7 +270,7 @@ function reset(nowMs = Date.now()): void {
         droppedIngestForCap: st.droppedIngestForCap,
         emptyReason: "reset-during-capture",
         payloadSource: "empty",
-      }),
+      }, st),
     );
   }
   captureState = null;
@@ -284,6 +313,7 @@ export function notePeerIngestDiag(sample: {
   source: "rtdb" | "fs";
   tSrvQuality: "capture" | "estimated" | "none";
   tSrv: number | null;
+  senderWriteAtMs?: number;
   distM: number;
   speedMps: number;
   serverTimeline: boolean;
@@ -367,6 +397,11 @@ export function notePeerFrameDiag(sample: {
     source: meta?.source ?? null,
     tSrvQuality: meta?.tSrvQuality ?? null,
     serverTimeline: sample.serverTimeline,
+    clock: {
+      serverOffsetMs: peekServerTimeOffsetMs(),
+      displayDelayMs: companionDisplayDelayMs(),
+      wallMinusMonotonicMs: Date.now() - (performance.timeOrigin + performance.now()),
+    },
   };
 
   // 레거시 ring — 덮어쓰기 허용(짧은 수동 export 용)
@@ -415,7 +450,7 @@ function exportDiag(opts?: {
       droppedIngestForCap: captureState.droppedIngestForCap,
       emptyReason: opts?.emptyReason ?? null,
       payloadSource: "capture-active",
-    });
+    }, captureState);
   }
 
   // 완료 capture 우선 — live ring 이 이후 수백로 줄어도 전체 창 유지.
@@ -424,7 +459,7 @@ function exportDiag(opts?: {
     !opts?.liveRingOnly &&
     !active &&
     lastCompletedCapture &&
-    (lastCompletedCapture.ingestCount > 0 || lastCompletedCapture.frameCount > 0)
+    lastCompletedCapture.capture.status === "done"
   ) {
     return {
       ...lastCompletedCapture,
@@ -522,6 +557,8 @@ function capture(sec = PEER_INGEST_DIAG_CAPTURE.defaultSec): Promise<DiagExport>
       resolve,
       ingest: [],
       frames: [],
+      renderFrames: [],
+      droppedRenderFrameForCap: 0,
       droppedFrameForCap: 0,
       droppedIngestForCap: 0,
       status: "running",
@@ -544,7 +581,7 @@ function download(): {
   const payload = exportDiag(
     captureState?.status === "running" ? { captureOnly: true } : undefined,
   );
-  if (payload.ingestCount === 0 && payload.frameCount === 0) {
+  if (payload.ingestCount === 0 && payload.frameCount === 0 && payload.renderFrames.length === 0) {
     return {
       ok: false,
       reason:
@@ -578,10 +615,8 @@ function status(): CaptureMeta & {
   const full = exportDiag(
     captureState?.status === "running" ? { captureOnly: true } : undefined,
   );
-  const hasSamples = full.ingestCount > 0 || full.frameCount > 0;
-  const hasCompletedCapture =
-    lastCompletedCapture != null &&
-    (lastCompletedCapture.ingestCount > 0 || lastCompletedCapture.frameCount > 0);
+  const hasSamples = full.ingestCount > 0 || full.frameCount > 0 || full.renderFrames.length > 0;
+  const hasCompletedCapture = lastCompletedCapture?.capture.status === "done";
   let hint: string;
   if (full.capture.active) {
     hint = `capturing ${full.capture.remainingMs}ms left — then download() or use returned Promise`;
@@ -621,6 +656,18 @@ function install(): void {
 export function installPeerIngestDiag(): void {
   if (!import.meta.env.DEV) return;
   install();
+}
+
+export function isPeerRenderCaptureActive(): boolean {
+  return import.meta.env.DEV && captureState?.status === "running";
+}
+
+export function notePeerRenderFrame(frame: PeerRenderFrame): void {
+  const cap = captureState;
+  if (!import.meta.env.DEV || !cap || frame.atMs < cap.startedAtMs || frame.atMs > cap.endsAtMs) return;
+  pushCaptureCapped(cap.renderFrames, frame, PEER_INGEST_DIAG_CAPTURE.renderFrameCap, () => {
+    cap.droppedRenderFrameForCap += 1;
+  });
 }
 
 /** 시험·SSR — window API 없이 동일 상태로 초기화 */

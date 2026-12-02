@@ -1,6 +1,7 @@
 import type { CustomLayerInterface, Map as MapboxMap } from "mapbox-gl";
 import { cancelOvertakeLook, cancelThumbGesture, currentOvertakeLook, currentThumbGesture } from "../riderPrototype/overtakeThumbsRuntime";
 import { RiderWheelMotion } from "../riderPrototype/riderWheelMotion";
+import { isPeerRenderCaptureActive, notePeerRenderFrame, type PeerRiderRenderSample } from "../debug/peerIngestDiag";
 import { moveLayerByRank, resolveBeforeIdByRank } from "./layerOrder";
 import {
   installRiderRenderCostProbe,
@@ -92,6 +93,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
   private readonly repaintGate = new RiderRepaintGate();
   private readonly detailedRiders = new Map<string, boolean>();
   private renderStats = { detailed: 0, static: 0, culled: 0 };
+  private specsAtMs: number | null = null;
   private readonly wheelMotion = new RiderWheelMotion(2.105);
   private readonly swayEnvelope = new RiderSwayEnvelope();
   private readonly swaySpeed = new RiderSwaySpeedFollow();
@@ -206,6 +208,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
 
   setSpecs(specs: readonly RiderGlbModelSpec[]): void {
     const nowMs = performance.now();
+    if (import.meta.env.DEV) this.specsAtMs = performance.timeOrigin + nowMs;
     this.wheelMotion.prune(new Set(specs.map((spec) => spec.id)));
     for (const spec of specs) this.wheelMotion.update(spec.id, spec.speedMps ?? 0, nowMs);
     this.specs = specs.slice();
@@ -271,6 +274,9 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     const zoom = map.getZoom();
     const zoomAllowsPose = shouldAnimateRiderPose(zoom);
     const nowMs = performance.now();
+    const captureRiders: PeerRiderRenderSample[] | null =
+      import.meta.env.DEV && isPeerRenderCaptureActive() ? [] : null;
+    const captureAnchor = captureRiders ? new Vector3() : null;
     const swayDisabledByQuery = isRiderSwayDisabledByQuery();
     const liveIds = new Set(this.specs.map((spec) => spec.id));
     const canvas = map.getCanvas();
@@ -368,8 +374,32 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
       this.camera.projectionMatrix.fromArray(matrix).multiply(local);
       this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
       renderer.render(this.scene, this.camera);
+      if (captureRiders && captureAnchor && spec.kind !== "pacer") {
+        // Project the same model origin and matrix just used for the WebGL draw.
+        captureAnchor.set(0, 0, 0).applyMatrix4(this.camera.projectionMatrix);
+        captureRiders.push({
+          id: spec.id,
+          lngLat: [lng, lat],
+          altitudeM: altitude,
+          bearingDeg: spec.bearingDeg,
+          screenAnchorPx: [
+            (captureAnchor.x + 1) * canvas.clientWidth / 2,
+            (1 - captureAnchor.y) * canvas.clientHeight / 2,
+          ],
+          lod: useLod2 ? "static" : "detailed",
+        });
+      }
     }
     }, zoom, this.lod2State);
+    if (captureRiders) {
+      const center = map.getCenter();
+      notePeerRenderFrame({
+        atMs: performance.timeOrigin + nowMs,
+        specsAtMs: this.specsAtMs,
+        camera: { bearing: map.getBearing(), pitch: map.getPitch(), zoom, center: [center.lng, center.lat] },
+        riders: captureRiders,
+      });
+    }
     this.swayEnvelope.prune(liveIds);
     this.swaySpeed.prune(liveIds);
     this.ridePosture.prune(liveIds);

@@ -124,6 +124,40 @@ test("clampCaptureSec bounds 1..20", async () => {
   });
 });
 
+test("render-only capture preserves frame coordinates and ignores samples outside the window", async () => {
+  await withDiag(async (diag) => {
+    const clock = installFakeClock();
+    try {
+      const sample = (atMs) => ({
+        atMs,
+        specsAtMs: atMs - 12,
+        camera: { bearing: 90, pitch: 45, zoom: 17, center: [127, 37] },
+        riders: [{
+          id: "peer-test", lngLat: [127, 37], altitudeM: 3, bearingDeg: 90,
+          screenAnchorPx: [150, 215], lod: "detailed",
+        }],
+      });
+      diag.notePeerRenderFrame(sample(clock.fake));
+      assert.equal(diag.isPeerRenderCaptureActive(), false);
+      const done = diag.capture(1);
+      assert.equal(diag.isPeerRenderCaptureActive(), true);
+      diag.notePeerRenderFrame(sample(clock.fake - 1));
+      const frame = sample(clock.fake);
+      diag.notePeerRenderFrame(frame);
+      clock.advance(1001);
+      diag.notePeerRenderFrame(sample(clock.fake));
+      clock.fireDue();
+      assert.deepEqual((await done).renderFrames, [frame]);
+      assert.equal(diag.isPeerRenderCaptureActive(), false);
+      assert.equal(diag.download().ok, true);
+      assert.deepEqual(JSON.parse(diag.getLastBlobText()).renderFrames, [frame]);
+    } finally {
+      clock.restore();
+      diag.reset();
+    }
+  });
+});
+
 test("frameCap covers 20s at minFrameInterval (global 500 = two UIDs headroom)", () => {
   const maxSec = 20;
   const minIntervalMs = 40;
