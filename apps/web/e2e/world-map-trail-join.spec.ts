@@ -3,7 +3,7 @@ import type { Map as MapboxMap } from "mapbox-gl";
 import { guestStart } from "./rideEntryHelpers";
 import { stubMapboxStyle } from "./mapbox-stub";
 
-test("세계 지도에서 현재 주행 Trail을 구분하고 바로 합류한다", async ({ page, request }) => {
+test("세계 지도에서 펄스를 눌러 Trail 정보를 보고 합류를 선택한다", async ({ page, request }) => {
   test.setTimeout(120_000);
   const host = process.env.FIRESTORE_EMULATOR_HOST ?? "";
   expect(host).toMatch(/^127\.0\.0\.1:\d+$/);
@@ -22,6 +22,11 @@ test("세계 지도에서 현재 주행 Trail을 구분하고 바로 합류한�
   const integer = (value: number) => ({ integerValue: String(value) });
   const point = (lngLat: number[]) => ({ arrayValue: { values: lngLat.map((doubleValue) => ({ doubleValue })) } });
   const at = { timestampValue: new Date().toISOString() };
+  const activity = {
+    [livePublication]: { liveNow: { booleanValue: true }, activeRiderCount: integer(2), liveAnchorLngLat: point(livePoint) },
+    [recentPublication]: { liveNow: { booleanValue: false }, lastCompletedRideAt: at, liveAnchorLngLat: point(recentPoint) },
+    [stalePublication]: { liveNow: { booleanValue: true }, activeRiderCount: integer(1), liveAnchorLngLat: point(stalePoint) },
+  };
 
   const setup = await request.post(commit, {
     headers: { Authorization: "Bearer owner" },
@@ -48,14 +53,11 @@ test("세계 지도에서 현재 주행 Trail을 구분하고 바로 합류한�
           } } },
         ];
       }),
-      { update: { name: `${docs}/routeActivity/${livePublication}`, fields: {
-        liveNow: { booleanValue: true }, activeRiderCount: integer(2), liveAnchorLngLat: point(livePoint),
-      } } },
-      { update: { name: `${docs}/routeActivity/${recentPublication}`, fields: {
-        liveNow: { booleanValue: false }, lastCompletedRideAt: at, liveAnchorLngLat: point(recentPoint),
-      } } },
-      { update: { name: `${docs}/routeActivity/${stalePublication}`, fields: {
-        liveNow: { booleanValue: true }, activeRiderCount: integer(1), liveAnchorLngLat: point(stalePoint),
+      ...Object.entries(activity).map(([id, fields]) => ({ update: { name: `${docs}/routeActivity/${id}`, fields } })),
+      // Read the complete initial fixture even when a previous spec populated this snapshot.
+      { update: { name: `${docs}/catalogSnapshots/routeActivity`, fields: {
+        schemaVersion: integer(1), complete: { booleanValue: true }, builtAt: at,
+        items: { mapValue: { fields: Object.fromEntries(Object.entries(activity).map(([id, fields]) => [id, { mapValue: { fields } }])) } },
       } } },
     ] },
   });
@@ -103,14 +105,15 @@ test("세계 지도에서 현재 주행 Trail을 구분하고 바로 합류한�
   await expect(popup).toContainText("최근 활동");
   await expect(popup.getByRole("button", { name: /합류/ })).toHaveCount(0);
 
-  const live = (await dot(liveLayer, livePublication))!;
-  await page.mouse.click(live.x, live.y);
+  await pulse(livePublication).click({ position: { x: 39, y: 22 } });
   await expect(popup).toContainText("서울 남산");
   await expect(popup).toContainText("2.1 km");
+  expect(new URL(page.url()).searchParams.get("trail")).toBeNull();
   await expect(popup.getByRole("button", { name: "Trail 341 합류" })).toBeVisible();
   await expect(popup.getByRole("button", { name: "Trail 343 합류" })).toHaveCount(0);
   await popup.getByRole("button", { name: "Trail 342 합류" }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get("trail")).toBe("map-trail-342");
+  await expect(popup).toHaveCount(0);
   await expect(page.getByRole("button", { name: "주행 시작", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "일시정지", exact: true })).toHaveCount(0);
 

@@ -1384,12 +1384,12 @@ export default function App() {
     async (courseId: string) => {
       if ((BASIC_SHARED_HUB_IDS as readonly string[]).includes(courseId)) {
         await enterBasicHub(courseId);
-        return;
+        return true;
       }
       const payload = configured ? await fetchCourseRoutePayload(courseId).catch(() => null) : null;
       if (!payload?.geometry?.coordinates?.length) {
         setRouteSummary(`Trail 코스(${courseId}) 경로를 불러오지 못했습니다.`);
-        return;
+        return false;
       }
       const coords = payload.geometry.coordinates;
       resetRide();
@@ -1406,6 +1406,7 @@ export default function App() {
       setRouteSummary(
         `Trail 합류 · ${payload.title} · ${(payload.distanceMeters / 1000).toFixed(2)} km`,
       );
+      return true;
     },
     [
       configured,
@@ -1426,42 +1427,37 @@ export default function App() {
   );
 
   const joinTrailAndCloseMenu = useCallback(
-    (nextTrailId: string, listingPublicationId?: string | null, expectedCourseId?: string) => {
-      if (rideStatus !== "idle") {
-        setRouteSummary("주행 중에는 Trail을 바꿀 수 없습니다.");
-        return;
-      }
+    async (nextTrailId: string, listingPublicationId?: string | null, expectedCourseId?: string): Promise<string | null> => {
+      const fail = (message: string) => {
+        setRouteSummary(message);
+        return message;
+      };
+      if (rideStatus !== "idle") return fail("주행 중에는 Trail을 바꿀 수 없습니다.");
       const next = sanitizeTrailId(nextTrailId);
-      if (next === DEFAULT_TRAIL_ID) return;
-      void (async () => {
-        const meta = await fetchTrailInstance(next).catch(() => null);
-        if (!meta) {
-          setRouteSummary("Trail을 찾을 수 없습니다.");
-          return;
-        }
-        const listingPub =
-          listingPublicationId?.trim() ||
-          (await fetchOpenTrailListingPublicationId(next).catch(() => null));
-        const resolvedMeta = withResolvedTrailPublicationId(meta, listingPub);
-        if (expectedCourseId && (resolvedMeta.visibility !== "open" || resolvedMeta.publicationId !== expectedCourseId)) {
-          setRideSessionNotice("이 Trail은 더 이상 같은 코스의 공개 Trail이 아닙니다.");
-          return;
-        }
-        const gate = canUserJoinTrail(resolvedMeta, user);
-        if (!gate.ok) {
-          setRouteSummary(gate.message);
-          return;
-        }
-        if (resolvedMeta.publicationId) {
-          await loadCourseRouteForTrailJoin(resolvedMeta.publicationId);
-        }
-        rememberTrailDisplayNumber(resolvedMeta.id, resolvedMeta.displayNumber);
-        setTrailMetaSeed(resolvedMeta);
-        setTrailDraft(next);
-        setTrailId(next);
-        replaceTrailInUrl(next);
-        setMenuOpen(false);
-      })();
+      if (next === DEFAULT_TRAIL_ID) return fail("Trail을 찾을 수 없습니다.");
+      const meta = await fetchTrailInstance(next).catch(() => null);
+      if (!meta) return fail("Trail을 찾을 수 없습니다.");
+      const listingPub =
+        listingPublicationId?.trim() ||
+        (await fetchOpenTrailListingPublicationId(next).catch(() => null));
+      const resolvedMeta = withResolvedTrailPublicationId(meta, listingPub);
+      if (expectedCourseId && (resolvedMeta.visibility !== "open" || resolvedMeta.publicationId !== expectedCourseId)) {
+        const message = "이 Trail은 더 이상 같은 코스의 공개 Trail이 아닙니다.";
+        setRideSessionNotice(message);
+        return message;
+      }
+      const gate = canUserJoinTrail(resolvedMeta, user);
+      if (!gate.ok) return fail(gate.message);
+      if (resolvedMeta.publicationId && !(await loadCourseRouteForTrailJoin(resolvedMeta.publicationId))) {
+        return fail("Trail의 주행 경로를 불러오지 못했습니다.");
+      }
+      rememberTrailDisplayNumber(resolvedMeta.id, resolvedMeta.displayNumber);
+      setTrailMetaSeed(resolvedMeta);
+      setTrailDraft(next);
+      setTrailId(next);
+      replaceTrailInUrl(next);
+      setMenuOpen(false);
+      return null;
     },
     [rideStatus, setRouteSummary, setTrailDraft, setTrailId, loadCourseRouteForTrailJoin, user],
   );
