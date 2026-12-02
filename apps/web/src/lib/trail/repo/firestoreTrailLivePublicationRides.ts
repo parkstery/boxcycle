@@ -238,7 +238,7 @@ function parseActiveLiveRideTrailIds(docs: readonly QueryDocumentSnapshot[]): st
   const ids: string[] = [];
   const seen = new Set<string>();
   for (const d of docs) {
-    if (d.get("ridePhase") === "completed") continue;
+    if (readRidePhase(d.data()) === "completed") continue;
     const trailId = d.ref.parent?.parent?.id;
     if (!trailId || trailId === DEFAULT_TRAIL_ID || seen.has(trailId)) continue;
     seen.add(trailId);
