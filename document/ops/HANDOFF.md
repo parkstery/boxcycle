@@ -9,6 +9,9 @@
 
 ## 진행 중
 
+소통 Step 0 완료(Codex) · [묶음](20261203-rider-social/README.md).
+다음 Chief §14 결정, Step 1 대기.
+
 Trail(Codex): 공통 목록 Hosting 배포·SHA 대조. quick1864·UI2·구독 PASS, idle 실패.
 
 지도: 펄스 합류 배포, E2E1·quick1866 PASS.
@@ -68,7 +71,6 @@ TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·�
 
 ## 다음 한 걸음
 
-0. 라이더 소통(Codex): 계획 v3 승인(12-03), Step 0 감사만. [묶음](20261203-rider-social/README.md)
 1. 지형OFF 1~6단계 배포(11-26)·[3D View 보고서](20261119-camera-terrain-follow/20261126-3d-view-report.md). 남은 것: 실폰(7단계)·Mapbox 토큰 주소 제한.
 2. 중계 보드/장애 복구와 반응형·적응형 정책은 후속. Guest 감사는 매일 유지로 확정, 상시 Firestore 백업 유지.
 3. 인터벌·이정표 실폰/실센서 확인, 반복 렌더링 스택 확보. 거리 안내·센서/RPM·관전 UID 수정은 로컬 커밋·미배포.
