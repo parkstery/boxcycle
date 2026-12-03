@@ -50,8 +50,8 @@ Spinatlas의 핵심 가치는 「혼자가 아니라 함께 달리기」다. 이
 | 초대 이름·대상 | Ride Invite, 「Trail 1개」 | **Trail 초대**, 대상은 **코스(Publication)**. 열린 Trail은 선택 | Ontology상 Trail은 ▶ 때 자동 개설되는 라이브 한 판이므로, 초대 시점에는 대상 Trail이 없을 수 있다 |
 | 응원 | Kudos=「응원」 | **응원(Kudos)** 유지(Chief 12-03 확정). 코드 식별자 `kudos` | 기존 주행 응원 연출(`rideHalfwayCheer.ts` 등)과는 문서·코드에서 「응원(Kudos)」/「주행 응원 연출」로 구분 |
 | 초대 메모 | 자유 140자 | **R1은 정해진 문구 중 선택**(Chief 12-03 확정) | 자유 글이 없으면 신고·숨김·보존 운영 부담이 크게 준다 |
-| 알림 | Step 0 결과에 따라 푸시 또는 알림함 | **R1은 앱 안 알림함.** 웹 푸시는 별도 단계 | 서비스 워커·PWA manifest·FCM이 아직 없다 |
-| i18n | 모든 문자열 i18n 키, 영어 기본 | **소통 문자열만 한 모듈에 모은다.** 앱 전체 i18n 도입은 별도 결정 | 앱에 i18n 체계가 없다. 도입은 앱 전체 범위다 |
+| 알림 | Step 0 결과에 따라 푸시 또는 알림함 | **R1은 앱 안 알림함만**(Chief 12-03 확정). 웹 푸시는 R3 | 서비스 워커·PWA manifest·FCM이 아직 없다 |
+| i18n | 모든 문자열 i18n 키, 영어 기본 | **소통 문자열만 한 모듈에 모은다**(Chief 12-03 확정). 앱 전체 i18n 도입은 별도 결정 | 앱에 i18n 체계가 없다. 도입은 앱 전체 범위다 |
 | 연결 자격 후보 | 같은 시간대 같은 Trail, `?trail=` 공유 링크, 고스트 | 같은 Trail 동행 기록 중심. 링크·고스트 후보는 제외 또는 재정의 | `?trail=`은 URL 인자일 뿐 도착 기록이 없다. 「고스트」 개념은 없고 페이서는 서버에 남지 않는다 |
 | R2 판단 | 지표 목록 | 지표 + **최소 표본** | 사용자가 적으면 수락률 같은 비율이 의미를 갖기 어렵다 |
 | 실행 주체 | Claude Code CLI 단일 세션 | HANDOFF 담당 세션. 담당 교대 시 HANDOFF에 기록 | 현재 HANDOFF 담당은 Codex(12-01 인수) |
@@ -222,7 +222,7 @@ R1 화면 후보:
 | 15 | 문서 위치 | 이 묶음, HANDOFF, reference, Ontology, 결정 로그, 상태보드 | 설계 문서를 둘 reference 경로 제안 |
 | 16 | Trail 합류 | 공개 Trail 40명 상한, 만석 시 같은 코스 선택 흐름 | 초대 수락자가 초대자와 같은 Trail로 들어가는 방법 |
 
-산출물: `C:\20.HDev\boxcycle\document\ops\20261203-rider-social\02-step0-audit.md`
+산출물: `C:\20.HDev\boxcycle\document\ops\20261203-rider-social\03-result-step0-audit.md`
 
 보고서 필수 내용:
 
@@ -376,7 +376,7 @@ R1 화면 후보:
 | 문서 | 내용 |
 |---|---|
 | 이 묶음 `README.md` | 상태, Step 진행, 문서 목록 |
-| `02-step0-audit.md` 이후 Step 문서 | 7장 보고 형식 |
+| `03-result-step0-audit.md` 이후 Step 문서 | 7장 보고 형식 |
 | [HANDOFF](../HANDOFF.md) | 진행 중 두 줄, Chief 결정 대기 |
 | [Ontology](../../reference/product/260714-RTW-Ontology.md) | 용어 확정 시 먼저 수정 |
 | [결정 로그](../../260707-RTW-결정-로그.md) | Chief 결정 한 줄 |
@@ -390,7 +390,7 @@ R1 화면 후보:
 1. `main2`인지, 작업 트리에 남의 변경이 있는지 확인한다. 남의 변경은 건드리지 말고 보고서에 기록한다
 2. HANDOFF 「진행 중」에 담당·대상 파일·다음 명령 두 줄을 적는다
 3. 6장 Step 0의 16개 항목을 조사한다
-4. `02-step0-audit.md`를 작성하고 묶음 README를 갱신한다
+4. `03-result-step0-audit.md`를 작성하고 묶음 README를 갱신한다
 5. 보고서와 함께 아래 질문에 답한다
    1. `lib/social`을 현재 구조에 어떻게 넣고 게이트로 어떻게 강제하는가?
    2. 연결 자격을 기존 데이터로 판정할 수 있는가? 없다면 무엇을 새로 남겨야 하는가?

@@ -12,15 +12,16 @@
 | 파일 | 내용 |
 |---|---|
 | [01-plan-v3.md](01-plan-v3.md) | 구현 계획서 v3 (v2 + 저장소 대조 반영) |
-| 02-step0-audit.md | (v3 승인 후) Step 0 감사 보고서 |
+| [02-task-step0-audit.md](02-task-step0-audit.md) | Codex 작업지시서 — Step 0 감사 |
+| 03-result-step0-audit.md | (Codex 작성 예정) Step 0 감사 보고서 |
 
 v2 원본은 저장소 밖 `C:\Users\kdrea\Downloads\261203-SpinAtlas-메시징-구현계획서-v2.md`이다.
 
 ## Chief 결정 (12-03)
 
 - 확정: 계획 v3 승인, 담당 Codex, 초대 문구=정해진 문구, 응원(Kudos) 표기, 차단 A안(소통만 차단·동행 표시 유지), 연결 자격(같은 Trail 5분 이상 겹침·최근 30일·검색 없음)
-- 남음: R1 알림=앱 안 알림함만(권장), 소통 문자열만 한 모듈에 모음(권장) — Step 0 보고 때 함께 결정
+- 확정: R1 알림=앱 안 알림함만, 소통 문자열만 한 모듈에 모음
 
 ## 다음 한 걸음
 
-Codex가 HANDOFF 「진행 중」에 두 줄을 적고 Step 0 16개 항목을 조사해 `02-step0-audit.md`를 작성한다.
+Codex가 [02-task-step0-audit.md](02-task-step0-audit.md)를 수행해 `03-result-step0-audit.md`를 작성한다.
