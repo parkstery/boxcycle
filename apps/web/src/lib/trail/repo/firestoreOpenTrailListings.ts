@@ -324,12 +324,11 @@ export function mergeActiveOpenTrailRows(
   return [...byId.values()].sort(compareOpenTrailsForListing);
 }
 
-/**
- * Trailhead MENU — `openTrailListings` realtime (활성 라이더 1명 이상만).
- */
+/** 공개 Trail 요약 구독. 주행 중 읽기 전용 소비자는 유령 행을 로컬에서 만료시킨다. */
 export function subscribeOpenTrailListings(
   onChange: (rows: TrailInstance[]) => void,
   onError?: (e: FirestoreError) => void,
+  { readOnly = false }: { readOnly?: boolean } = {},
 ): Unsubscribe {
   const db = getFirebaseFirestore();
   const listingsQuery = query(
@@ -338,42 +337,55 @@ export function subscribeOpenTrailListings(
     limit(OPEN_TRAIL_LISTINGS_LIMIT),
   );
 
-  return trackVisibilityListener(
+  let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+  const unsubscribe = trackVisibilityListener(
     "openTrailListings",
     onSnapshot(
       listingsQuery,
+      { includeMetadataChanges: readOnly },
       (snap) => {
-        const nowMs = Date.now();
-        const rows = snap.docs
-          .map((d) => {
-            const data = d.data({ serverTimestamps: "estimate" }) as Record<string, unknown>;
-            return {
-              row: listingToTrailInstance(d.id, data),
-              createdMs: timestampToMs(data.createdAt),
-              updatedMs: timestampToMs(data.updatedAt),
-            };
-          })
-          .filter(({ row, updatedMs }) => {
-            const stale =
-              updatedMs == null || nowMs - updatedMs > OPEN_TRAIL_LISTING_STALE_MS;
-            if (stale) {
-              // 유령 listing — 숨기고 재계산 예약(비활성이면 삭제, 활성이면 updatedAt 갱신 후 복귀)
-              scheduleOpenTrailListingRefresh(row.id);
-              return false;
+        if (readOnly && snap.metadata.fromCache) return;
+        clearTimeout(expiryTimer);
+        const entries = snap.docs.map((d) => {
+          const data = d.data({ serverTimestamps: "estimate" }) as Record<string, unknown>;
+          const updatedMs = timestampToMs(data.updatedAt);
+          return {
+            row: listingToTrailInstance(d.id, data),
+            expiresAt: updatedMs == null ? 0 : updatedMs + OPEN_TRAIL_LISTING_STALE_MS,
+          };
+        });
+        const publishRows = () => {
+          const nowMs = Date.now();
+          let nextExpiry = Infinity;
+          const rows: TrailInstance[] = [];
+          for (const { row, expiresAt } of entries) {
+            if (expiresAt <= nowMs) {
+              if (!readOnly) scheduleOpenTrailListingRefresh(row.id);
+              continue;
             }
-            return isActiveOpenTrailListing(row);
-          })
-          .map(({ row, createdMs }) => {
-            if (createdMs == null && !createdAtBackfillScheduled.has(row.id)) {
+            if (!isActiveOpenTrailListing(row)) continue;
+            if (!readOnly && row.createdAtMs == null && !createdAtBackfillScheduled.has(row.id)) {
               createdAtBackfillScheduled.add(row.id);
               scheduleOpenTrailListingRefresh(row.id, 500);
             }
-            return row;
-          })
-          .sort(compareOpenTrailsForListing);
-        onChange(rows);
+            rows.push(row);
+            nextExpiry = Math.min(nextExpiry, expiresAt);
+          }
+          if (readOnly && Number.isFinite(nextExpiry)) {
+            expiryTimer = setTimeout(publishRows, Math.max(1, nextExpiry - Date.now()));
+          }
+          onChange(rows.sort(compareOpenTrailsForListing));
+        };
+        publishRows();
       },
-      (err) => onError?.(err),
+      (err) => {
+        clearTimeout(expiryTimer);
+        onError?.(err);
+      },
     ),
   );
+  return () => {
+    clearTimeout(expiryTimer);
+    unsubscribe();
+  };
 }

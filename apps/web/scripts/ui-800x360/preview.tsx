@@ -49,8 +49,7 @@ import type { Camera1Mode } from '../../src/lib/camera/camera1Mode';
 import type { StoredRideSession } from '../../src/lib/ride/rideSessionsStorage';
 import type { LeaderboardResponse } from '../../src/services/leaderboardApi';
 import { LeaderboardGlancePanel, type GlanceTab } from '../../src/components/leaderboard/LeaderboardGlance';
-import { TrailGlanceList } from '../../src/components/trail/TrailGlanceList';
-import { listOpenTrailsForDisplay } from '../../src/components/trail/trailGlance';
+import { useTrailGlanceTab } from '../../src/hooks/useTrailGlanceTab';
 import { LeaderboardSheet } from '../../src/components/leaderboard/LeaderboardSheet';
 import { buildGlanceLiveRows } from '../../src/components/leaderboard/leaderboardGlanceSnapshot';
 import type { LeaderboardBoard, LeaderboardEntry } from '../../src/services/leaderboardApi';
@@ -479,6 +478,8 @@ function Preview() {
     publicationId:`preview-publication-${i}`, regionLabel:['남산 순환로','한강 자전거길','북악 스카이웨이','여의도 한 바퀴'][i%4],
     distanceKm:12.4+i, visibility:'open', status:'open', createdAtMs:Date.now()-i*1000,
     lastActivityAtMs:Date.now(), liveRiderCount:1+i%4,
+    geoCountry: i === 0 ? 'FR' : i === 1 ? 'US' : 'KR',
+    geoContinent: i === 0 ? 'EU' : i === 1 ? 'NA' : 'AS',
   })));
   const [listRequest,setListRequest] = useState<{source:RouteListSource;nonce:number}>({source:'saved',nonce:0});
   const rideStartPulseKey = useRideStartPulseKey(routeSetupToken, stage==='ready-to-start' && panel!=='summary' && !params.has('loading') && !params.has('blocked'));
@@ -536,7 +537,19 @@ function Preview() {
   const leftPanels = useRideLeftPanels(active && interval.view != null);
   // 앱과 같은 규칙: 주행 중이면 첫 Trail 에서 달리는 중.
   const glanceTrailId = active ? previewTrails[0].id : 'default';
-  const glanceTrails = listOpenTrailsForDisplay(previewTrails, glanceTrailId, active ? previewTrails[0] : null, active);
+  const trailGlance = useTrailGlanceTab({
+    openTrails: { rows: previewTrails, ready: true, loading: false, error: null },
+    activeTrailId: glanceTrailId,
+    currentTrail: active ? previewTrails[0] : null,
+    rideSessionActive: active,
+    paused: stage === 'paused',
+    tab: glanceTab,
+    setTab: setGlanceTab,
+    onJoinTrail: id => setTrailPreviewCalls(c => ({ ...c, joined: id })),
+    setMenuOpen: open => setPanel(open ? 'menu' : 'ready'),
+    setPanelOpen: setRankOpen,
+    homeCountry: 'KR',
+  });
   const hasRoute = stage!=='idle'&&stage!=='setup';
   const sensorState = {
     capable: sensorCapable,
@@ -557,13 +570,7 @@ function Preview() {
     myBaseKm: 9.43,
     addedKm: glanceRiding ? 0.07 : 0,
     pedalQualified: true,
-    tab: glanceTab,
-    onTab: setGlanceTab,
-    trail: {
-      count: glanceTrails.length,
-      list: <TrailGlanceList trails={glanceTrails} activeTrailId={glanceTrailId} rideSessionActive={active} loading={false} error={null}
-        onJoinTrail={id=>setTrailPreviewCalls(c=>({...c,joined:id}))} />,
-    },
+    ...trailGlance.glance,
   };
   const summaryRank =
     initial === 'glance-summary'
@@ -784,7 +791,7 @@ function Preview() {
       {trailPreview ? <TrailHubPanel user={{uid:'preview-host'} as User}
         activeTrailId={trailPreviewRiding ? previewTrails[0].id : 'default'}
         currentTrail={trailPreviewRiding ? {...previewTrails[0],visibility:trailPreviewCalls.visibility as 'open'|'private'} : null}
-        openTrails={previewTrails} openTrailsLoading={false} openTrailsError={null}
+        openTrails={previewTrails} openTrailsReady
         rideSessionActive={trailPreviewRiding}
         onJoinTrail={id=>setTrailPreviewCalls(c=>({...c,joined:id}))}
         onSetVisibility={visibility=>setTrailPreviewCalls(c=>({...c,visibility}))}

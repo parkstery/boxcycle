@@ -16,8 +16,7 @@ export type TrailHubPanelProps = {
   activeTrailId: string;
   currentTrail: TrailInstance | null;
   openTrails: TrailInstance[];
-  openTrailsLoading: boolean;
-  openTrailsError: string | null;
+  openTrailsReady: boolean;
   onJoinTrail: (trailId: string, listingPublicationId?: string | null) => void;
   onSetVisibility: (visibility: TrailVisibility) => void;
   visibilityBusy?: boolean;
@@ -37,8 +36,8 @@ export function TrailHubPanel(props: TrailHubPanelProps) {
   const onTrailhead = active === DEFAULT_TRAIL_ID;
 
   const listedTrails = useMemo(
-    () => listOpenTrailsForDisplay(props.openTrails, props.activeTrailId, props.currentTrail, Boolean(props.rideSessionActive)),
-    [props.openTrails, props.activeTrailId, props.currentTrail, props.rideSessionActive],
+    () => listOpenTrailsForDisplay(props.openTrails, props.activeTrailId, Boolean(props.rideSessionActive)),
+    [props.openTrails, props.activeTrailId, props.rideSessionActive],
   );
 
   const canToggleVisibility = canUserManageTrail(props.currentTrail, props.user);
@@ -102,7 +101,7 @@ export function TrailHubPanel(props: TrailHubPanelProps) {
         disabled={!props.onShowTrailList}
       >
         <span>지금 달리는 {TRAIL_LABEL}</span>
-        <strong>{props.openTrailsLoading && listedTrails.length === 0 ? "…" : `${listedTrails.length}개`}</strong>
+        {props.openTrailsReady ? <strong>{listedTrails.length}개</strong> : null}
         <span aria-hidden>›</span>
       </button>
     </section>

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import {
   resolveActiveLiveRideTrailIdsListenerEnabled,
-  resolveOpenTrailsListenerEnabled,
+  resolveOpenTrailsScope,
   resolveWorldLivePublicationRideOverlayEnabled,
 } from "../../src/features/map-overlays/listenerScopePolicy.ts";
 
@@ -42,74 +42,24 @@ const READY = {
   publicationPresenceWorldMapEnabled: false,
 } as const;
 
-describe("resolveOpenTrailsListenerEnabled", () => {
-  it("idle Trailhead → true", () => {
-    assert.equal(
-      resolveOpenTrailsListenerEnabled({
-        ...READY,
-        isRideSessionActive: isRideSessionActive("idle"),
-        menuOpen: false,
-      }),
-      true,
-    );
+describe("resolveOpenTrailsScope", () => {
+  const base = { ...READY, isRideSessionActive: false, trailPanelVisible: false };
+  it("idle Trailhead and ride end keep discovery", () => {
+    assert.equal(resolveOpenTrailsScope(base), "discovery");
   });
 
-  it("active ride + menu closed → false", () => {
-    assert.equal(
-      resolveOpenTrailsListenerEnabled({
-        ...READY,
-        isRideSessionActive: isRideSessionActive("running"),
-        menuOpen: false,
-      }),
-      false,
-    );
-  });
+  for (const status of ["running", "paused"] as const) {
+    it(`${status}: visible Trail tab gets summaries only`, () => {
+      const riding = { ...base, isRideSessionActive: isRideSessionActive(status) };
+      assert.equal(resolveOpenTrailsScope(riding), "off");
+      assert.equal(resolveOpenTrailsScope({ ...riding, trailPanelVisible: true }), "summary");
+    });
+  }
 
-  it("active ride + menu open → true", () => {
-    assert.equal(
-      resolveOpenTrailsListenerEnabled({
-        ...READY,
-        isRideSessionActive: isRideSessionActive("running"),
-        menuOpen: true,
-      }),
-      true,
-    );
-  });
-
-  it("paused + menu closed → false", () => {
-    assert.equal(
-      resolveOpenTrailsListenerEnabled({
-        ...READY,
-        isRideSessionActive: isRideSessionActive("paused"),
-        menuOpen: false,
-      }),
-      false,
-    );
-  });
-
-  it("ride ended → true (재취득)", () => {
-    assert.equal(
-      resolveOpenTrailsListenerEnabled({
-        ...READY,
-        isRideSessionActive: isRideSessionActive("ended"),
-        menuOpen: false,
-      }),
-      true,
-    );
-  });
-
-  it("not configured / not authenticated / no trailhead → false", () => {
-    const base = {
-      ...READY,
-      isRideSessionActive: false,
-      menuOpen: false,
-    };
-    assert.equal(resolveOpenTrailsListenerEnabled({ ...base, configured: false }), false);
-    assert.equal(resolveOpenTrailsListenerEnabled({ ...base, hasUser: false }), false);
-    assert.equal(
-      resolveOpenTrailsListenerEnabled({ ...base, trailheadSessionActive: false }),
-      false,
-    );
+  it("configuration, auth and Trailhead session are required", () => {
+    for (const key of ["configured", "hasUser", "trailheadSessionActive"] as const) {
+      assert.equal(resolveOpenTrailsScope({ ...base, [key]: false }), "off");
+    }
   });
 });
 
@@ -245,7 +195,7 @@ describe("배선 (최소)", () => {
     const app = codeOnly(read("src/App.tsx"));
     const overlays = codeOnly(read("src/features/map-overlays/useAppMapOverlays.ts"));
     assert.match(app, /from\s+["'].*listenerScopePolicy["']/);
-    assert.match(app, /resolveOpenTrailsListenerEnabled\(/);
+    assert.match(app, /resolveOpenTrailsScope\(/);
     assert.match(overlays, /from\s+["'].*listenerScopePolicy["']/);
     assert.match(overlays, /resolveActiveLiveRideTrailIdsListenerEnabled\(/);
     assert.match(overlays, /resolveWorldLivePublicationRideOverlayEligible\(/);

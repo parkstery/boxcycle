@@ -286,8 +286,7 @@ export function Preview() {
           activeTrailId={DEFAULT_TRAIL_ID}
           currentTrail={null}
           openTrails={openTrails}
-          openTrailsLoading={loading}
-          openTrailsError={null}
+          openTrailsReady={!loading}
           onJoinTrail={(id) => setLastAction(`합류 ${id}`)}
           onSetVisibility={noop}
         />

@@ -22,7 +22,7 @@ export type LeaderboardGlanceViewProps = {
   addedKm: number;
   pedalQualified: boolean;
   /** 오른쪽 목록 자리를 「주간 순위 | Trail」 탭으로 나눠 쓴다. 없으면 순위만. */
-  trail?: { count: number; /** 메뉴 「지금 달리는 Trail」로 열 때마다 +1 — Trail 탭을 한 번 반짝인다 */ pulse?: number; list: ReactNode; /** Trail 탭 머리줄 오른쪽 자리(지역 칩) */ headTool?: ReactNode };
+  trail?: { count: number | null; /** 메뉴 「지금 달리는 Trail」로 열 때마다 +1 — Trail 탭을 한 번 반짝인다 */ pulse?: number; list: ReactNode; /** Trail 탭 머리줄 오른쪽 자리(지역 칩) */ headTool?: ReactNode };
   tab?: GlanceTab;
   onTab?: (tab: GlanceTab) => void;
 };
@@ -115,10 +115,10 @@ export function LeaderboardGlancePanel(props: LeaderboardGlanceViewProps) {
                 <button type="button" role="tab" aria-selected={tab === "rank"} className="lb-glance__tab" onClick={() => props.onTab?.("rank")}>주간 순위</button>
                 <button type="button" role="tab" aria-selected={tab === "trail"} key={`trail-tab-${trail.pulse ?? 0}`}
                   className={`lb-glance__tab${trail.pulse ? " lb-glance__tab--pulse" : ""}`} onClick={() => props.onTab?.("trail")}>
-                  Trail <span className="lb-glance__tab-count">{trail.count}</span>
+                  Trail{trail.count != null ? <> <span className="lb-glance__tab-count">{trail.count}</span></> : null}
                 </button>
               </div>
-              {tab === "trail" ? trail.headTool : null}
+              {showPanel && tab === "trail" ? trail.headTool : null}
               {tab === "rank" && mode === "map" ? (
                 <button type="button" className="lb-glance__outline lb-glance__outline--link" onClick={onOpenFullLeaderboard}>전체 보기 ›</button>
               ) : null}

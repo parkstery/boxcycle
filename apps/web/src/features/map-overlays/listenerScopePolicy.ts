@@ -3,27 +3,20 @@
  * Pure policy — no React / Firebase imports.
  */
 
-export type OpenTrailsListenerEnabledOpts = {
+export type OpenTrailsScope = "off" | "summary" | "discovery";
+
+export type OpenTrailsScopeOpts = {
   configured: boolean;
   hasUser: boolean;
   trailheadSessionActive: boolean;
   isRideSessionActive: boolean;
-  menuOpen: boolean;
+  trailPanelVisible: boolean;
 };
 
-/**
- * Trailhead `openTrailListings` + CG: idle Trailhead 또는 주행 중 메뉴 열림에서만.
- * 주행 + 메뉴 닫힘이면 listing/CG 를 내려 현재 Trail peer 허브만 남긴다.
- */
-export function resolveOpenTrailsListenerEnabled(
-  opts: OpenTrailsListenerEnabledOpts,
-): boolean {
-  return Boolean(
-    opts.configured &&
-      opts.hasUser &&
-      opts.trailheadSessionActive &&
-      (!opts.isRideSessionActive || opts.menuOpen),
-  );
+export function resolveOpenTrailsScope(opts: OpenTrailsScopeOpts): OpenTrailsScope {
+  if (!opts.configured || !opts.hasUser || !opts.trailheadSessionActive) return "off";
+  if (!opts.isRideSessionActive) return "discovery";
+  return opts.trailPanelVisible ? "summary" : "off";
 }
 
 export type ActiveLiveRideTrailIdsListenerEnabledOpts = {

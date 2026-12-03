@@ -10,51 +10,52 @@ import { countTrailLiveRidersFresh } from "../lib/trail/repo/firestoreTrailLiveP
 import { acquireActiveLiveRideTrailIdsSubscription } from "../lib/trail/repo/activeLiveRideTrailIdsSubscriptionHub";
 import { fetchTrailInstance, type TrailInstance } from "../lib/trail/repo/firestoreTrailInstance";
 import { trailHasConfiguredRoute } from "../lib/trail/trailAccessPolicy";
+import type { OpenTrailsScope } from "../features/map-overlays/listenerScopePolicy";
 
-/**
- * Trailhead MENU — `openTrailListings` + `livePublicationRides` CG (주행 중 Trail만).
- * listing 이 없거나 CF 미동기화여도 CG 기준으로 다른 라이더 Trail 을 표시한다.
- */
-export function useOpenTrails(opts: { enabled: boolean }) {
-  const [rows, setRows] = useState<TrailInstance[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+type ListingSnapshot = { scope: OpenTrailsScope; rows: TrailInstance[]; error: string | null };
+const NO_ROWS: TrailInstance[] = [];
 
+export function useOpenTrails(scope: OpenTrailsScope) {
+  const [snapshot, setSnapshot] = useState<ListingSnapshot | null>(null);
   useEffect(() => {
-    if (!opts.enabled) {
-      startTransition(() => {
-        setRows([]);
-        setError(null);
-        setLoading(false);
-      });
+    if (scope === "off") {
+      startTransition(() => setSnapshot(null));
       return;
     }
 
     let cancelled = false;
-    let firstSnapshot = true;
+    const reportError = (err: FirestoreError) => {
+      if (cancelled) return;
+      startTransition(() => setSnapshot((previous) => ({
+        scope,
+        rows: previous?.scope === scope ? previous.rows : NO_ROWS,
+        error: err.message,
+      })));
+    };
+    if (scope === "summary") {
+      const unsubscribe = subscribeOpenTrailListings((rows) => {
+        if (cancelled) return;
+        startTransition(() => setSnapshot({ scope, rows, error: null }));
+      }, reportError, { readOnly: true });
+      return () => {
+        cancelled = true;
+        unsubscribe();
+      };
+    }
+
     let listingRows: TrailInstance[] = [];
+    let listingReceived = false;
     let activeTrailIds: string[] = [];
     const enrichedById = new Map<string, TrailInstance>();
     let enrichGen = 0;
 
-    startTransition(() => {
-      setLoading(true);
-      setError(null);
-    });
-
     const emit = () => {
-      if (cancelled) return;
+      if (cancelled || !listingReceived) return;
       const fromActive = activeTrailIds
         .map((id) => enrichedById.get(id))
         .filter((t): t is TrailInstance => t != null);
-      startTransition(() => {
-        setRows(mergeActiveOpenTrailRows(listingRows, fromActive));
-        setError(null);
-        if (firstSnapshot) {
-          setLoading(false);
-          firstSnapshot = false;
-        }
-      });
+      const rows = mergeActiveOpenTrailRows(listingRows, fromActive);
+      startTransition(() => setSnapshot({ scope, rows, error: null }));
     };
 
     const syncEnrichedFromActiveRides = async () => {
@@ -105,19 +106,11 @@ export function useOpenTrails(opts: { enabled: boolean }) {
     const unsubListings = subscribeOpenTrailListings(
       (next) => {
         listingRows = next;
+        listingReceived = true;
         emit();
         void syncEnrichedFromActiveRides();
       },
-      (err: FirestoreError) => {
-        if (cancelled) return;
-        startTransition(() => {
-          setError(err.message);
-          if (firstSnapshot) {
-            setLoading(false);
-            firstSnapshot = false;
-          }
-        });
-      },
+      reportError,
     );
 
     const unsubActive = acquireActiveLiveRideTrailIdsSubscription(
@@ -125,16 +118,7 @@ export function useOpenTrails(opts: { enabled: boolean }) {
         activeTrailIds = ids.map(sanitizeTrailId).filter((id) => id !== DEFAULT_TRAIL_ID);
         void syncEnrichedFromActiveRides();
       },
-      (err: FirestoreError) => {
-        if (cancelled) return;
-        startTransition(() => {
-          setError(err.message);
-          if (firstSnapshot) {
-            setLoading(false);
-            firstSnapshot = false;
-          }
-        });
-      },
+      reportError,
     );
 
     // 메뉴 열린 동안 유령 listing 재검사 — 라이더 비정상 종료 시 스냅샷이 다시 오지
@@ -149,7 +133,13 @@ export function useOpenTrails(opts: { enabled: boolean }) {
       unsubListings();
       unsubActive();
     };
-  }, [opts.enabled]);
+  }, [scope]);
 
-  return { rows, loading, error };
+  const current = snapshot?.scope === scope && scope !== "off" ? snapshot : null;
+  return {
+    rows: current?.rows ?? NO_ROWS,
+    ready: current != null && current.error == null,
+    loading: scope !== "off" && current == null,
+    error: current?.error ?? null,
+  };
 }

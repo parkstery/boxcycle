@@ -20,7 +20,8 @@ import {
   invalidateRouteActivityCache,
 } from "./lib/activity/repo/firestoreRouteActivity";
 import { AppMapStage, RouteMinimap, useAppMapOverlays } from "./features/map-overlays";
-import { resolveOpenTrailsListenerEnabled } from "./features/map-overlays/listenerScopePolicy";
+import { resolveOpenTrailsScope } from "./features/map-overlays/listenerScopePolicy";
+import type { GlanceTab } from "./components/leaderboard/LeaderboardGlance";
 import { RouteDock, useRouteDockStops, type RouteDockStop, type RouteDockStopId } from "./components/route-dock";
 import { RideControlBar } from "./components/ride/RideControlBar";
 import { armPostRideActivityWatch } from "./lib/activity/activityWorldPollSignals";
@@ -654,6 +655,7 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rideStatus]);
   const leaderboardGlance = useLeaderboardGlance(user, rideStatus !== "idle");
+  const [glanceTab, setGlanceTab] = useState<GlanceTab>("rank");
   const { enabled: rideIntervalEnabled, onEnabled: handleRideIntervalEnabled, view: rideInterval, config: rideIntervalConfig, onConfig: handleRideIntervalConfig, runKey: rideIntervalRunKey, intensity: intervalIntensity, onIntensity: setIntervalIntensity, sampleWorkouts, finishWorkouts } =
     useRideInterval(rideStatus, rideMetrics.accumulatedMs, false, undefined, { ownerUid: user?.uid ?? null, weightKg: calorieProfile.weightKg, activeSecRef: pedalActiveSecRef, signalGapRef: calorieSignalGapRef });
   const isQuickIntervalRoute = rideIntervalEnabled && !routeLoading && quickIntervalGeometry !== null && quickIntervalGeometry === routeGeometry;
@@ -1015,16 +1017,15 @@ export default function App() {
     }
   }, [isRideSessionActive, ridingTrailId, trailId]);
 
-  const openTrailsQuery = useOpenTrails({
-    /** Trailhead idle 또는 주행 중 메뉴 열림 — 주행+메뉴닫힘이면 listing/CG 해제 */
-    enabled: resolveOpenTrailsListenerEnabled({
+  const openTrailsQuery = useOpenTrails(
+    resolveOpenTrailsScope({
       configured,
       hasUser: Boolean(user),
       trailheadSessionActive,
       isRideSessionActive,
-      menuOpen,
+      trailPanelVisible: pageVisible && leaderboardGlance.panelOpen && glanceTab === "trail",
     }),
-  });
+  );
 
   /** HUD·네임태그·TrailHub — fetch 전 seed·공개 목록으로 `displayNumber` 보강 */
   const trailMetaForDisplay = useMemo((): TrailInstance | null => {
@@ -1462,7 +1463,8 @@ export default function App() {
     [rideStatus, setRouteSummary, setTrailDraft, setTrailId, loadCourseRouteForTrailJoin, user],
   );
   const trailGlance = useTrailGlanceTab({ openTrails: openTrailsQuery, activeTrailId: menuTrailSanitizedId, currentTrail: menuTrailMetaForDisplay,
-    rideSessionActive: isRideSessionActive, onJoinTrail: joinTrailAndCloseMenu, setMenuOpen, setPanelOpen: leaderboardGlance.setPanelOpen, homeCountry: userTier.homeCountry });
+    tab: glanceTab, setTab: setGlanceTab, rideSessionActive: isRideSessionActive, paused: rideStatus === "paused",
+    onJoinTrail: joinTrailAndCloseMenu, setMenuOpen, setPanelOpen: leaderboardGlance.setPanelOpen, homeCountry: userTier.homeCountry });
 
   const handleSetTrailVisibility = useCallback(
     (visibility: "open" | "private") => {
@@ -3599,8 +3601,7 @@ export default function App() {
           activeTrailId={menuTrailSanitizedId}
           currentTrail={menuTrailMetaForDisplay}
           openTrails={openTrailsQuery.rows}
-          openTrailsLoading={openTrailsQuery.loading}
-          openTrailsError={openTrailsQuery.error}
+          openTrailsReady={openTrailsQuery.ready}
           onJoinTrail={joinTrailAndCloseMenu}
           onSetVisibility={handleSetTrailVisibility}
           visibilityBusy={trailVisibilityBusy}

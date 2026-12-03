@@ -54,13 +54,13 @@ describe("목록 지역 필터", () => {
   });
 
   it("메뉴 — 세계·내 국가·목록에 있는 대륙/국가, 내 국가는 한 번만", () => {
-    const m = buildRegionMenu(rows, "KR", ["country:JP"]);
+    const m = buildRegionMenu(rows, "KR", ["country:JP", "country:KR", "continent:EU", "country:US"]);
     assert.deepEqual(m.map((i) => `${i.group}:${i.key}`), [
       "base:world",
       "base:country:KR",
       "continent:continent:AS",
       "continent:continent:EU",
-      "recent:country:JP",
+      "recent:country:US",
       "country:country:JP",
       "country:country:FR",
     ]);
@@ -68,6 +68,12 @@ describe("목록 지역 필터", () => {
     const guest = buildRegionMenu(rows, null, []);
     assert.ok(!guest.some((i) => i.tag));
     assert.ok(guest.some((i) => i.key === "country:KR" && i.group === "country"));
+    const grouped = buildRegionMenu(rows, "KR", ["country:FR"], true);
+    assert.deepEqual(grouped.map(({ key, nested }) => [key, Boolean(nested)]), [
+      ["world", false], ["country:KR", false],
+      ["continent:AS", false], ["country:JP", true],
+      ["continent:EU", false], ["country:FR", true],
+    ]);
   });
 });
 

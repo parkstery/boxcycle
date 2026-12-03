@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import {
   resolveActiveLiveRideTrailIdsListenerEnabled,
-  resolveOpenTrailsListenerEnabled,
+  resolveOpenTrailsScope,
   resolveWorldLivePublicationRideOverlayEligible,
   resolveWorldLivePublicationRideOverlayEnabled,
 } from "../../src/features/map-overlays/listenerScopePolicy.ts";
@@ -24,17 +24,17 @@ function codeOnly(src: string): string {
 describe("visibility gate contracts (Trailhead idle)", () => {
   it("OpenTrails enabled has no pageVisible parameter (kept across visibility)", () => {
     assert.equal(
-      resolveOpenTrailsListenerEnabled({
+      resolveOpenTrailsScope({
         configured: true,
         hasUser: true,
         trailheadSessionActive: true,
         isRideSessionActive: false,
-        menuOpen: false,
+        trailPanelVisible: false,
       }),
-      true,
+      "discovery",
     );
     const src = codeOnly(read("src/features/map-overlays/listenerScopePolicy.ts"));
-    const start = src.indexOf("export function resolveOpenTrailsListenerEnabled");
+    const start = src.indexOf("export function resolveOpenTrailsScope");
     const end = src.indexOf("export type ActiveLiveRideTrailIdsListenerEnabledOpts");
     const openTrailsFn = src.slice(start, end);
     assert.ok(openTrailsFn.length > 0, "OpenTrails function slice");

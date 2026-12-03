@@ -2,9 +2,10 @@ import { test, expect, type Page } from "./open-meteo-stub";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { stubMapboxStyle } from "./mapbox-stub";
 import {
   dismissRideSummaryIfAny,
-  ensureRiding,
+  ensureRideInputReady,
   guestStart,
   loadIntroCourse,
 } from "./rideEntryHelpers";
@@ -49,6 +50,7 @@ type HubSnap = {
 };
 type ReadSnap = {
   atMs?: number;
+  visibility?: { listeners?: { openTrailListings?: UnderlyingMeter } };
   underlying?: {
     rtdbOnValue?: UnderlyingMeter;
     trailOnSnapshot?: UnderlyingMeter;
@@ -160,6 +162,12 @@ async function pollCgOpen(page: Page, expected: number, label: string): Promise<
   return last;
 }
 
+async function expectListingListeners(page: Page, expected: number) {
+  await expect.poll(async () => {
+    const snap = await readSubs(page);
+    return "unmeasurable" in snap ? null : snap.visibility?.listeners?.openTrailListings?.open;
+  }).toBe(expected);
+}
 function hubHasTrailSlot(hub: HubSnap | null | undefined, trailId: string): boolean {
   return (hub?.slots ?? []).some((s) => s.trailId === trailId);
 }
@@ -211,7 +219,7 @@ function menuOpenRoot(page: Page) {
 
 async function openTrailMenu(page: Page): Promise<void> {
   if ((await menuOpenRoot(page).count()) === 0) {
-    await page.getByRole("button", { name: "Trail 메뉴" }).click();
+    await page.getByRole("button", { name: "Trail 메뉴", exact: true }).press("Enter", { timeout: 10_000 });
   }
   await expect(menuOpenRoot(page)).toHaveCount(1, { timeout: 15_000 });
   // 10-30 Chief: 메뉴는 Trail 전용 — 「입문」 출처 버튼이 없어 메뉴 dialog 로 열림을 본다.
@@ -227,7 +235,7 @@ async function closeTrailMenu(page: Page): Promise<void> {
 test.describe("listener-scope ride release/reacquire (emulator)", () => {
   test.skip(!UNDER_EMULATOR, "Firebase emulator required — npm run test:e2e:listener-scope");
 
-  test("CG release mid-ride, reacquire on menu, restore on end", async ({ page }) => {
+  test("주행 중에는 Trail 탭의 요약만 구독하고 종료하면 검색을 복원한다", async ({ page, request }) => {
     assertEmulatorHostOnly();
     test.setTimeout(180_000);
 
@@ -242,7 +250,8 @@ test.describe("listener-scope ride release/reacquire (emulator)", () => {
     const states: Record<string, StateMeter & { note?: string }> = {};
     const notes: string[] = [];
 
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 800, height: 360 });
+    await stubMapboxStyle(page);
     await page.goto("/");
     await guestStart(page);
     await waitMeters(page);
@@ -252,11 +261,14 @@ test.describe("listener-scope ride release/reacquire (emulator)", () => {
     notes.push(`emulatorHost=${EMULATOR_HOST}`);
 
     // 2) Intro ride, menu closed → CG released; current-Trail peer hub remains
-    await loadIntroCourse(page, { pick: "first" });
-    await ensureRiding(page);
+    await loadIntroCourse(page, { pick: "last" });
+    await ensureRideInputReady(page);
+    await page.getByRole("button", { name: "주행 시작", exact: true }).click();
+    await expect(page.getByRole("button", { name: "주행 종료", exact: true })).toBeEnabled({ timeout: 30_000 });
     await closeTrailMenu(page);
 
     states.rideMenuClosed = await pollCgOpen(page, 0, "rideMenuClosed");
+    await expectListingListeners(page, 0);
     expect(
       states.rideMenuClosed.trailOnSnapshotOpen,
       "current-Trail peer listener (trailOnSnapshot) should remain open",
@@ -270,17 +282,43 @@ test.describe("listener-scope ride release/reacquire (emulator)", () => {
       notes.push("rtdbOnValue open not asserted (solo / unavailable)");
     }
 
-    // 3) Mid-ride menu open → CG reacquire + menu UI
+    // 3) Menu does not reopen discovery. Its shortcut opens the public summary.
+    await page.keyboard.press("Shift");
     await openTrailMenu(page);
-    states.rideMenuOpen = await pollCgOpen(page, 1, "rideMenuOpen");
-    await expect(menuOpenRoot(page)).toHaveCount(1);
-    await expect(page.getByRole("dialog", { name: "메뉴", exact: true })).toBeVisible();
-
-    // 4) Close menu → CG release again
-    await closeTrailMenu(page);
-    states.rideMenuClosedAgain = await pollCgOpen(page, 0, "rideMenuClosedAgain");
+    states.rideMenuOpen = await pollCgOpen(page, 0, "rideMenuOpen");
+    await expectListingListeners(page, 0);
+    const project = process.env.GCLOUD_PROJECT || "boxcycle-dc2df";
+    const at = { timestampValue: new Date().toISOString() };
+    const listing = await request.patch(
+      `http://${EMULATOR_HOST}/v1/projects/${project}/databases/(default)/documents/openTrailListings/trail-region-summary-test`,
+      { headers: { Authorization: "Bearer owner" }, data: { fields: {
+        trailId: { stringValue: "trail-region-summary-test" }, hostUid: { stringValue: "trail-region-summary-host" },
+        publicationId: { stringValue: "basic-intro-nyc-central-park" },
+        displayNumber: { integerValue: "913" }, riderCount: { integerValue: "2" },
+        regionLabel: { stringValue: "79 West Drive" }, distanceKm: { doubleValue: 0.5 },
+        geoCountry: { stringValue: "US" }, geoContinent: { stringValue: "NA" },
+        updatedAt: at, createdAt: at,
+      } } },
+    );
+    expect(listing.ok()).toBe(true);
+    await menuOpenRoot(page).getByRole("button", { name: /지금 달리는 Trail/ }).click();
+    const panel = page.locator("#lb-glance-panel");
+    await expectListingListeners(page, 1);
+    states.rideTrailTab = await pollCgOpen(page, 0, "rideTrailTab");
+    const publicRow = panel.locator(".lb-glance__row--trail").filter({ hasText: "West Drive" });
+    await expect(publicRow).toContainText("2명", { timeout: 25_000 });
+    await expect(publicRow.getByRole("button")).toHaveCount(0);
+    await expect(panel.locator(".lb-glance__row--trail").first()).toHaveAttribute("aria-current", "true");
+    await panel.getByRole("button", { name: /지역 범위/ }).click();
+    await page.getByRole("menuitemradio", { name: /북아메리카.*개/ }).click();
+    await expect(panel.getByRole("button", { name: /지역 범위/ })).toContainText("북아메리카");
+    await expect(publicRow).toBeVisible();
+    await expect(panel.locator(".lb-glance__row--trail").first()).toHaveAttribute("aria-current", "true");
+    await panel.getByRole("tab", { name: "주간 순위" }).click();
+    await expectListingListeners(page, 0);
 
     // 5) End ride → idle discovery CG; DEFAULT_TRAIL residual peer subs must clear
+    await page.keyboard.press("Shift");
     await endRide(page);
     const afterEndImmediate = await readStateMeter(page);
     states.afterEndRideImmediate = {
@@ -338,8 +376,8 @@ test.describe("listener-scope ride release/reacquire (emulator)", () => {
     // First four states are required regardless of end-step applicability
     expect(states.trailheadIdle.collectionGroupOpen).toBe(1);
     expect(states.rideMenuClosed.collectionGroupOpen).toBe(0);
-    expect(states.rideMenuOpen.collectionGroupOpen).toBe(1);
-    expect(states.rideMenuClosedAgain.collectionGroupOpen).toBe(0);
+    expect(states.rideMenuOpen.collectionGroupOpen).toBe(0);
+    expect(states.rideTrailTab.collectionGroupOpen).toBe(0);
     if (endStepApplicable) {
       expect(states.afterEndRide.collectionGroupOpen).toBe(1);
     }

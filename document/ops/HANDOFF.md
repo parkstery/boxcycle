@@ -9,9 +9,11 @@
 
 ## 진행 중
 
-지도(Codex): 펄스 탭 정보→선택 합류. 운영 반영·번들 대조. E2E1·quick1866 PASS.
+Trail(Codex): apps/web 공통 목록. 빌드·UI2·구독 PASS. idle 실패. 다음 Hosting 배포.
 
-주간 순위 7e5dfa1c: 탭·주행 거리 한 글자 들여쓰기. 순위8·주행1·빌드 PASS, 툴바 12 실패. 운영 반영.
+지도: 펄스 합류 배포, E2E1·quick1866 PASS.
+
+주간 순위 7e5dfa1c 배포. 순위8·주행1·빌드 PASS, 툴바12 실패.
 
 3단계(Codex): 공개 Trail 40명·만석 시 같은 코스 직접 선택 구현. 38+6→2 승인, 좌석 재사용, E2E4·Functions307 PASS.
 운영 배포·대조 완료(Codex): 함수 5개·Hosting·Firestore·양쪽 RTDB Rules, 전환 시 리스 0.

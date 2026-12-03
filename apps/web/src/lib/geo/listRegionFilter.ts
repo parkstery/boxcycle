@@ -77,6 +77,7 @@ type RegionMenuItem = {
   /** 「내 국가」 */
   tag?: string;
   group: "base" | "recent" | "continent" | "country";
+  nested?: boolean;
 };
 
 /**
@@ -87,21 +88,36 @@ export function buildRegionMenu(
   geos: readonly RegionGeo[],
   homeCountry: string | null,
   recents: readonly ListRegionKey[],
+  groupCountries = false,
 ): RegionMenuItem[] {
   const items: RegionMenuItem[] = [{ key: WORLD_REGION, label: "세계", group: "base" }];
   if (homeCountry) {
     items.push({ key: `country:${homeCountry}`, label: regionLabel(`country:${homeCountry}`), tag: "내 국가", group: "base" });
   }
-  const continents = new Set(geos.map((g) => g.geoContinent).filter((c): c is string => !!c && c in CONTINENT_LABELS));
-  for (const code of Object.keys(CONTINENT_LABELS)) {
-    if (continents.has(code)) items.push({ key: `continent:${code}`, label: CONTINENT_LABELS[code]!, group: "continent" });
-  }
-  for (const k of recents) items.push({ key: k, label: regionLabel(k), group: "recent" });
+  const continents = new Set(geos.map((g) => g.geoContinent));
   const countries = [...new Set(geos.map((g) => g.geoCountry).filter((c): c is string => !!c && /^[A-Z]{2}$/.test(c)))]
     .filter((c) => c !== homeCountry)
     .map((c) => ({ key: `country:${c}` as ListRegionKey, label: regionLabel(`country:${c}`), group: "country" as const }))
     .sort((a, b) => a.label.localeCompare(b.label, "ko"));
-  return [...items, ...countries];
+  const nestedKeys = new Set<ListRegionKey>();
+  for (const code of Object.keys(CONTINENT_LABELS)) {
+    if (!continents.has(code)) continue;
+    items.push({ key: `continent:${code}`, label: CONTINENT_LABELS[code]!, group: "continent" });
+    if (!groupCountries) continue;
+    for (const country of countries) {
+      if (!nestedKeys.has(country.key) && geos.some((geo) => geo.geoContinent === code && country.key === `country:${geo.geoCountry}`)) {
+        items.push({ ...country, nested: true });
+        nestedKeys.add(country.key);
+      }
+    }
+  }
+  const available = new Set([...items, ...countries].map((item) => item.key));
+  for (const key of recents) {
+    if (available.has(key)) continue;
+    items.push({ key, label: regionLabel(key), group: "recent" });
+    available.add(key);
+  }
+  return [...items, ...countries.filter((country) => !nestedKeys.has(country.key))];
 }
 
 export function loadListRegion(id: ListRegionListId): ListRegionKey {

@@ -5,6 +5,31 @@ import path from 'node:path';
 const preview = '/scripts/ui-800x360/preview.html';
 const evidence = process.env.TOOLBAR_TRAIL_EVIDENCE;
 test.use({ reducedMotion: 'reduce' });
+
+test('지역을 바꿔도 내 Trail은 고정되고 공개 목록 개수는 지역 기준으로 표시된다', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 360 });
+  await page.goto(`${preview}?state=glance-riding&glanceTab=trail`);
+  const panel = page.locator('#lb-glance-panel');
+  const own = panel.locator('li[aria-current="true"]');
+  const region = panel.getByRole('button', { name: /지역 범위/ });
+  await expect(own).toContainText('내 Trail · 주행 중');
+  await expect(panel.getByRole('tab', { name: 'Trail 12' })).toBeVisible();
+  await expect(region).toContainText('세계· 12개');
+  await region.click();
+  await page.getByRole('menuitemradio', { name: /북아메리카.*1개/ }).click();
+  await expect(region).toContainText('북아메리카· 1개');
+  await expect(panel.locator('li')).toHaveCount(2);
+  await expect(panel.locator('li').first()).toHaveAttribute('aria-current', 'true');
+  await expect(panel.locator('li').nth(1)).toContainText('한강');
+  await expect(panel.getByRole('button', { name: /합류/ })).toHaveCount(0);
+  await region.click();
+  await page.getByRole('menuitemradio', { name: /프랑스.*1개/ }).click();
+  await expect(panel.locator('li')).toHaveCount(1);
+  await expect(own).toBeVisible();
+  await region.click();
+  await expect(page.getByRole('menuitemradio', { name: /프랑스/ })).toHaveCount(1);
+});
+
 for (const size of [{width:800,height:360},{width:736,height:300},{width:699,height:273},{width:667,height:300}]) {
   // Chief 11-02 v4: 오른쪽 아래 2열 4줄 묶음 — 흰 원(구름 아님), 오른쪽 끝·아래 8px, 계정 버튼(오른쪽 위, 넓은 구름) 아래.
   test(`묶음 대기·계정 구석·클릭 ${size.width}`, async ({page}) => {

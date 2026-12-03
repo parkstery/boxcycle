@@ -30,7 +30,7 @@
 
 /* 지도 위 오른쪽 목록(순위·Trail 탭 줄) — 탭과 같은 높이·글자 */
 .list-region-chip--glance {
-  max-width: 72px;
+  max-width: 126px;
   height: 16px;
   padding: 0 7px;
   border: 0;
@@ -76,6 +76,8 @@
   cursor: pointer;
 }
 .list-region-menu__item.is-selected { color: #2457d6; font-weight: 700; }
+.list-region-menu__item--nested { padding-inline-start: 26px; }
+.list-region-menu__count { margin-inline-start: auto; white-space: nowrap; }
 @media (hover: hover) {
   .list-region-menu__item:hover { background: #f1f5f9; }
 }
