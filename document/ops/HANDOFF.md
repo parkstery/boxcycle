@@ -35,7 +35,7 @@ FINISH E안 배포(Codex). quick1853·빌드·운영 SHA 일치. Chief 실검 �
 
 검증: quick1855·서버307·동행 재생·격리 주행 전체 흐름/이름 수정 통과. 격리 RTDB 쓰기 거부 경고. 실폰 전.
 
-MiniMax: Chief 재허용, 호출 PASS. 기계 작업만, Codex 감리.
+MiniMax: 기계 작업만, Codex 감리.
 
 계정 잠금(Codex) · 217a551c push·운영 배포.
 E2E2·quick1843·함수307 PASS. 실기기 전.
@@ -62,12 +62,13 @@ TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·�
 
 표고터치: [기록](20261111-rider15-app-integration/20261129-elevation-touch.md). 표고탭 숨긴 레일 터치 차단. map264/0·build·lint PASS. 실폰·배포 전.
 
-**11-29 자원정책·LAN종료복구·LAN인증·발열·자리배정·시작카메라복구 원문**: [12-02 보존 기록](20261202-handoff-background.md).
+**11-29 원문**: [12-02 보존 기록](20261202-handoff-background.md).
 
 11-28~27 원문 [11-29 보존 기록](20261129-handoff-background.md), 이전 [11-27 보존 기록](20261127-handoff-background.md).
 
 ## 다음 한 걸음
 
+0. 라이더 소통(Codex): 계획 v3 승인(12-03), Step 0 감사만. [묶음](20261203-rider-social/README.md)
 1. 지형OFF 1~6단계 배포(11-26)·[3D View 보고서](20261119-camera-terrain-follow/20261126-3d-view-report.md). 남은 것: 실폰(7단계)·Mapbox 토큰 주소 제한.
 2. 중계 보드/장애 복구와 반응형·적응형 정책은 후속. Guest 감사는 매일 유지로 확정, 상시 Firestore 백업 유지.
 3. 인터벌·이정표 실폰/실센서 확인, 반복 렌더링 스택 확보. 거리 안내·센서/RPM·관전 UID 수정은 로컬 커밋·미배포.

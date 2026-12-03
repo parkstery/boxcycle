@@ -1,3 +1,5 @@
+2026-12-03 **라이더 소통 계획 v3·Ontology / Claude Code**: v2 저장소 대조(문서 위치·담당·우선순위·배포·Trail 초대 대상·푸시/i18n 부재) 반영, Ontology 관전자·Trail 구독·§2.7 소통 등재. 코드 변경 없음, Chief 승인 대기. [묶음](20261203-rider-social/README.md).
+
 2026-11-29 **자원정책 첫 구현 / Codex**: 비주행 표시취소·UI좌표200ms·중복조회차단·도로망 동일data/paint 생략·동일중심 상태유지. quick1799/0·build·실앱E2E1 PASS(결과정착후render0/지도이동재개). UI/센서/저장보존·후속미커밋/미배포. [검증·실패이력](20261111-rider15-app-integration/20261129-device-resource-strategy.md#실행-결과--11-29-codex).
 
 2026-11-29 **커밋·디바이스 자원 전략 / Codex**: Chief 버튼복구확인 후 기존 보완1cb21912커밋(precommit lint오류0경고16). [통합전략 제안](20261111-rider15-app-integration/20261129-device-resource-strategy.md): 비주행0렌더·상태별 실행 정책→주행CPU/GPU/HUD→센서/통신/메모리·실폰 측정. 추가 제품 구현·푸시·배포 없음. 기존 타인 변경 보존.

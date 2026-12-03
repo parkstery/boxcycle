@@ -1,0 +1,26 @@
+# 라이더 소통 (Social) — 작업 묶음
+
+| 항목 | 값 |
+|---|---|
+| 상태 | **APPROVED · Step 0 대기** (계획 v3 Chief 승인 12-03). 담당 **Codex**. 코드·Rules·Functions 변경 없음 |
+| 작성 | 2026-12-03, 수행 agent: **Claude Code(Opus 5.5) 직접** |
+| 범위 | R1 = 연결된 라이더 · Trail 초대 · 응원 · 차단 · 신고 · 알림함. 자유 대화는 R2(별도 승인) |
+| 용어 | [Ontology](../../reference/product/260714-RTW-Ontology.md) §2.3 관전자·Trail 구독, §2.7 라이더 소통 |
+
+## 문서
+
+| 파일 | 내용 |
+|---|---|
+| [01-plan-v3.md](01-plan-v3.md) | 구현 계획서 v3 (v2 + 저장소 대조 반영) |
+| 02-step0-audit.md | (v3 승인 후) Step 0 감사 보고서 |
+
+v2 원본은 저장소 밖 `C:\Users\kdrea\Downloads\261203-SpinAtlas-메시징-구현계획서-v2.md`이다.
+
+## Chief 결정 (12-03)
+
+- 확정: 계획 v3 승인, 담당 Codex, 초대 문구=정해진 문구, 응원(Kudos) 표기, 차단 A안(소통만 차단·동행 표시 유지), 연결 자격(같은 Trail 5분 이상 겹침·최근 30일·검색 없음)
+- 남음: R1 알림=앱 안 알림함만(권장), 소통 문자열만 한 모듈에 모음(권장) — Step 0 보고 때 함께 결정
+
+## 다음 한 걸음
+
+Codex가 HANDOFF 「진행 중」에 두 줄을 적고 Step 0 16개 항목을 조사해 `02-step0-audit.md`를 작성한다.
