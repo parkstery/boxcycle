@@ -5,11 +5,11 @@
 | 담당 | **Codex**(12-01 인수) |
 | 갱신 | 12-03 Codex. |
 | 브랜치 | `main2` · 지형 기본1배 |
-| 마지막 배포 | 12-03 ce29ce73 · index-Bc8LBsP2.js · SHA 9D7218D42A5F. |
+| 마지막 배포 | 12-03 ce9b9930 · index-Agl5pK5z.js · SHA 9A0BBD3990C0. |
 
 ## 진행 중
 
-Trail(Codex): apps/web 공통 목록. 빌드·UI2·구독 PASS. idle 실패. 다음 Hosting 배포.
+Trail(Codex): 공통 목록 Hosting 배포·SHA 대조. quick1864·UI2·구독 PASS, idle 실패.
 
 지도: 펄스 합류 배포, E2E1·quick1866 PASS.
 
