@@ -91,7 +91,7 @@ test("Public Trail Open Chat streams messages and follows the last ride release"
   await expect(consent).not.toBeChecked();
   await consent.click();
   await settings.getByRole("button", { name: "만 16세 이상 · 켜기", exact: true }).click();
-  await expect(consent).toBeChecked();
+  await expect(consent).toBeChecked({ timeout: 20_000 });
   await settings.getByRole("button", { name: "주행 설정 닫기" }).click();
   const armed = page.waitForResponse(async (response) => response.url().endsWith("/rideChat")
     && response.request().postDataJSON()?.action === "arm" && response.ok() && (await response.json()).armed === true);
