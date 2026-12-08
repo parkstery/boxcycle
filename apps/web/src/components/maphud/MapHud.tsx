@@ -86,6 +86,7 @@ export type MapHudProps = {
   account: AccountChipState | null;
   onOpenUserInfo: () => void;
   userInfoOpen: boolean;
+  socialAction?: ReactNode;
   /** 로그아웃 후 등 비로그인 맵 모드에서만 — 게스트/Google 오버레이 열기 */
   onOpenSignedOutAuth?: () => void;
   /** 첫 진입 게이트 카드만 숨긴 뒤에도 stage 가 gate 일 때 — HUD 를 비게이트처럼 취급 */
@@ -684,6 +685,7 @@ export function MapHud(props: MapHudProps) {
               ) : null}
             </div>
           ) : null}
+          {showAccount ? props.socialAction : null}
         </div>
       ) : null}
 

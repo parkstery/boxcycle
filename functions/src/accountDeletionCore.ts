@@ -15,6 +15,7 @@
  */
 import type { Firestore } from "firebase-admin/firestore";
 import type { Database } from "firebase-admin/database";
+import { removeSocialActorInboxItems } from "./social/socialInboxStore.js";
 import {
   buildPresenceIndex,
   deleteGuestUidFirestoreData,
@@ -40,6 +41,18 @@ export const ACCOUNT_DELETION_POLICY: Readonly<Record<string, AccountDeletionAct
   nicknames: "delete",
   livePresence: "delete",
   activeRides: "delete",
+  socialConnections: "delete",
+  trailInvites: "delete",
+  socialInvitePairs: "delete",
+  kudos: "delete",
+  userBlocks: "delete",
+  socialBlockChanges: "delete",
+  socialRideEvidence: "delete",
+  socialSettings: "delete",
+  socialInbox: "delete",
+  socialRateLimits: "delete",
+  socialOutbox: "delete",
+  socialReports: "anonymize",
   openTrailListings: "delete", // 내가 연 목록(hostUid)
   trails: "none", // Trail 기록 자체는 공용 — members/{uid} 하위만 삭제(아래 하위 컬렉션)
   rooms: "none", // 구 Room(유휴)
@@ -212,7 +225,8 @@ export async function deleteAccountData(
   const publicationsAnonymized = await anonymizeOwnedPublications(db, uid);
   const nicknameReleased = await releaseNickname(db, uid, nickname);
   await releaseHeldNicknames(db, uid);
-  const firestoreDocsDeleted = await deleteGuestUidFirestoreData(db, uid, presence);
+  const removedFromOtherInboxes = await removeSocialActorInboxItems(db, uid);
+  const firestoreDocsDeleted = removedFromOtherInboxes + await deleteGuestUidFirestoreData(db, uid, presence);
 
   return { uid, firestoreDocsDeleted, nicknameReleased, publicationsAnonymized, rtdbMotionNodesRemoved };
 }

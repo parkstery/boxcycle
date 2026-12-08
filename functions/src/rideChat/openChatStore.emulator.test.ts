@@ -88,6 +88,45 @@ test("deadline removes access and messages from the old generation only", { time
   assert.equal((await db.ref(`rideChatRooms/${key.id}/${key.generation}/messages`).get()).exists(), false);
 });
 
+test("a Trail has one active room and guests can only observe its current generation", { timeout: 20_000 }, async () => {
+  const { store } = fixture();
+  const trail = { id: "public-trail", generation: randomUUID() };
+  const host = { uid: "host", member: true };
+  const rider = { uid: "rider", member: true };
+  const guest = { uid: "guest", member: false };
+  assert.equal(await store.joinTrail(trail, guest, "guest-tab", "offline"), null);
+  assert.equal(await store.joinTrail(trail, guest, "guest-tab", "online"), null);
+
+  const [first, second] = await Promise.all([
+    store.joinTrail(trail, host, "host-tab", "online"),
+    store.joinTrail(trail, rider, "rider-tab", "online"),
+  ]);
+  assert.ok(first);
+  assert.deepEqual(second?.key, first.key);
+  assert.equal((await store.readState(first.key))?.sessions.length, 2);
+  assert.deepEqual((await store.joinTrail(trail, guest, "guest-tab", "offline"))?.key, first.key);
+  const message = await store.send(first.key, host.uid, "host-tab", "initial", "같이 달려요");
+  assert.ok(message);
+  assert.deepEqual(await store.readMessages(first.key, guest.uid, "guest-tab"), [message]);
+  assert.equal(await store.send(first.key, guest.uid, "guest-tab", "guest-msg", "읽기 전용"), null);
+  assert.equal(await store.joinTrail(trail, guest, "guest-tab", "online"), null);
+  await store.apply(first.key, { type: "leave", uid: rider.uid, sessionId: "rider-tab" });
+  assert.equal((await store.apply(first.key, { type: "leave", uid: host.uid, sessionId: "host-tab" }))?.closed, true);
+  assert.equal(await store.readMessages(first.key, guest.uid, "guest-tab"), null);
+  assert.equal(await store.joinTrail(trail, guest, "guest-tab", "offline"), null);
+
+  const reopened = await store.joinTrail(trail, host, "host-tab", "online");
+  assert.ok(reopened);
+  assert.equal(reopened.key.id, first.key.id);
+  assert.notEqual(reopened.key.generation, first.key.generation);
+  assert.equal(await store.readState(first.key), null);
+  assert.equal(await store.apply(first.key, { type: "close", uid: host.uid, sessionId: "host-tab" }), null);
+  assert.deepEqual(await store.readMessages(reopened.key, host.uid, "host-tab"), []);
+  const recreatedTrail = await store.joinTrail({ ...trail, generation: randomUUID() }, host, "host-tab", "online");
+  assert.ok(recreatedTrail);
+  assert.notEqual(recreatedTrail.key.id, reopened.key.id);
+});
+
 test("a signed-in member has no direct RTDB access to the server-owned room path", { timeout: 20_000 }, async () => {
   const { key, seed, store } = fixture();
   await store.create(seed);

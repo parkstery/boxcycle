@@ -8,7 +8,7 @@
  *   runGuestLifecycleRequest 가 503 JSON 으로 응답한다(클라이언트는 상태 보존·재시도).
  * 정상 계정을 일시 장애로 401(강제 로그아웃)로 만들지 않는 계약이다.
  */
-import { getAuth } from "firebase-admin/auth";
+import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onRequest, type Request } from "firebase-functions/v2/https";
 import type { Response } from "express";
@@ -81,16 +81,15 @@ type StatusJson = { status(code: number): { json(body: unknown): void }; };
  *
  * 정상(토큰 유효 + marker 없음)은 uid 를 돌려준다. 그 외는 응답 후 null.
  */
-export async function verifyUidForAdminHttp(res: StatusJson, token: string): Promise<string | null> {
+export async function verifySessionForAdminHttp(res: StatusJson, token: string): Promise<DecodedIdToken | null> {
   const respond = (error: HttpsError): null => {
     res.status(error.httpErrorCode.status).json({ error: error.toJSON() });
     return null;
   };
 
-  let uid: string;
+  let decoded: DecodedIdToken;
   try {
-    const decoded = await getAuth().verifyIdToken(token, true);
-    uid = decoded.uid;
+    decoded = await getAuth().verifyIdToken(token, true);
   } catch (error) {
     console.error("[guestLifecycle] admin http 토큰 검증 실패", error);
     if (isPermanentTokenVerificationError(error)) {
@@ -103,7 +102,7 @@ export async function verifyUidForAdminHttp(res: StatusJson, token: string): Pro
   }
 
   try {
-    await assertGuestLifecycleWritable(getFirestore(), uid);
+    await assertGuestLifecycleWritable(getFirestore(), decoded.uid);
   } catch (error) {
     console.error("[guestLifecycle] admin http tombstone 게이트", error);
     if (isGuestLifecycleBlockedError(error)) {
@@ -113,7 +112,11 @@ export async function verifyUidForAdminHttp(res: StatusJson, token: string): Pro
       new HttpsError("unavailable", "일시적인 장애입니다. 상태를 유지하고 잠시 후 다시 시도하십시오."),
     );
   }
-  return uid;
+  return decoded;
+}
+
+export async function verifyUidForAdminHttp(res: StatusJson, token: string): Promise<string | null> {
+  return (await verifySessionForAdminHttp(res, token))?.uid ?? null;
 }
 
 /**

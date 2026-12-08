@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spinatlas 라이더 소통 개정 시안</title>
+<link rel="stylesheet" href="../../../apps/web/src/tokens.css">
+<link rel="stylesheet" href="../../../apps/web/src/components/maphud/MapHud.css">
+<link rel="stylesheet" href="../../../apps/web/src/components/maphud/MapToolbar.css">
+<link rel="stylesheet" href="../../../apps/web/src/components/maphud/CloudMapControls.css">
+<link rel="stylesheet" href="../../../apps/web/src/components/social/SocialToolbar.css">
+<link rel="stylesheet" href="../../../apps/web/src/components/ui/SettingsSurface.css">
+<link rel="stylesheet" href="../../../apps/web/src/components/ride/RideSettingsSheet.css">
+<style>
+  :root { color-scheme: light; font: 14px/1.5 "Gothic A1", "Malgun Gothic", system-ui, sans-serif; color: #182235; background: #eef1f5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 852px; margin: 0 auto; padding: 20px clamp(10px, 3vw, 26px); }
+  @media (min-width:852px) { main { padding-inline:26px; } }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(21px,4vw,27px); letter-spacing: -.045em; }
+  h2 { font-size: 16px; letter-spacing: -.025em; }
+  p, small { color: #52627a; }
+  button { min-height: 38px; padding: 0 10px; font: inherit; font-weight: 700; color: inherit; background: #fff; border: 1px solid #d4ddeb; border-radius: 8px; cursor: pointer; }
+  button:hover { background: #eff5ff; }
+  button:focus-visible { outline: 2px solid #2457d6; outline-offset: 2px; }
+  #preview { position: relative; isolation: isolate; margin-top: 12px; width: 100%; height: min(360px,max(275px,46vw)); overflow: hidden; border-radius: 12px; background: #b8bdab; box-shadow: 0 9px 25px #10244726; }
+  #preview::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(#aab7a524,#657d8124),url("../20261119-public-route-candidates/evidence/yeouido-overview.png") center / cover; }
+  .map { position: absolute; inset: 0; color: #182235; }
+  .map-menu, .rail button, .rail span { background: #fff; box-shadow: 0 3px 8px #08162b37; border: 0; }
+  .map-menu { position: absolute; left: 14px; top: 14px; min-width: 42px; min-height: 42px; border-radius: 50%; font-size: 19px; }
+  .map .hud-account { font-family: "Pretendard Variable", Pretendard, system-ui, "Segoe UI", "Malgun Gothic", sans-serif; }
+  #map-social { min-height: 0; padding: 0; }
+  #map-social[hidden] { display: none; }
+  .rail { position: absolute; right: 14px; bottom: 14px; display: grid; grid-template-columns: repeat(2,42px); gap: 7px; }
+  .rail span, .rail button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border-radius: 50%; font-size: 15px; font-weight: 800; }
+  .rail .play { color: #fff; background: #178444; }
+  #panel { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+  #panel > section { pointer-events: auto; }
+  .existing-menu { position: absolute; inset: 0 auto 0 0; width: min(308px,100%); background: #fff; box-shadow: 2px 0 9px #394b5d24; }
+  .existing-menu img { display: block; width: 100%; height: auto; }
+  .existing-menu button { position: absolute; top: min(12px, 4vw); height: 36px; min-height: 0; padding: 0; border: 0; background: transparent; }
+  .existing-menu .open-settings { left: 46.8%; width: 12%; }
+  .existing-menu .close-menu { left: 83.8%; width: 12%; }
+  #panel > .social-window { top: 39px; width: min(324px,calc(100% - 24px)); max-height: min(276px,calc(100% - 53px)); }
+  #panel > .settings-preview { position: absolute; z-index: auto; pointer-events: none; }
+  .settings-preview .settings-surface__close { font-size: 20px; }
+  .caption { margin-top: 8px; font-size: 12px; }
+  .preview-options { margin-top: 12px; font-size: 12px; color: #52627a; }
+  .preview-options summary { width: fit-content; cursor: pointer; }
+  .preview-options label { display: block; margin-top: 6px; }
+  .preview-options select { font: inherit; margin-left: 5px; }
+</style>
+<main>
+  <h1>라이더 소통 시안</h1>
+  <p>왼쪽 메뉴의 톱니바퀴에서 소통을 켠 뒤 계정 옆 말풍선을 눌러 보세요.</p>
+  <section id="preview" aria-label="스마트폰 가로 화면 미리보기">
+    <div class="map">
+      <button class="map-menu" type="button" data-act="menu" aria-label="메뉴 열기" aria-controls="panel" aria-expanded="false">≡</button>
+      <div class="map-hud">
+        <div class="map-hud__tr">
+          <div class="map-hud__service-actions" role="group" aria-label="서비스 기능">
+            <button type="button" class="hud-account" aria-label="사용자 정보" title="사용자 정보"><span class="hud-account__text"><span class="hud-account__name">rider47</span></span></button>
+          </div>
+          <div class="hud-social"><button id="map-social" class="hud-social__button" data-act="hub" aria-label="라이더 소통" type="button" hidden><span class="hud-social__bubble" aria-hidden="true">•••</span></button></div>
+        </div>
+      </div>
+      <div class="rail"><span aria-hidden="true">☼</span><span aria-hidden="true">＋</span><span aria-hidden="true">INT</span><span aria-hidden="true">−</span><span aria-hidden="true">◫</span><button id="ride" type="button" class="play" data-act="ride" aria-label="주행 시작">▶</button></div>
+    </div>
+    <div id="panel"></div>
+  </section>
+  <p class="caption">왼쪽 메뉴는 실제 화면 캡처입니다. 시안에서 톱니바퀴와 닫기 버튼을 눌러 볼 수 있습니다.</p>
+  <details class="preview-options">
+    <summary>시안 테스트 옵션</summary>
+    <label>예시 상황<select id="demo"><option value="new">첫 접속</option><option value="riding">주행 중</option><option value="regular">소통을 켠 회원</option><option value="guest">Guest</option></select></label>
+  </details>
+</main>
+<script>
+  const state = { view: "", enabled: false, guest: false, riding: false, sample: false, message: "", pending: false, confirming: false };
+  const panel = document.querySelector("#panel");
+  const btn = (action, label, cls = "", opts = "") => `<button type="button" class="${cls}" data-act="${action}" ${opts}>${label}</button>`;
+  const tabs = { inbox: "알림함", riders: "연결된 라이더", peers: "같이 달린 라이더" };
+  const titles = { ...tabs, invite: "Trail 초대", safety: "라이더 옵션" };
+  const settingsValues = { "코칭 문구": true, "페이서": false, "음성 안내": true, "효과음": false, "배경 음악": false };
+  const settingSwitch = (label, enabled, attributes, unavailable = false) => `<label class="ride-settings-panel__choice${label === "라이더 소통" ? " social-consent" : ""}">
+    <span class="ride-settings-panel__copy"><span>${label}${unavailable ? "<small> 준비 중</small>" : ""}</span></span>
+    <input type="checkbox" role="switch" aria-label="${label}" ${attributes} ${enabled ? "checked" : ""} ${unavailable ? "disabled" : ""}>
+  </label>`;
+  function settingsContent() {
+    const original = Object.entries(settingsValues).map(([label, enabled]) =>
+      settingSwitch(label, enabled, `data-ride-setting="${label}"`, label === "배경 음악")).join("");
+    const social = state.guest || state.riding ? '<span class="ride-settings-panel__choice-spacer" aria-hidden="true"></span>'
+      : state.confirming ? `<div class="ride-settings-panel__choice social-consent" role="group" aria-label="라이더 소통">
+        ${btn("on","만 16세+ 켜기","social-primary","aria-label='만 16세 이상 · 켜기'")}${btn("cancel","×","","aria-label='취소'")}</div>`
+      : settingSwitch("라이더 소통", state.enabled, 'data-act="toggle-social"');
+    return `<div class="ride-settings-panel"><div class="ride-settings-panel__choices" role="group" aria-label="화면 표시">${original}${social}</div></div>`;
+  }
+  function view(name, message = "") {
+    state.view = name;
+    state.message = message;
+    render();
+  }
+  function content() {
+    switch (state.view) {
+      case "inbox":
+        return state.sample && state.pending ? `<ul><li><strong>rider26</strong><span class="social-window__event">Trail 초대</span><div class="social-actions">${btn("accept","수락","social-primary")}${btn("decline","거절")}</div></li></ul>` : "<p>받은 소식이 없습니다.</p>";
+      case "riders":
+        return state.sample ? `<ul><li><strong>rider26</strong><div class="social-actions">${btn("invite","Trail 초대")}${btn("kudos","응원")}${btn("safety","⋯","","aria-label='라이더 옵션'")}</div></li></ul>` : "<p>아직 연결된 라이더가 없습니다.</p>";
+      case "peers":
+        return state.sample ? `<ul><li><strong>sola</strong><div class="social-actions">${btn("request","연결 요청","social-primary")}</div></li></ul>` : "<p>함께 달린 라이더가 아직 없습니다.</p>";
+      case "invite": return `<p>rider26에게 여의도 한강길 초대</p><div class="social-actions"><select aria-label="Trail 초대"><option>같이 달려요</option><option>오늘 어때요?</option><option>이번 주말 어때요?</option></select>${btn("sent","보내기","social-primary")}</div>`;
+      case "safety": return `<p>rider26</p><div class="social-actions">${btn("blocked","차단")}${btn("reported","신고")}</div>`;
+      default: return "";
+    }
+  }
+  function render() {
+    const ride = document.querySelector("#ride");
+    ride.textContent = state.riding ? "■" : "▶";
+    ride.setAttribute("aria-label", state.riding ? "주행 종료" : "주행 시작");
+    const menu = document.querySelector(".map-menu");
+    const launcher = document.querySelector("#map-social");
+    launcher.hidden = !state.enabled || state.riding || state.view === "menu" || state.view === "settings";
+    launcher.setAttribute("aria-expanded", String(state.view in titles));
+    menu.setAttribute("aria-expanded", String(state.view === "menu"));
+    if (!state.view) { panel.innerHTML = ""; return; }
+    if (state.view === "menu") {
+      panel.innerHTML = `<section class="existing-menu" aria-label="왼쪽 메뉴"><img src="08-existing-left-menu.png" width="308" height="223" alt="Spinatlas, 내 경로, 퍼블릭, 입문, 현재 Trailhead, 지금 달리는 Trail">${btn("settings","","open-settings","aria-label='주행 설정'")}${btn("close","","close-menu","aria-label='메뉴 닫기'")}</section>`;
+      return;
+    }
+    if (state.view === "settings") {
+      panel.innerHTML = `<section class="settings-preview ride-settings-sheet settings-surface" role="dialog" aria-label="주행 설정">
+        ${btn("close","","ride-settings-sheet__scrim","aria-label='닫기'")}
+        <div class="ride-settings-sheet__panel settings-surface__panel">
+          <header class="ride-settings-sheet__head settings-surface__head"><h2 class="settings-surface__title">주행 설정</h2>${btn("close","×","settings-surface__close","aria-label='주행 설정 닫기'")}</header>
+          ${settingsContent()}
+        </div></section>`;
+      return;
+    }
+    const activeTab = state.view in tabs ? state.view : "riders";
+    panel.innerHTML = `<section class="social-window" data-view="${state.view}" role="dialog" aria-label="라이더 소통">
+      <header class="social-window__head">
+        <nav class="social-window__tabs" aria-label="라이더 소통">${Object.entries(tabs).map(([key, label]) => btn(key, label, "", `aria-pressed="${key === activeTab}"`)).join("")}</nav>
+        ${btn("close","×","social-window__close","aria-label='닫기'")}</header>
+      <div class="social-window__body">${state.message ? `<p role="status">${state.message}</p>` : ""}${content()}</div></section>`;
+  }
+  function chooseDemo(mode) {
+    Object.assign(state, { enabled: mode === "regular", guest: mode === "guest", riding: mode === "riding", sample: mode === "regular", pending: mode === "regular" });
+    view("");
+  }
+  const actions = {
+    menu: () => view(state.view === "menu" ? "" : "menu"),
+    settings: () => { state.confirming = false; view("settings"); },
+    hub: () => view(state.view in titles ? "" : "inbox"),
+    close: () => view(""),
+    ride: () => { state.riding = !state.riding; view(""); },
+    cancel: () => { state.confirming = false; render(); },
+    on: () => { state.enabled = true; state.confirming = false; render(); },
+    accept: () => { state.pending = false; view("inbox","Trail 초대를 수락했습니다."); },
+    decline: () => { state.pending = false; view("inbox","Trail 초대를 거절했습니다."); },
+    request: () => view("peers","연결 요청을 보냈습니다."),
+    sent: () => view("riders","Trail 초대를 보냈습니다."),
+    kudos: () => view("riders","응원을 보냈습니다."),
+    blocked: () => view("riders","차단했습니다."),
+    reported: () => view("riders","신고를 접수했습니다."),
+  };
+  document.addEventListener("click",(event) => {
+    const button = event.target.closest("button");
+    if (!button) {
+      if (state.view && event.target.closest("#preview") && !event.target.closest("#panel")) view("");
+      return;
+    }
+    const action = button.dataset.act;
+    if (actions[action]) actions[action]();
+    else if (action in titles) view(action);
+  });
+  panel.addEventListener("change",(event) => {
+    const input = event.target;
+    if (input.dataset.rideSetting) settingsValues[input.dataset.rideSetting] = input.checked;
+    if (input.dataset.act === "toggle-social") {
+      if (state.enabled) { state.enabled = false; state.pending = false; }
+      else state.confirming = true;
+      render();
+    }
+  });
+  document.querySelector("#demo").addEventListener("change",(event) => chooseDemo(event.target.value));
+  document.addEventListener("keydown",(event) => { if (event.key === "Escape" && state.view) view(""); });
+  render();
+</script>

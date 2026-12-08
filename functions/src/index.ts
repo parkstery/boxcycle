@@ -572,4 +572,8 @@ export { publicationListingOnPublicationWritten } from "./publicationListingProj
 export { publicCatalogSnapshotSweep } from "./publicCatalogSnapshot.js";
 export { routeActivitySnapshotDailyRebuild, routeActivitySnapshotOnWrite } from "./routeActivitySnapshot.js";
 export { activeRide } from "./activeRide.js";
+export { riderSocial } from "./social/socialHttp.js";
+export { projectSocialInboxOutbox, purgeExpiredSocialInboxHourly, removeUnpublishedSocialInvites } from "./social/socialInboxProjection.js";
 export { queueTrailSpectatorSnapshotAfterDeletion, refreshTrailSpectatorSnapshot } from "./trailSpectatorSnapshot.js";
+export { rideChat } from "./rideChat/rideChatHttp.js";
+export { advanceTrailChatEnd, expireRideChatSession } from "./rideChat/trailChatEndTasks.js";

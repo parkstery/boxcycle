@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import "./RideSettingsSheet.css";
 
 export type RideSettingsPanelProps = {
@@ -15,6 +16,7 @@ export type RideSettingsPanelProps = {
   embedded?: boolean;
   rideMomentSoundEnabled?: boolean;
   onRideMomentSoundEnabled?: (enabled: boolean) => void;
+  socialSetting?: ReactNode;
 };
 
 type ToggleCell = {
@@ -35,7 +37,6 @@ export function RideSettingsPanel(props: RideSettingsPanelProps) {
       ? { name: "효과음", value: props.rideMomentSoundEnabled ?? false, change: props.onRideMomentSoundEnabled, description: "짧은 신호만, 기본은 꺼짐" }
       : null,
     { name: "배경 음악", value: props.rideBgmEnabled, change: props.onRideBgmEnabled, disabled: !props.rideBgmCatalogConfigured, description: props.rideBgmCatalogConfigured ? undefined : "배경 음악을 준비 중이에요" },
-    null,
   ];
   return (
     <div className={`ride-settings-panel${props.embedded ? " ride-settings-panel--embedded" : ""}`}>
@@ -56,6 +57,7 @@ export function RideSettingsPanel(props: RideSettingsPanelProps) {
             />
           </label>
         ) : <span key={`empty-${index}`} className="ride-settings-panel__choice-spacer" aria-hidden />)}
+        {props.socialSetting ?? <span className="ride-settings-panel__choice-spacer" aria-hidden />}
       </div>
       {props.rideElevationProfileLoading ? <p className="ride-settings-sheet__help">고도 프로필 로드 중…</p> : null}
     </div>

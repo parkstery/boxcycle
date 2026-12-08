@@ -2,6 +2,26 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { applyChatRoomAction, createOpenChat, getChatSessionAccess, type ChatRoom } from "./openChatCore.js";
 
+test("private chat admits only its connected pair and removes participant metadata on revocation", () => {
+  const key = { id: "private", generation: "one" };
+  const room = createOpenChat(key, null, { uid: "host", member: true }, "host-tab");
+  assert.ok(room);
+  room.privatePair = { uids: ["host", "peer"], connectionId: "connection" };
+  const join = (state: ChatRoom, uid: string, mode: "online" | "offline") => applyChatRoomAction(state, {
+    type: "join", actor: { uid, member: true }, sessionId: `${uid}-tab`, mode,
+  }, 1);
+  assert.equal(getChatSessionAccess(room, "host", "host-tab", 1).canSend, false);
+  assert.deepEqual(join(room, "stranger", "online").sessions, room.sessions);
+  assert.deepEqual(join(room, "peer", "offline").sessions, room.sessions);
+  const joined = join(room, "peer", "online");
+  assert.equal(getChatSessionAccess(joined, "host", "host-tab", 1).canSend, true);
+  assert.equal(applyChatRoomAction(joined, { type: "revoke-private", connectionId: "stale" }, 1).closed, false);
+  const closed = applyChatRoomAction(joined, { type: "revoke-private", connectionId: "connection" }, 1);
+  assert.equal(closed.closed, true);
+  assert.equal(closed.privatePair, undefined);
+  assert.deepEqual(closed.sessions, []);
+});
+
 const roomKey = { id: "chat", generation: "chat-1" };
 const trail = { id: "trail", generation: "trail-1" };
 
@@ -25,11 +45,17 @@ test("member creation, read-only observers, and last participant closing", () =>
   const guestJoin = applyChatRoomAction(room, {
     type: "join", actor: { uid: "guest", member: false }, mode: "offline", sessionId: "guest",
   }, 0);
-  assert.equal(guestJoin, room);
+  assert.deepEqual(getChatSessionAccess(guestJoin, "guest", "guest", 0), { canRead: true, canSend: false });
+  assert.equal(applyChatRoomAction(guestJoin, {
+    type: "join", actor: { uid: "guest", member: false }, sessionId: "guest", mode: "online",
+  }, 0), guestJoin);
+  assert.equal(applyChatRoomAction(guestJoin, { type: "close", uid: "guest", sessionId: "guest" }, 0), guestJoin);
+  room = guestJoin;
   room = applyChatRoomAction(room, { type: "leave", uid: "host", sessionId: "host-tab" }, 1);
   assert.equal(room.closed, true);
   assert.deepEqual(room.sessions, []);
   assert.deepEqual(getChatSessionAccess(room, "observer", "observer", 1), { canRead: false, canSend: false });
+  assert.deepEqual(getChatSessionAccess(room, "guest", "guest", 1), { canRead: false, canSend: false });
 });
 
 test("host succession uses online entry order and another tab preserves the host", () => {

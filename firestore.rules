@@ -35,6 +35,21 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isSocialMember() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider is string
+        && request.auth.token.firebase.sign_in_provider != ''
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isSocialOwner(userId) {
+      return isSocialMember() && request.auth.uid == userId;
+    }
+
+    function isSocialPage() {
+      return request.query.limit > 0 && request.query.limit <= 20;
+    }
+
     function publicationPath(publicationId) {
       return /databases/$(database)/documents/routePublications/$(publicationId);
     }
@@ -395,6 +410,7 @@ service cloud.firestore {
         && request.resource.data.visibility in ['open', 'private']
         && trailOpenVisibilityValid(request.resource.data)
         && trailMotionInstanceValid(request.resource.data)
+        && !('socialInviteBinding' in request.resource.data)
         && request.resource.data.keys().hasAll([
           'hostUid', 'displayNumber', 'status', 'visibility', 'createdAt', 'lastActivityAt'
         ]);
@@ -405,6 +421,7 @@ service cloud.firestore {
         && request.resource.data.status in ['open', 'closed']
         && request.resource.data.visibility in ['open', 'private']
         && trailOpenVisibilityValid(request.resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['socialInviteBinding'])
         && request.resource.data.get('motionInstance', null) == resource.data.get('motionInstance', null);
       allow delete: if false;
     }
@@ -727,6 +744,33 @@ service cloud.firestore {
     match /billingProcessedEvents/{eventId} {
       allow read, write: if false;
     }
+
+    // 소통 상태 변경은 전부 서버에서 처리한다.
+    match /socialConnections/{pairId} {
+      allow get: if isSocialMember() && request.auth.uid in resource.data.participantUids;
+      allow list: if isSocialMember() && isSocialPage()
+        && request.auth.uid in resource.data.participantUids;
+      allow write: if false;
+    }
+
+    match /socialSettings/{userId} {
+      allow get: if isSocialOwner(userId);
+      allow list, write: if false;
+    }
+
+    match /socialInbox/{userId} {
+      allow get: if isSocialOwner(userId);
+      allow list, write: if false;
+
+      match /items/{itemId} {
+        allow get: if isSocialOwner(userId);
+        allow list: if isSocialOwner(userId) && isSocialPage();
+        allow write: if false;
+      }
+    }
+
+    // Trail 초대 원본(공개 범위 재검사 필요), 차단자·신고·응원 원본과
+    // 증빙·잠금·제한·outbox는 클라이언트 허용 규칙을 두지 않는다.
 
     /** Guest 수명 marker·tombstone. 클라이언트 읽기·쓰기 금지. Rules 의 get() 만 참조한다. */
     match /guestLifecycle/{uid} {

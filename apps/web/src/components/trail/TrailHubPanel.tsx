@@ -15,6 +15,7 @@ export type TrailHubPanelProps = {
   user: User | null | undefined;
   activeTrailId: string;
   currentTrail: TrailInstance | null;
+  chatAction?: { label: string; open: () => void };
   openTrails: TrailInstance[];
   openTrailsReady: boolean;
   onJoinTrail: (trailId: string, listingPublicationId?: string | null) => void;
@@ -59,6 +60,9 @@ export function TrailHubPanel(props: TrailHubPanelProps) {
             나가기
           </button>
         ) : null}
+        {props.chatAction && <button type="button" className="trail-hub__chat" onClick={props.chatAction.open}>
+          {props.chatAction.label}
+        </button>}
       </div>
       {canToggleVisibility ? (
         <div className="trail-hub__row trail-hub__row--visibility">

@@ -116,6 +116,12 @@ import { UserInfoSheet } from "./components/UserInfoSheet";
 import { AdminDashboardSheet } from "./components/admin/AdminDashboardSheet";
 import { LeaderboardSheet } from "./components/leaderboard/LeaderboardSheet";
 import { RideSettingsSheet } from "./components/ride/RideSettingsSheet";
+import { SocialConsentSetting } from "./components/social/SocialConsentSetting";
+import { SocialToolbar } from "./components/social/SocialToolbar";
+import { OpenChatWindow } from "./components/social/OpenChatWindow";
+import { readOpenChatLink, type JoinedChat } from "./lib/social/repo/rideChatApi";
+import { socialText } from "./lib/social/socialStrings";
+import { useSocialConsent } from "./hooks/useSocialConsent";
 import { RideIntervalSettingsSheet } from "./components/ride/RideIntervalSettingsSheet";
 import { RouteClearBlockedDialog } from "./components/ride/RouteClearBlockedDialog";
 import { isRouteClearBlockedByRide } from "./lib/route/routeClearGuard";
@@ -517,7 +523,8 @@ export default function App() {
     handleEndRideRef.current();
     setRideSessionNotice("이 기기의 주행 권한이 만료되었습니다. 연결을 확인한 뒤 다시 시작해 주세요.");
   }, []);
-  const { rideId: activeRideId, motionId: activeRideMotionId, acquire: acquireActiveRide, owns: ownsActiveRide, release: releaseActiveRide } =
+  const { rideId: activeRideId, motionId: activeRideMotionId, acquire: acquireActiveRide, owns: ownsActiveRide, release: releaseActiveRide,
+    setRideRunning: observeRideRunning, setObservationEnabled } =
     useActiveRide(user, onActiveRideLost);
   /** 주행 종료 시 `rides.publicationId` — publication 카탈로그 해소 이후 매 렌더 갱신 */
   const activePublicationIdRef = useRef<string | null>(null);
@@ -690,6 +697,13 @@ export default function App() {
   useScreenWakeLock(rideStatus !== "idle");
 
   const { value: rideStartCountdown, staging: rideStartStaging, start: waitForRideStartCountdown, viewReady: onRideStartViewReady } = useRideStartCountdown(routeGeometry, user?.uid);
+  const socialIdle = rideStatus === "idle" && !rideStartStaging;
+  const socialConsent = useSocialConsent(user);
+  useEffect(() => {
+    if (activeRideId && socialConsent.ready) setObservationEnabled(socialConsent.enabled);
+  }, [activeRideId, socialConsent.enabled, socialConsent.ready, setObservationEnabled]);
+  const [openChat, setOpenChat] = useState<{ uid: string; trailId?: string; joined?: JoinedChat; privateTarget?: string } | null>(null);
+  const [linkedChat, setLinkedChat] = useState(() => readOpenChatLink(new URL(window.location.href)));
 
   /** 주행 시작 — 후방 추적·최대 줌 / 종료 시 이전 카메라 설정 복원 */
   useEffect(() => {
@@ -1627,7 +1641,7 @@ export default function App() {
             return;
           }
           selectedTrail = existing;
-          leaseId = await acquireActiveRide(user, existing.id);
+          leaseId = await acquireActiveRide(user, existing.id, socialConsent.enabled);
           rememberTrailDisplayNumber(existing.id, existing.displayNumber);
           setTrailMetaSeed(existing);
           void touchTrailInstanceActivity(currentTid);
@@ -1645,6 +1659,7 @@ export default function App() {
           setRidingTrailId(currentTid);
           setLastRideResult(null);
           running = true;
+          observeRideRunning(true);
           setRideStatus("running");
           return;
         }
@@ -1657,7 +1672,7 @@ export default function App() {
           distanceKm: routeDistanceMeters > 0 ? routeDistanceMeters / 1000 : null,
           visibility,
         });
-        leaseId = await acquireActiveRide(user, trail.id);
+        leaseId = await acquireActiveRide(user, trail.id, socialConsent.enabled);
         rememberTrailDisplayNumber(trail.id, trail.displayNumber);
         setTrailMetaSeed(trail);
         const prev = sanitizeTrailId(trailId);
@@ -1682,6 +1697,7 @@ export default function App() {
         setRidingTrailId(trail.id);
         setLastRideResult(null);
         running = true;
+        observeRideRunning(true);
         setRideStatus("running");
       } catch (e: unknown) {
         if (e instanceof ActiveRideError && e.reason === "trail-full" &&
@@ -1700,6 +1716,7 @@ export default function App() {
 
   const rideEndingRef = useRef(false);
   const finishActiveRide = useCallback(() => {
+    observeRideRunning(false);
     const persistence = handleEndRide(Boolean(activeRideId && ownsActiveRide(activeRideId)));
     if (activeRideId) {
       // A stalled exit request must not keep renewing the account's ride lease indefinitely.
@@ -1711,7 +1728,7 @@ export default function App() {
           return releaseActiveRide(activeRideId);
         });
     }
-  }, [activeRideId, handleEndRide, ownsActiveRide, releaseActiveRide]);
+  }, [activeRideId, handleEndRide, observeRideRunning, ownsActiveRide, releaseActiveRide]);
   const handleEndRideWithTrailCleanup = useCallback(() => {
     if (rideStatus === "idle" || rideEndingRef.current) return;
     rideEndingRef.current = true;
@@ -1763,6 +1780,7 @@ export default function App() {
 
   function handlePause() {
     if (rideStatus !== "running") return;
+    observeRideRunning(false);
     setRideStatus("paused");
     syncLiveFromDistance();
   }
@@ -1774,6 +1792,7 @@ export default function App() {
       setRideSessionNotice("이 기기의 주행 권한이 만료되었습니다. 다시 시작해 주세요.");
       return;
     }
+    observeRideRunning(true);
     setRideStatus("running");
   }
 
@@ -3008,6 +3027,30 @@ export default function App() {
     if (m == null || m <= 0) return null;
     return Math.round(m / 1000);
   })();
+  const chatTrailId = menuTrailMetaForDisplay?.visibility === "open" && menuTrailMetaForDisplay.status === "open"
+    && menuTrailMetaForDisplay.publicationId && menuTrailMetaForDisplay.id === menuTrailSanitizedId
+    ? menuTrailMetaForDisplay.id : null;
+  const showSocialRelationships = socialIdle && socialConsent.enabled;
+  const showChatLauncher = user && (!user.isAnonymous || chatTrailId !== null);
+  const chatRestriction = user && !user.isAnonymous && !socialConsent.enabled
+    ? socialConsent.error
+      ? { message: socialText.error, label: socialText.retry, action: socialConsent.retry }
+      : !socialConsent.ready
+        ? { message: socialText.load }
+        : { message: socialText.chatConsentRequired, label: socialText.chatSettings, action: openRideSettingsPanel }
+    : openChat && !socialIdle && !openChat.trailId && !openChat.joined && !openChat.privateTarget
+      ? { message: socialText.chatChooseTrail }
+      : undefined;
+  const socialAction = showChatLauncher && !menuOpen && !rideSettingsSheetOpen && !userInfoSheetOpen
+    ? <SocialToolbar key={user.uid} user={user} publicationId={routeGeometry ? trackedPublicationId : null}
+        showRelationships={showSocialRelationships}
+        onOpenChat={chatTrailId || !showSocialRelationships
+          ? () => setOpenChat({ uid: user.uid, trailId: chatTrailId ?? undefined }) : undefined}
+        onCreateChat={showSocialRelationships ? () => setOpenChat({ uid: user.uid }) : undefined}
+        onAcceptChat={showSocialRelationships ? (joined) => setOpenChat({ uid: user.uid, joined }) : undefined}
+        onPrivateChat={showSocialRelationships ? (privateTarget) => setOpenChat({ uid: user.uid, privateTarget }) : undefined}
+        onJoin={(id, publicationId) => joinTrailAndCloseMenu(id, publicationId, publicationId)} />
+    : null;
   const accountChip =
     user && accountInitial !== null
       ? {
@@ -3210,6 +3253,14 @@ export default function App() {
       <RotateOverlay />
       <OvertakeThumbsUp key={`${trailId}:${user?.uid ?? ""}:${rideStatus}`} trailId={trailId} userId={user?.uid ?? null} displayName={resolvedLiveRiderNametag} active={rideStatus === "running"} />
       <RideStartCountdown value={rideStartCountdown} />
+      {user && (openChat?.uid === user.uid || (!openChat && linkedChat)) && (
+        <OpenChatWindow key={`${user.uid}:${openChat?.joined?.sessionId ?? openChat?.trailId ?? openChat?.privateTarget ?? linkedChat?.id ?? "open"}:${chatRestriction ? "locked" : "ready"}`}
+          user={user} trailId={openChat?.trailId} initial={chatRestriction ? undefined : openChat?.joined} privateTarget={openChat?.privateTarget}
+          linkedRoom={openChat ? undefined : linkedChat ?? undefined}
+          runningRideId={rideStatus === "running" && ridingTrailId === openChat?.trailId ? activeRideId : null}
+          restriction={chatRestriction} onRegister={user.isAnonymous ? () => void handleGoogleSignIn() : undefined}
+          onClose={() => { setOpenChat(null); setLinkedChat(null); }} />
+      )}
       <DevLabPanels
         mapZoom={mapZoom}
         activeQuickCamera={activeQuickCamera}
@@ -3234,6 +3285,7 @@ export default function App() {
                 account: accountChip,
                 onOpenUserInfo: openUserInfoPanel,
                 userInfoOpen: userInfoSheetOpen,
+                socialAction,
                 authGateVisualDismissed: needsAuthCard,
                 coachData,
                 coachLineEnabled: rideCoachingBannerVisible,
@@ -3445,6 +3497,7 @@ export default function App() {
               account: accountChip,
               onOpenUserInfo: openUserInfoPanel,
               userInfoOpen: userInfoSheetOpen,
+              socialAction,
               authGateVisualDismissed: needsAuthCard,
               coachData,
               coachLineEnabled: rideCoachingBannerVisible,
@@ -3600,6 +3653,10 @@ export default function App() {
           user={user}
           activeTrailId={menuTrailSanitizedId}
           currentTrail={menuTrailMetaForDisplay}
+          chatAction={user && chatTrailId ? {
+            label: socialText.openChat,
+            open: () => { setMenuOpen(false); setOpenChat({ uid: user.uid, trailId: chatTrailId }); },
+          } : undefined}
           openTrails={openTrailsQuery.rows}
           openTrailsReady={openTrailsQuery.ready}
           onJoinTrail={joinTrailAndCloseMenu}
@@ -3637,6 +3694,7 @@ export default function App() {
       <RideControlsAutoHide active={stage === "riding"} />
       <RideSettingsSheet
         open={rideSettingsSheetOpen}
+        socialSetting={user && !user.isAnonymous ? <SocialConsentSetting key={user.uid} consent={socialConsent} /> : null}
         onClose={() => setRideSettingsSheetOpen(false)}
         rideTtsEnabled={rideTtsEnabled}
         onRideTtsEnabled={setRideTtsEnabled}

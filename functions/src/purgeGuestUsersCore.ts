@@ -28,6 +28,7 @@
  */
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getAuth, type UserRecord } from "firebase-admin/auth";
+import { collectSocialAccountRefs } from "./social/socialAccount.js";
 
 const BATCH_LIMIT = 500;
 const IN_CHUNK = 10;
@@ -318,7 +319,7 @@ export async function deleteGuestUidFirestoreData(
 
   const [
     chunksSnap, tracesSnap, recentSnap, regionsSnap, rideRegionsSnap, rideRefs, savedRouteRefs, ledgerRefs, cacheRefs, requestRefs,
-    scoreRefs, scoreLedgerRefs, useRefs, riderMarkRefs, ownerMarkRefs,
+    scoreRefs, scoreLedgerRefs, useRefs, riderMarkRefs, ownerMarkRefs, socialRefs,
   ] = await Promise.all([
     db.collection(`conquest/${uid}/chunks`).get(),
     db.collection(`conquest/${uid}/traces`).get(),
@@ -336,6 +337,7 @@ export async function deleteGuestUidFirestoreData(
     collectRefsWhere(db, "leaderboardUses", "ownerUid", uid),
     collectRefsWhere(db, "leaderboardUseMarks", "riderUid", uid),
     collectRefsWhere(db, "leaderboardUseMarks", "ownerUid", uid),
+    collectSocialAccountRefs(db, uid),
   ]);
   for (const d of chunksSnap.docs) refs.push(d.ref);
   for (const d of tracesSnap.docs) refs.push(d.ref);
@@ -344,6 +346,7 @@ export async function deleteGuestUidFirestoreData(
   for (const d of rideRegionsSnap.docs) refs.push(d.ref);
   refs.push(...rideRefs, ...savedRouteRefs, ...ledgerRefs, ...cacheRefs, ...requestRefs);
   refs.push(...scoreRefs, ...scoreLedgerRefs, ...useRefs, ...riderMarkRefs, ...ownerMarkRefs);
+  refs.push(...socialRefs);
 
   refs.push(...(presence.openTrailListingsByHostUid.get(uid) ?? []));
   refs.push(...(presence.trailMembersByUid.get(uid) ?? []));

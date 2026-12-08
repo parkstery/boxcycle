@@ -5,10 +5,11 @@ import { createRideRecordId } from "../lib/ride/rideRecordId";
 
 const RENEW_MS = 25_000;
 const RETRY_MS = 5_000;
-type Lease = { user: User; id: string; deadline: number };
+type Lease = { user: User; id: string; deadline: number; epoch: number; running: boolean; observe: boolean };
 
 export function useActiveRide(user: User | null, onLost: () => void) {
   const current = useRef<Lease | null>(null);
+  const requestObservation = useRef<(() => void) | null>(null);
   const [active, setActive] = useState<{ rideId: string; motionId: string } | null>(null);
   const lostRef = useRef(onLost);
   useEffect(() => { lostRef.current = onLost; }, [onLost]);
@@ -22,13 +23,13 @@ export function useActiveRide(user: User | null, onLost: () => void) {
     await updateActiveRide(lease.user, "release", id).catch(() => {});
   }, []);
 
-  const acquire = useCallback(async (owner: User, trailId: string) => {
+  const acquire = useCallback(async (owner: User, trailId: string, observe = false) => {
     if (current.current) throw new Error("이 기기의 이전 주행을 정리하고 있습니다. 잠시 후 다시 시도해 주세요.");
     const id = createRideRecordId();
-    const lease = { user: owner, id, deadline: 0 };
+    const lease = { user: owner, id, deadline: 0, epoch: 0, running: false, observe: observe && !owner.isAnonymous };
     current.current = lease;
     try {
-      const { deadline, motionId } = await updateActiveRide(owner, "acquire", id, trailId);
+      const { deadline, motionId } = await updateActiveRide(owner, "acquire", id, trailId, { enabled: lease.observe });
       lease.deadline = deadline;
       if (current.current !== lease || !motionId || deadline <= performance.now()) {
         throw new Error("주행 권한을 확인할 수 없습니다. 다시 시작해 주세요.");
@@ -51,6 +52,21 @@ export function useActiveRide(user: User | null, onLost: () => void) {
     return lease?.id === id && lease.deadline > performance.now();
   }, []);
 
+  const setRideRunning = useCallback((running: boolean) => {
+    const lease = current.current;
+    if (!lease || lease.user.isAnonymous || lease.running === running) return;
+    lease.running = running;
+    if (running) lease.epoch += 1;
+    if (lease.observe) requestObservation.current?.();
+  }, []);
+
+  const setObservationEnabled = useCallback((enabled: boolean) => {
+    const lease = current.current;
+    if (!lease || lease.user.isAnonymous || lease.observe === enabled) return;
+    lease.observe = enabled;
+    requestObservation.current?.();
+  }, []);
+
   useEffect(() => {
     const lease = current.current;
     if (!lease || lease.user.uid === uid) return;
@@ -67,6 +83,7 @@ export function useActiveRide(user: User | null, onLost: () => void) {
     const id = rideId;
     let stopped = false;
     let renewing = false;
+    let observationPending = false;
     let timer: number;
     let expiryTimer: number;
     function expire() {
@@ -83,9 +100,14 @@ export function useActiveRide(user: User | null, onLost: () => void) {
       if (!owns(id)) return expire();
       window.clearTimeout(timer);
       renewing = true;
+      observationPending = false;
       let delay = RENEW_MS;
       try {
-        const { deadline } = await updateActiveRide(lease.user, "renew", id);
+        const observation = lease.observe && !lease.user.isAnonymous && lease.epoch > 0
+          ? { epoch: lease.epoch, running: lease.running } : undefined;
+        const { deadline } = await updateActiveRide(lease.user, "renew", id, undefined, {
+          enabled: lease.observe ? true : undefined, sample: observation,
+        });
         if (!stopped && current.current === lease) {
           lease.deadline = deadline;
           scheduleExpiry();
@@ -97,7 +119,7 @@ export function useActiveRide(user: User | null, onLost: () => void) {
         delay = RETRY_MS;
       } finally {
         renewing = false;
-        if (!stopped && current.current === lease) timer = window.setTimeout(renew, delay);
+        if (!stopped && current.current === lease) timer = window.setTimeout(renew, observationPending ? 0 : delay);
       }
     }
     function renewWhenVisible() {
@@ -105,10 +127,15 @@ export function useActiveRide(user: User | null, onLost: () => void) {
     }
     scheduleExpiry();
     timer = window.setTimeout(renew, RENEW_MS);
+    requestObservation.current = () => {
+      if (renewing) observationPending = true;
+      else void renew();
+    };
     document.addEventListener("visibilitychange", renewWhenVisible);
     window.addEventListener("online", renew);
     return () => {
       stopped = true;
+      requestObservation.current = null;
       window.clearTimeout(timer);
       window.clearTimeout(expiryTimer);
       document.removeEventListener("visibilitychange", renewWhenVisible);
@@ -116,5 +143,5 @@ export function useActiveRide(user: User | null, onLost: () => void) {
     };
   }, [rideId, owns, release]);
 
-  return { rideId, motionId: active?.motionId ?? null, acquire, owns, release };
+  return { rideId, motionId: active?.motionId ?? null, acquire, owns, release, setRideRunning, setObservationEnabled };
 }

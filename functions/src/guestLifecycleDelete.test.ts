@@ -102,7 +102,8 @@ function fakeFirestore(): { db: Firestore; fsDeleted: string[] } {
       };
     },
     collectionGroup() {
-      return { get: async () => emptyDocs, select: () => ({ get: async () => emptyDocs }) };
+      const query = { get: async () => emptyDocs, select: () => query, where: () => query, limit: () => query };
+      return query;
     },
     batch() {
       return {

@@ -17,6 +17,7 @@ export async function updateActiveRide(
   action: "acquire" | "renew" | "release",
   rideId: string,
   trailId?: string,
+  observation?: { enabled?: boolean; sample?: { epoch: number; running: boolean } },
 ): Promise<{ deadline: number; motionId: string | null }> {
   const token = await user.getIdToken();
   const sentAt = performance.now();
@@ -26,7 +27,9 @@ export async function updateActiveRide(
     response = await fetch(functionsHttpUrl("activeRide"), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ action, rideId, trailId }),
+      body: JSON.stringify({
+        action, rideId, trailId, rideObservationEnabled: observation?.enabled, rideObservation: observation?.sample,
+      }),
       signal: AbortSignal.timeout(12_000),
     });
   } catch {

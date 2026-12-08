@@ -1,6 +1,83 @@
 {
   "indexes": [
     {
+      "collectionGroup": "socialRideEvidence",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "uid", "order": "ASCENDING" },
+        { "fieldPath": "endedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "socialRideEvidence",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "trailGeneration", "order": "ASCENDING" },
+        { "fieldPath": "startedAt", "order": "ASCENDING" },
+        { "fieldPath": "endedAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "rides",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "userId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "endedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "items",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "inboxScope", "order": "ASCENDING" },
+        { "fieldPath": "expiresAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "items",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "inboxScope", "order": "ASCENDING" },
+        { "fieldPath": "publicationId", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "items",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "inboxScope", "order": "ASCENDING" },
+        { "fieldPath": "actorUid", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "items",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "readAt", "order": "ASCENDING" },
+        { "fieldPath": "expiresAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "socialConnections",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "participantUids", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "updatedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "socialRideEvidence",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "uid", "order": "ASCENDING" },
+        { "fieldPath": "trailGeneration", "order": "ASCENDING" },
+        { "fieldPath": "startedAt", "order": "ASCENDING" },
+        { "fieldPath": "endedAt", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "rides",
       "queryScope": "COLLECTION",
       "fields": [
@@ -556,6 +633,14 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "trailInvites", "fieldPath": "deleteAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "socialRideEvidence", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "socialRideEvidence", "fieldPath": "runningIntervals", "indexes": [] },
+    { "collectionGroup": "socialRateLimits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "socialReports", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "socialOutbox", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "socialBlockChanges", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "activeRides", "fieldPath": "observation", "indexes": [] },
     {
       "collectionGroup": "trailSpectatorSnapshots",
       "fieldPath": "rows",

@@ -9,6 +9,10 @@
     "D1 — X 가 Y/repo 를 import 할 수 있는 조건은 X 가 Y 를 import 할 수 있는 것과 같다."
   ],
   "domains": {
+    "social": {
+      "책임": "라이더 소통 상태 전이·입력 검증·본인 소통 데이터 조회",
+      "mayImport": []
+    },
     "firebase": {
       "책임": "Firebase 초기화·컬렉션 경로·변환기·에뮬레이터 배선. 도메인을 모른다",
       "mayImport": []
@@ -171,6 +175,8 @@
     ]
   },
   "assign": {
+    "social/repo": ["social/repo/"],
+    "social": ["social/"],
     "firebase": [
       "firebase/authPersistence.ts",
       "firebase/app.ts",

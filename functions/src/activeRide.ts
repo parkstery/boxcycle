@@ -2,16 +2,21 @@ import { getFirestore, type CollectionReference, type DocumentReference, type Tr
 import { randomUUID } from "node:crypto";
 import { HttpsError, onRequest } from "firebase-functions/v2/https";
 import { assertGuestLifecycleWritableInTx } from "./guestLifecycleGuard.js";
-import { guestLifecycleBlockedHttpsError, verifyUidForAdminHttp } from "./guestLifecycleHttp.js";
+import { guestLifecycleBlockedHttpsError, verifySessionForAdminHttp } from "./guestLifecycleHttp.js";
 import { getDefaultRtdbOrNull, getExtraMotionRtdbs } from "./rtdbInstances.js";
 import { REGION } from "./region.js";
-import { TRAIL_ADMISSION_SEATS_SUBCOLLECTION, TRAILS_COLLECTION } from "./trailPaths.js";
+import { TRAIL_ADMISSION_SEATS_SUBCOLLECTION, TRAIL_CAPACITY, TRAILS_COLLECTION } from "./trailPaths.js";
+import {
+  isSocialMember, newRideObservation, observeRide, type RideObservationState,
+} from "./social/rideEvidence.js";
+import { currentSocialConsent } from "./social/socialConsent.js";
+import { trailChatGeneration } from "./rideChat/trailChatEndMonitor.js";
+import { notifyTrailChatLeaseReleased } from "./rideChat/trailChatEndTasks.js";
 
 const LEASE_MS = 90_000;
-const TRAIL_CAPACITY = 40;
 type Action = "acquire" | "renew" | "release";
 type MotionLease = { motionId: string; expiresAtMs: number; revision: number; trailId: string };
-type Lease = MotionLease & { rideId: string; seatId: string };
+type Lease = MotionLease & { rideId: string; seatId: string; trailGeneration?: string; observation?: RideObservationState | null };
 const seatChanged = Symbol("seat-changed");
 
 async function allocateTrailSeat(
@@ -40,10 +45,14 @@ export const activeRide = onRequest({ region: REGION, cors: true, invoker: "publ
     }
     const token = /^Bearer\s+(\S+)$/iu.exec(req.get("Authorization") ?? "")?.[1];
     if (!token) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
-    const uid = await verifyUidForAdminHttp(res, token);
-    if (!uid) return;
+    const session = await verifySessionForAdminHttp(res, token);
+    if (!session) return;
+    const { uid } = session;
+    const canObserve = isSocialMember(session.firebase?.sign_in_provider);
 
-    const { action, rideId, trailId } = (req.body ?? {}) as { action?: Action; rideId?: string; trailId?: string };
+    const { action, rideId, trailId, rideObservation, rideObservationEnabled } = (req.body ?? {}) as {
+      action?: Action; rideId?: string; trailId?: string; rideObservation?: unknown; rideObservationEnabled?: unknown;
+    };
     if ((action !== "acquire" && action !== "renew" && action !== "release") ||
         typeof rideId !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(rideId)) {
       throw new HttpsError("invalid-argument", "주행 세션을 확인해 주세요.");
@@ -73,6 +82,8 @@ export const activeRide = onRequest({ region: REGION, cors: true, invoker: "publ
       const continuing = live && current.rideId === rideId;
       let seatRef: DocumentReference | undefined;
       let boundTrail = current?.trailId ?? "";
+      let trailGeneration = current?.trailGeneration ?? current?.observation?.trailGeneration;
+      let observation = continuing && canObserve ? current.observation ?? null : null;
       if (requestedInstance && requestedSeats) {
         if (continuing && boundTrail !== requestedInstance.id) {
           throw new HttpsError("already-exists", "이 주행은 이미 다른 Trail에 연결되어 있습니다.");
@@ -86,6 +97,9 @@ export const activeRide = onRequest({ region: REGION, cors: true, invoker: "publ
             throw new HttpsError("permission-denied", "비공개 Trail은 개설자만 주행할 수 있습니다.");
           }
           boundTrail = requestedInstance.id;
+          trailGeneration = trail.createTime ? trailChatGeneration(trail.id, trail.createTime) : undefined;
+          observation = canObserve && rideObservationEnabled === true && await currentSocialConsent(db, tx, uid, uid) !== null
+            ? newRideObservation(trail, now) : null;
           seatRef = await allocateTrailSeat(tx, requestedSeats, candidate, now);
         }
       }
@@ -97,6 +111,17 @@ export const activeRide = onRequest({ region: REGION, cors: true, invoker: "publ
       if (!seatRef && action !== "release") {
         throw new HttpsError("failed-precondition", "주행 권한이 만료되었습니다. 다시 시작해 주세요.");
       }
+      if (action === "renew") {
+        if (!observation && canObserve && rideObservationEnabled === true && rideObservation
+          && await currentSocialConsent(db, tx, uid, uid) !== null) {
+          if (!trailGeneration && boundTrail) {
+            const trail = await tx.get(trails.doc(boundTrail));
+            if (trail.createTime) trailGeneration = trailChatGeneration(trail.id, trail.createTime);
+          }
+          if (trailGeneration) observation = { trailGeneration, acquiredAtMs: now, ranges: [] };
+        }
+        observation = observeRide(observation, rideObservation, now);
+      }
       const next: Lease = {
         rideId,
         motionId: (continuing || action === "release") && current ? current.motionId : randomUUID(),
@@ -104,6 +129,8 @@ export const activeRide = onRequest({ region: REGION, cors: true, invoker: "publ
         revision: (current?.revision ?? 0) + 1,
         trailId: boundTrail,
         seatId: seatRef?.id ?? current?.seatId ?? "",
+        ...(trailGeneration === undefined ? {} : { trailGeneration }),
+        observation: action === "release" ? null : observation,
       };
       if (seatRef) {
         tx.set(seatRef, action === "release"
@@ -125,6 +152,14 @@ export const activeRide = onRequest({ region: REGION, cors: true, invoker: "publ
       } catch (error) {
         if (error !== seatChanged) throw error;
         if (attempt >= 5) throw new HttpsError("unavailable", "Trail 좌석을 다시 확인해 주세요.");
+      }
+    }
+    if (action === "release" && lease?.trailGeneration) {
+      try {
+        await notifyTrailChatLeaseReleased({ id: lease.trailId, generation: lease.trailGeneration });
+      } catch (error) {
+        // The already scheduled lease-expiry check still evaluates the committed release.
+        console.error("[activeRide] Trail chat release notification failed", (error as { code?: string })?.code);
       }
     }
     if (lease) {

@@ -2,6 +2,7 @@
 export const TRAILS_COLLECTION = "trails";
 export const TRAIL_MEMBERS_SUBCOLLECTION = "members";
 export const TRAIL_ADMISSION_SEATS_SUBCOLLECTION = "admissionSeats";
+export const TRAIL_CAPACITY = 40;
 /** @deprecated Phase 5 — `livePublicationRides` 로 이전 */
 export const TRAIL_LIVE_COURSE_RIDES_SUBCOLLECTION = "liveCourseRides";
 export const TRAIL_LIVE_PUBLICATION_RIDES_SUBCOLLECTION = "livePublicationRides";

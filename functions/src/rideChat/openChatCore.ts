@@ -9,6 +9,7 @@ export type ChatSession = {
   onlineOrder: number | null;
   viaTrail: boolean;
   exitAtMs: number | null;
+  expiresAtMs?: number;
 };
 export type ChatRoom = {
   key: ChatRoomKey;
@@ -18,14 +19,16 @@ export type ChatRoom = {
   hostUid: string | null;
   nextOnlineOrder: number;
   sessions: readonly ChatSession[];
+  privatePair?: { uids: [string, string]; connectionId: string };
 };
 
 // The transport must obtain identity and membership from authenticated server context.
-type Actor = { uid: string; member: boolean };
+export type ChatActor = { uid: string; member: boolean };
 export type ChatRoomAction =
-  | { type: "join"; actor: Actor; sessionId: string; mode: ChatSession["mode"]; viaTrail?: ChatTrailKey }
+  | { type: "join"; actor: ChatActor; sessionId: string; mode: ChatSession["mode"]; viaTrail?: ChatTrailKey }
   | { type: "leave" | "keep"; uid: string; sessionId: string }
   | { type: "close"; uid: string; sessionId: string }
+  | { type: "revoke-private"; connectionId: string }
   | { type: "trail-ended"; room: ChatRoomKey; trail: ChatTrailKey; endedAtMs: number }
   | { type: "advance" };
 
@@ -34,7 +37,7 @@ function sameKey(left: ChatRoomKey | null, right: ChatRoomKey): boolean {
 }
 
 export function createOpenChat(
-  key: ChatRoomKey, trail: ChatTrailKey | null, creator: Actor, sessionId: string,
+  key: ChatRoomKey, trail: ChatTrailKey | null, creator: ChatActor, sessionId: string,
 ): ChatRoom | null {
   if (!creator.member) return null;
   return {
@@ -47,7 +50,9 @@ export function createOpenChat(
 }
 
 function closeRoom(room: ChatRoom): ChatRoom {
-  return { ...room, closed: true, hostUid: null, sessions: [] };
+  const closed = { ...room, closed: true, hostUid: null, sessions: [] };
+  delete closed.privatePair;
+  return closed;
 }
 
 function withSessions(room: ChatRoom, sessions: readonly ChatSession[]): ChatRoom {
@@ -60,7 +65,8 @@ function withSessions(room: ChatRoom, sessions: readonly ChatSession[]): ChatRoo
 }
 
 function advance(room: ChatRoom, nowMs: number): ChatRoom {
-  const remaining = room.sessions.filter(({ exitAtMs }) => exitAtMs === null || exitAtMs > nowMs);
+  const remaining = room.sessions.filter(({ exitAtMs, expiresAtMs }) =>
+    (exitAtMs === null || exitAtMs > nowMs) && (expiresAtMs === undefined || expiresAtMs > nowMs));
   return remaining.length === room.sessions.length ? room : withSessions(room, remaining);
 }
 
@@ -80,9 +86,13 @@ export function applyChatRoomAction(previous: ChatRoom, action: ChatRoomAction, 
   }
 
   if (action.type === "advance") return room;
+  if (action.type === "revoke-private") {
+    return room.privatePair?.connectionId === action.connectionId ? closeRoom(room) : room;
+  }
 
   if (action.type === "join") {
-    if (!action.actor.member) return room;
+    if (room.privatePair && (!room.privatePair.uids.includes(action.actor.uid) || action.mode !== "online")) return room;
+    if (!action.actor.member && action.mode !== "offline") return room;
     const existing = room.sessions.find((session) => session.id === action.sessionId);
     if (existing && existing.uid !== action.actor.uid) return room;
     // A retry or reconnect of an existing session cannot change its origin or deadline.
@@ -98,6 +108,7 @@ export function applyChatRoomAction(previous: ChatRoom, action: ChatRoomAction, 
     sessions.push({
       id: action.sessionId, uid: action.actor.uid, mode: action.mode, onlineOrder: order,
       viaTrail, exitAtMs: null,
+      ...(existing?.expiresAtMs === undefined ? {} : { expiresAtMs: existing.expiresAtMs }),
     });
     return withSessions({ ...room, nextOnlineOrder }, sessions);
   }
@@ -119,5 +130,6 @@ export function applyChatRoomAction(previous: ChatRoom, action: ChatRoomAction, 
 export function getChatSessionAccess(room: ChatRoom, uid: string, sessionId: string, nowMs: number) {
   const current = advance(room, nowMs);
   const session = current.sessions.find((entry) => entry.id === sessionId && entry.uid === uid);
-  return { canRead: session !== undefined, canSend: session?.mode === "online" };
+  const peerOnline = !room.privatePair || current.sessions.some((entry) => entry.uid !== uid && entry.mode === "online");
+  return { canRead: session !== undefined, canSend: session?.mode === "online" && peerOnline };
 }
