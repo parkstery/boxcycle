@@ -2,7 +2,7 @@ import type { User } from "firebase/auth";
 import { functionsHttpUrl } from "../../firebase/functionsEmulatorUrl";
 
 export type ChatRoom = { id: string; generation: string };
-export type ChatKind = "open" | "private";
+type ChatKind = "open" | "private";
 export type ChatInvite = { id: string; senderUid: string; kind: ChatKind; expiresAtMs: number };
 export type JoinedChat = { room: ChatRoom; sessionId: string; kind: ChatKind; peerUid?: string };
 export type ChatMode = "online" | "offline";

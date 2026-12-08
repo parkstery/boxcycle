@@ -1,7 +1,7 @@
 export type RiderPair = readonly [string, string];
 export type SocialResponse = "accept" | "decline";
 
-export type ConnectionStatus = "pending" | "accepted" | "declined" | "inactive";
+type ConnectionStatus = "pending" | "accepted" | "declined" | "inactive";
 export type Connection = {
   participantUids: RiderPair;
   requesterUid: string;
@@ -11,7 +11,7 @@ export type Connection = {
   updatedAt: number;
 };
 
-export type SocialReportReason = "abuse" | "impersonation" | "inappropriate" | "other";
+type SocialReportReason = "abuse" | "impersonation" | "inappropriate" | "other";
 export type SocialCommand =
   | { action: "getSocialSettings" }
   | { action: "requestConnection"; targetUid: string; rideId: string; requestId: string }
@@ -64,8 +64,8 @@ export type TrailInviteInput = {
   templateId?: TrailInviteTemplateId;
 };
 
-export type TrailInviteStatus = "pending" | "accepted" | "declined" | "expired" | "inactive";
-export type TrailInviteView = {
+type TrailInviteStatus = "pending" | "accepted" | "declined" | "expired" | "inactive";
+type TrailInviteView = {
   inviteId: string;
   senderUid: string;
   recipientUid: string;
@@ -83,30 +83,6 @@ export type TrailInvite = TrailInviteInput & {
   status: TrailInviteStatus;
   createdAt: number;
   updatedAt: number;
-  expiresAt: number;
-};
-
-export type Kudos = {
-  rideId: string;
-  senderUid: string;
-  recipientUid: string;
-  createdAt: number;
-};
-
-export type UserBlock = {
-  participantUids: RiderPair;
-  blockedByUids: readonly string[];
-  updatedAt: number;
-};
-
-export type Report = {
-  reporterUid: string;
-  subjectUid: string;
-  subjectType: "profile" | "trailInvite";
-  subjectId: string;
-  reasonCode: SocialReportReason;
-  moderationStatus: "open" | "reviewed";
-  createdAt: number;
   expiresAt: number;
 };
 
