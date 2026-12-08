@@ -121,6 +121,16 @@ test("Public Trail Open Chat streams messages and follows the last ride release"
   const reply = await act(second.idToken, { action: "send", room, sessionId: secondSession, requestId: randomUUID(), body: "잘 보입니다" });
   expect(reply.ok()).toBe(true);
   await expect(chat.getByText("잘 보입니다")).toBeVisible();
+  const chatSize = await chat.boundingBox();
+  expect(chatSize?.width).toBeLessThanOrEqual(270);
+  expect(chatSize?.height).toBeLessThanOrEqual(178);
+  const rows = chat.getByRole("listitem");
+  for (const row of await rows.all()) {
+    expect((await row.boundingBox())?.height).toBeLessThanOrEqual(26);
+  }
+  for (const action of ["Online", "Offline 관전", "채팅 초대", "방 종료", "닫기"]) {
+    await chat.getByRole("button", { name: action, exact: true }).click({ trial: true });
+  }
 
   const camera = page.getByRole("group", { name: "Quick Camera" }).locator(".camera-view-menu__trigger");
   await camera.click();

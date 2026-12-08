@@ -9,6 +9,16 @@
   ],
   "tools": [
     {
+      "id": "q-open-chat",
+      "kind": "query",
+      "key": "openChat",
+      "class": "permanent",
+      "purpose": "Open Chat 공유 링크에서 방과 세대를 복원",
+      "enable": "Open Chat의 링크 공유 버튼에서 생성",
+      "bundle": "20261203-rider-social",
+      "added": "2026-12-08"
+    },
+    {
       "id": "peer-field-clock-replay",
       "kind": "script",
       "path": "apps/web/scripts/peer-sync/field-clock-replay.mjs",
