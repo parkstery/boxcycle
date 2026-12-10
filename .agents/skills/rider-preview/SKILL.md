@@ -1,6 +1,6 @@
 ---
 name: rider-preview
-description: 라이더 GLB 3D 모델의 형태·헬멧·자세를 앱 구동 없이 오프스크린으로 검증하고 프리뷰하는 워크플로. 라이더/자전거/헬멧/선글라스/페달링/IK 등 rider-lowpoly.glb 또는 generate-rider-prototype-glb.mjs 를 만질 때 사용한다. "GLB 바로 굽지 말고 프리뷰→승인→이식" 규율을 강제해 헬멧 재작성 같은 반복을 막는다.
+description: rider-lowpoly.glb 또는 generate-rider-prototype-glb.mjs의 라이더 외형·장비·자세·페달링 변경을 오프스크린으로 검증한다.
 user-invocable: true
 allowed-tools:
   - Read

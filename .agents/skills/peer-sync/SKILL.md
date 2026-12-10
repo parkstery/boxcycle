@@ -1,6 +1,6 @@
 ---
 name: peer-sync
-description: 동행 peer 위치 동기화(보간·병합·외삽) 알고리즘을 실주행 없이 패킷 로그로 재생·검증하는 워크플로. src/lib/peerMotion/* (integrator·mergePackets·rideSyncPolicy) 또는 보간·외삽·dedup·reconcile 로직을 만질 때 사용한다. "실주행으로 확인" 대신 replay 하네스로 회귀를 고정해 알고리즘 반복 교체를 막는다.
+description: 동행 위치 보간·병합·외삽, dedup·reconcile 또는 peerMotion 변경 시 패킷 replay로 회귀를 검증한다.
 user-invocable: true
 allowed-tools:
   - Read

@@ -1,6 +1,6 @@
 ---
 name: rider-cycle-fit
-description: 별도로 제작된 rider GLB(Blender/Codex)와 cycle GLB를 크기·좌표·관절·접점을 맞춰 결합·피팅하고 페달 위상까지 검증하는 워크플로. stylized_cyclist_v2_lod0.glb·cycle-only.glb·fit_ik.py·ik-joints-v2.json·프레임 후보 계산을 만질 때 사용한다. 절차 생성 라이더(rider-preview)와 달리 "이미 만들어진 두 자산을 고정 입력으로 등록→결합→검증"하는 규율을 강제해, 좌표 재발견·위상 어긋남·혼합좌표 같은 반복을 막는다.
+description: 독립 rider·cycle GLB, fit_ik.py, ik-joints-v2.json 또는 프레임 후보 변경 시 결합·IK·페달 위상을 검증한다.
 user-invocable: true
 allowed-tools:
   - Read

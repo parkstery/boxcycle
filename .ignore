@@ -1,0 +1,9 @@
+# ripgrep(Claude Code Grep·Codex 검색) 제외 목록 — git 추적 여부와 별개다.
+# 토큰 절감(2026-12-03 Chief 승인): 실행 로그·임시 사본이 검색 결과를 덮지 않게 한다.
+# 이 경로를 일부러 찾을 때는 Read 로 직접 열거나 rg --no-ignore 를 쓴다.
+# 주의: 이 환경의 Grep 은 슬래시가 든 규칙(예: **/evidence/*.json)을 적용하지 않았다(2026-12-03 시험).
+#       이름만으로 된 규칙만 쓴다.
+tmp/
+.out/
+*.jsonl
+*.log

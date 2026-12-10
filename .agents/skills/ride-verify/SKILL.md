@@ -1,6 +1,6 @@
 ---
 name: ride-verify
-description: 실주행 진입 시퀀스(게스트 익명 인증→입문 코스 로드→주행 시작→running)를 검증하는 워크플로. 진입 흐름·게스트 인증 게이트·RouteDock/코스 모달/HUD 셀렉터·주행 시작 로직을 만지거나, 실주행이 "안 뜬다/안 시작된다"를 디버깅할 때 사용한다. 셀렉터 계약을 정적으로 고정해 UI 변경이 e2e 를 깨기 전에 잡는다.
+description: 게스트 인증·코스 로드·RouteDock/HUD 셀렉터·주행 시작을 변경하거나 진입 실패를 디버깅할 때 검증한다.
 user-invocable: true
 allowed-tools:
   - Read
@@ -16,7 +16,7 @@ allowed-tools:
 **Playwright MCP 로 수동 클릭해 재확인**하던 반복을 하네스로 대체한다.
 
 - **이 문서 = 왜·언제·합격기준.** 도구를 **어떻게** 쓰는지는 [하네스 사용법](../../../apps/web/scripts/ride-verify/HARNESS.md)을 보라.
-- **이름 주의**: Codex 빌트인 `/verify`(범용 검증)와 다르다. 이 스킬은 **RTW 실주행 진입 전용**이다.
+- **범위**: RTW 실주행 진입 전용이다.
 - **SoT 우선순위**: 진입 조건·게이트 로직의 정본은 코드(`src/App.tsx` 의 `needsGuestEntry`·`handleStartRide`, `src/hooks/useAppAuth.ts`)다. 이 스킬은 그 진입 흐름의 셀렉터 계약을 고정할 뿐이다.
 
 ## 철칙 — 진입을 수동 클릭으로 반복 확인하지 마라
