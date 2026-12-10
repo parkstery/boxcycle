@@ -37,20 +37,41 @@ async function allocateTrailSeat(
   return seats.doc(String(allocated));
 }
 
+/** sendBeacon 해제 본문. text/plain 이라 문자열로 온다. release 가 아니면 거절한다. */
+export function parseReleaseBeacon(body: unknown): { action: "release"; rideId?: string; idToken?: string } | null {
+  if (typeof body !== "string" && !Buffer.isBuffer(body)) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body.toString());
+  } catch {
+    throw new HttpsError("invalid-argument", "주행 세션을 확인해 주세요.");
+  }
+  const { action, rideId, idToken } = (parsed ?? {}) as { action?: unknown; rideId?: unknown; idToken?: unknown };
+  if (action !== "release") throw new HttpsError("invalid-argument", "주행 세션을 확인해 주세요.");
+  return {
+    action,
+    rideId: typeof rideId === "string" ? rideId : undefined,
+    idToken: typeof idToken === "string" ? idToken : undefined,
+  };
+}
+
 export const activeRide = onRequest({ region: REGION, cors: true, invoker: "public" }, async (req, res) => {
   try {
     if (req.method !== "POST") {
       res.set("Allow", "POST").sendStatus(405);
       return;
     }
-    const token = /^Bearer\s+(\S+)$/iu.exec(req.get("Authorization") ?? "")?.[1];
+    // 창을 닫거나 새로고침할 때 보내는 sendBeacon 해제(12-11 Chief)는 헤더를 못 붙이는 단순 요청이라
+    // text/plain 본문에 토큰을 담는다. 이 경로는 release 만 받는다.
+    const beacon = parseReleaseBeacon(req.body);
+    const token = /^Bearer\s+(\S+)$/iu.exec(req.get("Authorization") ?? "")?.[1] ?? beacon?.idToken;
     if (!token) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
     const session = await verifySessionForAdminHttp(res, token);
     if (!session) return;
     const { uid } = session;
     const canObserve = isSocialMember(session.firebase?.sign_in_provider);
 
-    const { action, rideId, trailId, rideObservation, rideObservationEnabled } = (req.body ?? {}) as {
+    const { action, rideId, trailId, rideObservation, rideObservationEnabled } = (beacon ?? req.body ?? {}) as {
       action?: Action; rideId?: string; trailId?: string; rideObservation?: unknown; rideObservationEnabled?: unknown;
     };
     if ((action !== "acquire" && action !== "renew" && action !== "release") ||

@@ -252,3 +252,61 @@ test('공개 Trail 40명 동시 요청과 만석 후 다른 Trail 선택 @ride-l
   const reclaimed = await Promise.all(denied.map((rider) => call(rider)))
   expect(reclaimed.map((response) => response.status()).sort()).toEqual([200, 200, 429, 429])
 })
+
+test('창 닫기·새로고침 해제 비콘은 text/plain 본문 토큰으로 release 만 받는다 @ride-lease', async ({ request }) => {
+  const signedIn = await request.post(
+    `http://${auth}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key`,
+    { data: { returnSecureToken: true } },
+  )
+  const { idToken } = await signedIn.json()
+  const trailId = randomUUID()
+  const documents = `http://${firestore}/v1/projects/${project}/databases/(default)/documents`
+  expect((await request.patch(`${documents}/trails/${trailId}`, { headers: owner, data: { fields: {
+    visibility: { stringValue: 'open' }, status: { stringValue: 'open' }, publicationId: { stringValue: 'test' },
+  } } })).ok()).toBe(true)
+  const url = `http://127.0.0.1:5001/${project}/asia-northeast3/activeRide`
+  const beacon = (data: object) => request.post(url, {
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, data: JSON.stringify(data),
+  })
+  const first = randomUUID()
+  expect((await request.post(url, { headers: { Authorization: `Bearer ${idToken}` },
+    data: { action: 'acquire', rideId: first, trailId } })).ok()).toBe(true)
+  expect((await beacon({ action: 'acquire', rideId: randomUUID(), trailId, idToken })).status()).toBe(400)
+  expect((await beacon({ action: 'release', rideId: first })).status()).toBe(401)
+  const blocked = await request.post(url, { headers: { Authorization: `Bearer ${idToken}` },
+    data: { action: 'acquire', rideId: randomUUID(), trailId } })
+  expect(blocked.status()).toBe(409)
+  expect((await beacon({ action: 'release', rideId: first, idToken })).ok()).toBe(true)
+  const next = randomUUID()
+  expect((await request.post(url, { headers: { Authorization: `Bearer ${idToken}` },
+    data: { action: 'acquire', rideId: next, trailId } })).ok()).toBe(true)
+  expect((await request.post(url, { headers: { Authorization: `Bearer ${idToken}` },
+    data: { action: 'release', rideId: next } })).ok()).toBe(true)
+})
+
+test('주행 중 새로고침하면 잠금이 풀려 바로 다시 시작된다 @ride-lease', async ({ page }) => {
+  test.setTimeout(150_000)
+  await page.setViewportSize({ width: 800, height: 360 })
+  page.setDefaultTimeout(25_000)
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await guestStart(page)
+  await loadIntroCourse(page)
+  const go = page.getByRole('group', { name: '주행 제어' }).getByRole('button', { name: '주행 시작' })
+  const pause = page.getByRole('button', { name: '일시정지', exact: true })
+  await go.click()
+  await expect(pause).toBeVisible({ timeout: 25_000 })
+  const beacon = page.waitForRequest((item) => item.url().endsWith('/activeRide') &&
+    item.postData()?.includes('"action":"release"') === true && !item.headers()['authorization'])
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await beacon
+  const startedAt = Date.now()
+  await chooseColosseumIfNeeded(page, false)
+  if (!(await go.isVisible().catch(() => false))) await loadIntroCourse(page, { hudMenu: true })
+  await prepareManualRideInput(page).catch(() => {})
+  await go.click()
+  await expect(pause).toBeVisible({ timeout: 25_000 })
+  await expect(page.getByRole('status').filter({ hasText: '다른 기기에서 주행 중입니다' })).toHaveCount(0)
+  expect(Date.now() - startedAt, '90초 만료를 기다리지 않았다').toBeLessThan(80_000)
+  await page.keyboard.press('Shift')
+  await page.getByRole('button', { name: '주행 종료', exact: true }).click()
+})

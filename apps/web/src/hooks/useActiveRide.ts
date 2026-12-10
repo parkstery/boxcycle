@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
-import { ActiveRideError, updateActiveRide } from "../lib/ride/repo/activeRide";
+import { ActiveRideError, releaseActiveRideOnExit, updateActiveRide } from "../lib/ride/repo/activeRide";
 import { createRideRecordId } from "../lib/ride/rideRecordId";
 
 const RENEW_MS = 25_000;
 const RETRY_MS = 5_000;
-type Lease = { user: User; id: string; deadline: number; epoch: number; running: boolean; observe: boolean };
+/** idToken: 마지막 요청에 쓴 토큰. 창을 닫을 때는 새 토큰을 기다릴 수 없어 이것으로 해제한다. */
+type Lease = { user: User; id: string; deadline: number; epoch: number; running: boolean; observe: boolean; idToken?: string };
 
 export function useActiveRide(user: User | null, onLost: () => void) {
   const current = useRef<Lease | null>(null);
@@ -26,11 +27,12 @@ export function useActiveRide(user: User | null, onLost: () => void) {
   const acquire = useCallback(async (owner: User, trailId: string, observe = false) => {
     if (current.current) throw new Error("이 기기의 이전 주행을 정리하고 있습니다. 잠시 후 다시 시도해 주세요.");
     const id = createRideRecordId();
-    const lease = { user: owner, id, deadline: 0, epoch: 0, running: false, observe: observe && !owner.isAnonymous };
+    const lease: Lease = { user: owner, id, deadline: 0, epoch: 0, running: false, observe: observe && !owner.isAnonymous };
     current.current = lease;
     try {
-      const { deadline, motionId } = await updateActiveRide(owner, "acquire", id, trailId, { enabled: lease.observe });
+      const { deadline, motionId, idToken } = await updateActiveRide(owner, "acquire", id, trailId, { enabled: lease.observe });
       lease.deadline = deadline;
+      lease.idToken = idToken;
       if (current.current !== lease || !motionId || deadline <= performance.now()) {
         throw new Error("주행 권한을 확인할 수 없습니다. 다시 시작해 주세요.");
       }
@@ -105,11 +107,12 @@ export function useActiveRide(user: User | null, onLost: () => void) {
       try {
         const observation = lease.observe && !lease.user.isAnonymous && lease.epoch > 0
           ? { epoch: lease.epoch, running: lease.running } : undefined;
-        const { deadline } = await updateActiveRide(lease.user, "renew", id, undefined, {
+        const { deadline, idToken } = await updateActiveRide(lease.user, "renew", id, undefined, {
           enabled: lease.observe ? true : undefined, sample: observation,
         });
         if (!stopped && current.current === lease) {
           lease.deadline = deadline;
+          lease.idToken = idToken;
           scheduleExpiry();
         }
       } catch (error) {
@@ -122,6 +125,11 @@ export function useActiveRide(user: User | null, onLost: () => void) {
         if (!stopped && current.current === lease) timer = window.setTimeout(renew, observationPending ? 0 : delay);
       }
     }
+    // 창 닫기·새로고침: 잠금을 한 번 푼다. 뒤로 가기 캐시에 보관되는 경우(persisted)는 돌아올 수 있어 두지 않는다.
+    function releaseOnExit(event: PageTransitionEvent) {
+      if (event.persisted || stopped || current.current !== lease || !lease.idToken) return;
+      if (releaseActiveRideOnExit(lease.idToken, id)) current.current = null;
+    }
     function renewWhenVisible() {
       if (document.visibilityState === "visible") void renew();
     }
@@ -133,6 +141,7 @@ export function useActiveRide(user: User | null, onLost: () => void) {
     };
     document.addEventListener("visibilitychange", renewWhenVisible);
     window.addEventListener("online", renew);
+    window.addEventListener("pagehide", releaseOnExit);
     return () => {
       stopped = true;
       requestObservation.current = null;
@@ -140,6 +149,7 @@ export function useActiveRide(user: User | null, onLost: () => void) {
       window.clearTimeout(expiryTimer);
       document.removeEventListener("visibilitychange", renewWhenVisible);
       window.removeEventListener("online", renew);
+      window.removeEventListener("pagehide", releaseOnExit);
     };
   }, [rideId, owns, release]);
 
