@@ -24,12 +24,12 @@ import {
 } from "three";
 
 /** 윤곽선 두께(m) — Chief 12-10: 0.5 cm. */
-export const RIDER_TOON_OUTLINE_WIDTH_M = 0.005;
-export const RIDER_TOON_OUTLINE_COLOR = 0x151515;
+const RIDER_TOON_OUTLINE_WIDTH_M = 0.005;
+const RIDER_TOON_OUTLINE_COLOR = 0x151515;
 /** 윤곽선을 그리는 최대 인원(본인 포함). Chief 12-11 확정 4명. `?toonlines=N` 은 측정용. */
 export const RIDER_TOON_OUTLINE_MAX_DEFAULT = 4;
 /** 3단 음영 밝기(시안 뷰어와 같은 70~255). */
-export const RIDER_TOON_GRADIENT_STEPS = [70, 163, 255] as const;
+const RIDER_TOON_GRADIENT_STEPS = [70, 163, 255] as const;
 export const RIDER_TOON_OUTLINE_NAME = "rider-toon-outlines";
 
 function search(): string {
@@ -213,7 +213,7 @@ gl_Position = projectionMatrix * mvPosition;`,
 }
 
 /** 윤곽선 메시 하나. 원본과 geometry·skeleton·bindMatrix·모프 배열을 공유한다. */
-export function createRiderToonOutlineMesh(source: Mesh): Mesh {
+function createRiderToonOutlineMesh(source: Mesh): Mesh {
   const material = riderToonOutlineMaterial();
   let outline: Mesh;
   if (source instanceof SkinnedMesh) {
