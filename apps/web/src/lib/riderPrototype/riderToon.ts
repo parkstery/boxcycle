@@ -52,7 +52,8 @@ export function readRiderToonOutlineMax(value: string): number {
 }
 
 /** 비교용 선택 저장 키(12-11 Chief: 확정 전까지 켬·끔을 골라 비교). */
-export const RIDER_TOON_STORAGE_KEY = "rtw.riderToon";
+/** 12-11 Chief 「윤곽선 기본」: 키를 바꿔 기본 꺼짐 시절의 「끔」 선택을 버린다. */
+export const RIDER_TOON_STORAGE_KEY = "rtw.riderToon.v2";
 
 /** 주소 `ridertoon=1|0` 이 있으면 그 값, 없으면 null. */
 export function readRiderToonSearchChoice(value: string): boolean | null {
@@ -64,11 +65,12 @@ export function readRiderToonSearchChoice(value: string): boolean | null {
   }
 }
 
+/** 12-11 Chief: 기본 켜짐. 이 기기에서 「끔」을 고른 경우만 끈다. */
 function readStoredChoice(): boolean {
   try {
-    return typeof localStorage !== "undefined" && localStorage.getItem(RIDER_TOON_STORAGE_KEY) === "1";
+    return typeof localStorage === "undefined" || localStorage.getItem(RIDER_TOON_STORAGE_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 

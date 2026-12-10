@@ -9,7 +9,9 @@
 
 ## 진행 중
 
-주행 잠금 해제(Claude) · 창 닫기·새로고침 시 sendBeacon release. E2E5·fn319·quick1871 PASS. [기록](20261211-ride-lease-exit-release.md). 미커밋·미배포(Functions→Hosting 순).
+페이서 트레이너·라이벌·도전 **취소(12-11 Chief, 단조로움)** — 코드 되돌림 완료, 원래 2명 모드. [README](20261211-pacer-rival-challenge/README.md) · 라이더 윤곽선 **기본 켜짐**(12-11 Chief, 키 `rtw.riderToon.v2`) 미커밋.
+
+주행 잠금 해제(Claude) · 창 닫기·새로고침 시 sendBeacon release. E2E5·fn319·quick1871 PASS. [기록](20261211-ride-lease-exit-release.md). 6300cd19 커밋·미푸시·미배포(Functions→Hosting 순).
 
 라이더 만화(Claude) · 12-11 cdf50232 푸시·Hosting 배포(index-BNAxEmzm.js, index.html SHA A7C1A9D74406 일치). 기본 꺼짐, `?fps=1` FPS 패널 「라이더 만화」로 비교. 기본 전환 미확정·폰 미확인. [결과](20261210-rider-toon-outline/02-result.md).
 메뉴복구 [결과](20261210-menu-route-recovery.md) dda3cc58 커밋·미배포.

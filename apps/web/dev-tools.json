@@ -86,8 +86,8 @@
       "kind": "query",
       "key": "ridertoon",
       "class": "temporary",
-      "purpose": "라이더 만화 음영·윤곽선 켬/끔 비교(기본 꺼짐, FPS 패널 버튼과 같은 값). rider15-toon.test.ts",
-      "enable": "주소에 ?ridertoon=1, 끄기 ?ridertoon=0 (선택은 기기에 저장)",
+      "purpose": "라이더 만화 음영·윤곽선 켬/끔 비교(12-11부터 기본 켜짐, FPS 패널 버튼과 같은 값). rider15-toon.test.ts",
+      "enable": "기본 켜짐. 끄기 ?ridertoon=0, 다시 켜기 ?ridertoon=1 (선택은 기기에 저장)",
       "bundle": "20261210-rider-toon-outline",
       "added": "2026-12-11",
       "expires": "2027-01-31"

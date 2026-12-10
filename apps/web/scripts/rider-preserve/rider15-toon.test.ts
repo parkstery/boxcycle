@@ -45,7 +45,7 @@ test("스위치는 ridertoon=1 일 때만 켜지고 윤곽선 인원은 toonline
   assert.equal(readRiderToonOutlineMax("?toonlines=x"), RIDER_TOON_OUTLINE_MAX_DEFAULT);
 });
 
-test("비교 스위치: 기본 꺼짐, 선택은 저장·알림되고 주소 값이 저장값보다 앞선다", () => {
+test("비교 스위치: 기본 켜짐(12-11), 선택은 저장·알림되고 주소 값이 저장값보다 앞선다", () => {
   const store = new Map<string, string>();
   const previous = Reflect.get(globalThis, "localStorage");
   Reflect.set(globalThis, "localStorage", {
@@ -54,16 +54,19 @@ test("비교 스위치: 기본 꺼짐, 선택은 저장·알림되고 주소 값
   });
   try {
     resetRiderToonStateForTests();
-    assert.equal(isRiderToonEnabled(), false);
+    assert.equal(isRiderToonEnabled(), true, "기본 켜짐");
+    store.set("rtw.riderToon", "0");
+    resetRiderToonStateForTests();
+    assert.equal(isRiderToonEnabled(), true, "옛 키의 「끔」은 무시");
     const seen: boolean[] = [];
     const off = subscribeRiderToon((value) => seen.push(value));
-    setRiderToonEnabled(true);
-    setRiderToonEnabled(true);
-    assert.deepEqual(seen, [true], "같은 값은 다시 알리지 않는다");
-    assert.equal(store.get(RIDER_TOON_STORAGE_KEY), "1");
+    setRiderToonEnabled(false);
+    setRiderToonEnabled(false);
+    assert.deepEqual(seen, [false], "같은 값은 다시 알리지 않는다");
+    assert.equal(store.get(RIDER_TOON_STORAGE_KEY), "0");
     off();
     resetRiderToonStateForTests();
-    assert.equal(isRiderToonEnabled(), true, "다음 화면도 저장된 선택");
+    assert.equal(isRiderToonEnabled(), false, "다음 화면도 저장된 선택");
     assert.equal(readRiderToonSearchChoice("?ridertoon=0"), false);
     assert.equal(readRiderToonSearchChoice("?ridertoon=1"), true);
     assert.equal(readRiderToonSearchChoice("?x=1"), null);

@@ -33,7 +33,7 @@ for (const toon of [true, false]) {
       if (/shader|THREE\.WebGLProgram|riderPreserved/i.test(text) && message.type() !== "debug") shaderErrors.push(text);
     });
     await page.setViewportSize({ width: 800, height: 360 });
-    await page.goto(`/?fps=1${toon ? "&ridertoon=1" : ""}`);
+    await page.goto(`/?fps=1${toon ? "" : "&ridertoon=0"}`); // 12-11 기본 켜짐
     await page.addStyleTag({ content: "[data-fps-panel], [data-fps-panel] *, .fps-panel { pointer-events: none !important; }" });
     await guestStart(page);
     await loadIntroCourse(page);
@@ -74,7 +74,7 @@ for (const toon of [true, false]) {
       await expect(switchButton).toHaveAttribute("aria-pressed", "true");
       await expect.poll(async () => (await debug())?.toon).toBe(true);
       await expect.poll(async () => (await debug())?.renderStats.outlined ?? 0, { timeout: 20_000 }).toBeGreaterThan(0);
-      expect(await page.evaluate(() => localStorage.getItem("rtw.riderToon"))).toBe("1");
+      expect(await page.evaluate(() => localStorage.getItem("rtw.riderToon.v2"))).toBe("1");
       await switchButton.evaluate((node: HTMLButtonElement) => node.click());
       await expect(switchButton).toHaveText("라이더 만화 끔");
       await expect.poll(async () => (await debug())?.toon).toBe(false);
