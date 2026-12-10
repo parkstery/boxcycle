@@ -3,16 +3,21 @@ import type { Map as MapboxMap } from "mapbox-gl";
 /**
  * 지형 OFF 주행의 자동 품질 (2026-11-25 Chief, 지형 OFF·3D 최대 계획 5단계).
  *
- * 느려지면 나무 수 → 창문 무늬 순으로 줄이고 여유가 생기면 되돌린다. 그림자는 이미 꺼져 있다(고정 92).
+ * 느려지면 나무 수 → 창문 무늬 → 동행 윤곽선(만화 켬일 때) 순으로 줄이고 여유가 생기면 되돌린다. 그림자는 이미 꺼져 있다(고정 92).
  * 도로명·글자·라이더·주행선·건물·안개·능선과 시야 1km(고정 91)는 건드리지 않는다.
  */
-export type RideQualityLevel = { label: string; maxTrees: number; windows: boolean };
+export type RideQualityLevel = { label: string; maxTrees: number; windows: boolean; peerOutlines: boolean };
 
+/**
+ * 마지막 단계는 라이더 만화의 **동행 윤곽선**만 끈다(2026-12-11 Chief, 본인 윤곽선은 유지).
+ * 만화가 꺼져 있으면 이 단계는 화면에 변화가 없다.
+ */
 export const RIDE_QUALITY_LEVELS: readonly RideQualityLevel[] = [
-  { label: "전체", maxTrees: 900, windows: true },
-  { label: "나무 1/2", maxTrees: 450, windows: true },
-  { label: "나무 1/4", maxTrees: 225, windows: true },
-  { label: "나무 1/4·창문 끔", maxTrees: 225, windows: false },
+  { label: "전체", maxTrees: 900, windows: true, peerOutlines: true },
+  { label: "나무 1/2", maxTrees: 450, windows: true, peerOutlines: true },
+  { label: "나무 1/4", maxTrees: 225, windows: true, peerOutlines: true },
+  { label: "나무 1/4·창문 끔", maxTrees: 225, windows: false, peerOutlines: true },
+  { label: "나무 1/4·창문 끔·동행 윤곽선 끔", maxTrees: 225, windows: false, peerOutlines: false },
 ];
 
 /** 합격 기준(계획 §4) — 이 아래로 5초 이어지면 한 단계 내린다. */
@@ -81,7 +86,7 @@ export class RideQualityGovernor {
   }
 }
 
-/** `?ridequality=0~3` 은 그 단계로 고정해 비교한다. 없으면 자동. */
+/** `?ridequality=0~4` 는 그 단계로 고정해 비교한다. 없으면 자동. */
 export function parseRideQuality(search: string | null | undefined): number | null {
   const raw = new URLSearchParams(search ?? "").get("ridequality");
   if (raw == null || !/^\d$/.test(raw)) return null;

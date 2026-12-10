@@ -1,5 +1,6 @@
 import type { Map as MapboxMap } from "mapbox-gl";
 import { installRideQuality, parseRideQuality } from "./rideQuality";
+import { setRiderToonPeerOutlines } from "../riderPrototype/riderToon";
 import { installRideRoadFill } from "./rideRoadFill";
 import { installRideScenery, rideSceneryEnabled } from "./rideScenery";
 import { installRideTrees, rideTreesEnabled } from "./rideTreeLayer";
@@ -47,6 +48,7 @@ export function installRideEnvironment(
     onLevel: (level) => {
       trees.setLimit(level.maxTrees);
       scenery.setWindows(level.windows);
+      setRiderToonPeerOutlines(level.peerOutlines);
     },
   });
   const roadFill = installRideRoadFill(map, { dataSource: STANDARD_RIDE_DATA_SOURCE });

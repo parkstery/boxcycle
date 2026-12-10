@@ -1,7 +1,8 @@
 import type { Map as MapboxMap } from "mapbox-gl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FPS_WINDOW_MS, FpsMeter, RIDE_LAB_TERRAIN_EVENT, type FpsReading } from "../../lib/debug/fpsMeter";
 import { readRideLab, setRideLab, type RideLab } from "../../lib/map/rideEnvironment";
+import { isRiderToonEnabled, setRiderToonEnabled, subscribeRiderToon } from "../../lib/riderPrototype/riderToon";
 import { rideQualityText } from "../../lib/map/rideQuality";
 import { rideFogText } from "../../lib/map/rideScenery";
 import { useDraggablePanel } from "./useDraggablePanel";
@@ -54,6 +55,8 @@ export function FpsPanel() {
   const [measureLeft, setMeasureLeft] = useState<number | null>(null);
   const [samples, setSamples] = useState<Sample[]>([]);
   const [lab, setLab] = useState<RideLab>(() => readRideLab());
+  // 12-11 Chief: 라이더 만화는 확정 전이라 켬·끔을 골라 비교한다(이 기기에 저장).
+  const riderToon = useSyncExternalStore(subscribeRiderToon, isRiderToonEnabled);
   const [terrainOn, setTerrainOn] = useState(false);
   const measureEndRef = useRef<number | null>(null);
   const sampleIdRef = useRef(0);
@@ -158,6 +161,9 @@ ${companionClockText()}`;
         </button>
         <button type="button" aria-pressed={terrainOn} onClick={toggleTerrain}>
           지형 3D {terrainOn ? "켬" : "끔"}
+        </button>
+        <button type="button" aria-pressed={riderToon} onClick={() => setRiderToonEnabled(!riderToon)}>
+          라이더 만화 {riderToon ? "켬" : "끔"}
         </button>
       </div>
       {samples.map((s) => (

@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | **작업지시서 발행(12-10) · Codex 착수 대기** |
+| 상태 | **12-11 결정 반영(윤곽선 4명·자동 품질 단계·FPS 패널 비교 스위치) · 기본 전환 미확정 · 커밋 보류** |
 | 작성 | 2026-12-10, Claude Code(Opus 5.5), Chief 지시 |
 | 범위 | rider15 상세 리그·LOD2의 런타임 재질 교체(만화 음영)와 윤곽선 0.5 cm. GLB 무변경 |
 
@@ -10,7 +10,8 @@
 
 | 파일 | 내용 |
 |---|---|
-| [01-task-toon-outline.md](01-task-toon-outline.md) | Codex 작업지시서 |
+| [01-task-toon-outline.md](01-task-toon-outline.md) | 작업지시서 |
+| [02-result.md](02-result.md) | 결과 보고 · `?ridertoon=1` |
 
 ## Chief 결정 (12-10)
 
@@ -20,4 +21,4 @@
 
 ## 다음 한 걸음
 
-Codex가 Step 0~4를 수행하고 `02-result.md`로 보고한다. 기본 전환·커밋·배포는 Chief 승인 후.
+Chief 폰 비교(`http://192.168.219.108:5000/?fps=1` → FPS 패널 「라이더 만화」). 기본 전환·커밋·배포는 Chief 결정 후.

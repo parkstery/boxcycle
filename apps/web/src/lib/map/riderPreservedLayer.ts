@@ -21,6 +21,7 @@ import {
   Camera,
   DirectionalLight,
   Group,
+  type Object3D,
   HemisphereLight,
   Matrix4,
   Scene,
@@ -44,6 +45,16 @@ import { Rider15Rig } from "../riderPrototype/rider15Rig";
 import { readRequestedRiderSkinMode } from "../riderPrototype/riderSkinMode";
 import { PreservedRiderStatic } from "../riderPrototype/preservedRiderStatic";
 import { getRiderModelProfile } from "../riderPrototype/riderModelProfile";
+import {
+  applyRiderToonMaterials,
+  attachRiderToonOutlines,
+  effectiveRiderToonOutlineMax,
+  isRiderToonEnabled,
+  pickRiderToonOutlineIds,
+  riderToonOutlineMax,
+  riderToonPeerOutlinesAllowed,
+  subscribeRiderToon,
+} from "../riderPrototype/riderToon";
 import { computeRiderSway, RiderSwayEnvelope, RiderSwaySpeedFollow } from "../riderPrototype/riderSway";
 import { RiderRidePostureFollow } from "../riderPrototype/riderRidePosture";
 import { RiderTerrainSlope, riderTerrainRotation } from "../riderPrototype/riderTerrainSlope";
@@ -92,7 +103,14 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
   private specs: readonly RiderGlbModelSpec[] = [];
   private readonly repaintGate = new RiderRepaintGate();
   private readonly detailedRiders = new Map<string, boolean>();
-  private renderStats = { detailed: 0, static: 0, culled: 0 };
+  private renderStats = { detailed: 0, static: 0, culled: 0, outlined: 0 };
+  /** 만화 음영·윤곽선(비교 스위치·`?ridertoon=1`). 바뀌면 모델을 다시 연다. */
+  private toon = isRiderToonEnabled();
+  private readonly toonOutlineMax = riderToonOutlineMax();
+  private unsubscribeToon: (() => void) | null = null;
+  private toonOutlines: Object3D | null = null;
+  /** 직전 프레임에 상세로 그린 라이더의 화면 크기 — 윤곽선 대상 선택용. */
+  private toonSizes = new Map<string, number>();
   private specsAtMs: number | null = null;
   private readonly wheelMotion = new RiderWheelMotion(2.105);
   private readonly swayEnvelope = new RiderSwayEnvelope();
@@ -151,6 +169,12 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     this.loadState = "loading";
     this.loadError = null;
     void this.loadApprovedCandidate(++this.generation);
+    this.unsubscribeToon = subscribeRiderToon((enabled) => {
+      if (enabled === this.toon || !this.map) return;
+      // 재질은 로드 직후에만 바꾸므로 모델을 다시 연다. 새 리그가 오기 전까지 기존 리그를 그린다.
+      this.toon = enabled;
+      void this.loadApprovedCandidate(++this.generation);
+    });
   }
 
   /**
@@ -198,6 +222,9 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     unregisterRiderLightLabTarget(this);
     this.rig?.dispose();
     this.rig = null;
+    this.toonOutlines = null;
+    this.unsubscribeToon?.();
+    this.unsubscribeToon = null;
     this.lod2?.dispose();
     this.lod2 = null;
     this.riderRoot.clear();
@@ -229,7 +256,8 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     hasSpec: boolean;
     selfRidePosture: RiderGlbModelSpec["ridePosture"] | null;
     lod2State: "none" | "loading" | "ready" | "error";
-    renderStats: { detailed: number; static: number; culled: number };
+    renderStats: { detailed: number; static: number; culled: number; outlined: number };
+    toon: boolean;
   } {
     return {
       loadState: this.loadState,
@@ -239,6 +267,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
       selfRidePosture: this.specs.find((spec) => spec.id === "live-self")?.ridePosture ?? null,
       lod2State: this.lod2State,
       renderStats: { ...this.renderStats },
+      toon: this.toon,
     };
   }
 
@@ -248,7 +277,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     const rig = this.rig;
     if (!map || !renderer || !rig) return;
     const renderCut = isMapCutKeyActive("riders");
-    this.renderStats = { detailed: 0, static: 0, culled: 0 };
+    this.renderStats = { detailed: 0, static: 0, culled: 0, outlined: 0 };
     if (isPerfLabEnabled()) noteRenderingDiagnostic("rider-render", renderCut ? "skipped-by-mapcut" : "enabled");
     if (renderCut) return;
     if (this.specs.length === 0) {
@@ -288,6 +317,11 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
      * setSpecs의 repaintGate가 정지 후 감쇠 시간 동안만 재그리기를 요청한다.
      * render 안에서는 다음 프레임을 예약하지 않는다.
      */
+    const toonOutlines = this.toonOutlines;
+    const outlineIds = toonOutlines ? pickRiderToonOutlineIds(
+      this.toonSizes, effectiveRiderToonOutlineMax(this.toonOutlineMax, riderToonPeerOutlinesAllowed()),
+    ) : null;
+    const nextToonSizes = new Map<string, number>();
     measureRiderRenderFrame(this.specs.length, () => {
     renderer.resetState();
     for (const spec of this.specs) {
@@ -364,6 +398,13 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
         if (staticRider) staticRider.object.visible = false;
         rig.object.visible = true;
         rig.setVisualKind(spec.kind ?? "self");
+        if (toonOutlines && outlineIds) {
+          // 본인은 무한대, 크기를 못 잰 라이더(카메라 바로 앞)는 크게 본다. 다음 프레임 선택에 쓴다(한 프레임 늦음).
+          nextToonSizes.set(spec.id, (spec.kind ?? "self") === "self" ? Number.POSITIVE_INFINITY : (bounds.sizePx ?? 1e6));
+          const outlined = outlineIds.has(spec.id) || ((spec.kind ?? "self") === "self" && this.toonOutlineMax > 0);
+          toonOutlines.visible = outlined;
+          if (outlined) this.renderStats.outlined++;
+        }
       }
       const env = this.swayEnvelope.update(spec.id, spec.phaseRev ?? 0, nowMs, enabled);
       const factor = this.swaySpeed.update(spec.id, spec.speedMps, nowMs);
@@ -391,6 +432,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
       }
     }
     }, zoom, this.lod2State);
+    if (toonOutlines) this.toonSizes = nextToonSizes;
     if (captureRiders) {
       const center = map.getCenter();
       notePeerRenderFrame({
@@ -416,6 +458,8 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
         // 표준 스킨 모델 — 가이드 가중치가 없으므로 rider.glb 만 연다.
         const gltf = await loader.loadAsync(preservedRiderAssetUrl("rider.glb"));
         if (generation !== this.generation || !this.map) return;
+        // 만화 재질은 색 키트가 재질을 잡기 전(리그 생성 전)에 바꾼다.
+        if (this.toon) applyRiderToonMaterials(gltf.scene);
         const rig = new Rider15Rig(gltf, getRiderModelProfile("rider15"));
         void loader.loadAsync(preservedRiderAssetUrl("rider-gestures.glb")).then((gestures) => {
           if (generation !== this.generation) return;
@@ -423,6 +467,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
           // 엄지척·hi 의 팔꿈치·손 모양을 모델 그대로 쓴다. 실패하면 처음 리그에 뼈 제스처만 단다.
           let gestureRig: Rider15Rig | null = null;
           try {
+            if (this.toon) applyRiderToonMaterials(gestures.scene);
             gestureRig = new Rider15Rig(gestures, getRiderModelProfile("rider15"));
             gestureRig.installThumbClips(gestures.animations);
           } catch {
@@ -430,6 +475,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
             gestureRig = null;
           }
           if (gestureRig && this.swapRig(generation, gestureRig)) return;
+          // 윤곽선 묶음은 모델 루트 밖(rig.object 아래)이라 상체 동작 복제에 끼지 않는다.
           rig.installThumbClips(gestures.animations);
         }).catch(() => { /* 상대 알림은 제스처 자산 실패와 독립적으로 전달된다. */ });
         if (this.installRig(generation, rig)) void this.loadLod2(generation, "rider-lod2.glb");
@@ -467,11 +513,20 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     this.riderRoot.clear();
     this.rig = rig;
     this.riderRoot.add(rig.object);
+    this.attachToonOutlines(rig);
     this.riderRoot.visible = this.specs.length > 0;
     if (this.specs[0]) rig.setPhase(this.specs[0].phaseRev ?? 0, this.wheelMotion.get(this.specs[0].id));
     this.loadState = "ready";
     this.map.triggerRepaint();
     return true;
+  }
+
+  /** 만화 스위치가 켜졌고 rider15 리그일 때만 상세 메시 윤곽선을 붙인다. LOD2 에는 붙이지 않는다. */
+  private attachToonOutlines(rig: PreservedRiderHandle): void {
+    this.toonOutlines = null;
+    this.toonSizes.clear();
+    if (!this.toon || this.toonOutlineMax <= 0 || !(rig instanceof Rider15Rig)) return;
+    this.toonOutlines = attachRiderToonOutlines(rig.object, rig.object);
   }
 
   /** 같은 모델의 더 완전한 리그로 바꿔 끼운다. LOD2 정적 모형은 그대로 둔다. */
@@ -485,6 +540,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     previous.dispose();
     this.rig = rig;
     this.riderRoot.add(rig.object);
+    this.attachToonOutlines(rig);
     if (this.specs[0]) rig.setPhase(this.specs[0].phaseRev ?? 0, this.wheelMotion.get(this.specs[0].id));
     this.map.triggerRepaint();
     return true;
@@ -499,6 +555,7 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
       loader.setMeshoptDecoder(MeshoptDecoder);
       const gltf = await loader.loadAsync(preservedRiderAssetUrl(fileName));
       if (generation !== this.generation || !this.map) return;
+      if (this.toon && modelId === "rider15") applyRiderToonMaterials(gltf.scene);
       const model = PRESERVED_RIDER_MODELS[modelId];
       const staticRider = new PreservedRiderStatic(gltf.scene, getRiderModelProfile(model.profile));
       if (generation !== this.generation || !this.map) {
@@ -616,7 +673,8 @@ export function getRiderPreservedDebugState(map: MapboxMap): {
   hasSpec: boolean;
   selfRidePosture: RiderGlbModelSpec["ridePosture"] | null;
   lod2State: "none" | "loading" | "ready" | "error";
-  renderStats: { detailed: number; static: number; culled: number };
+  renderStats: { detailed: number; static: number; culled: number; outlined: number };
+  toon: boolean;
 } | null {
   return layerByMap.get(map)?.getDebugState() ?? null;
 }

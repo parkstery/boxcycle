@@ -8,14 +8,16 @@ function run(g: RideQualityGovernor, seconds: number, loopFps: number, mapFps = 
   for (let i = 0; i < seconds; i++) g.note({ loopFps, mapFps });
 }
 
-test("줄이는 순서는 나무 → 창문이고 단계마다 나빠지기만 한다", () => {
-  assert.deepEqual(RIDE_QUALITY_LEVELS[0], { label: "전체", maxTrees: 900, windows: true });
+test("줄이는 순서는 나무 → 창문 → 동행 윤곽선이고 단계마다 나빠지기만 한다", () => {
+  assert.deepEqual(RIDE_QUALITY_LEVELS[0], { label: "전체", maxTrees: 900, windows: true, peerOutlines: true });
   for (let i = 1; i <= last; i++) {
     const a = RIDE_QUALITY_LEVELS[i - 1], b = RIDE_QUALITY_LEVELS[i];
-    assert.ok(b.maxTrees <= a.maxTrees && (a.windows || !b.windows));
-    assert.ok(b.maxTrees < a.maxTrees || a.windows !== b.windows);
+    assert.ok(b.maxTrees <= a.maxTrees && (a.windows || !b.windows) && (a.peerOutlines || !b.peerOutlines));
+    assert.ok(b.maxTrees < a.maxTrees || a.windows !== b.windows || a.peerOutlines !== b.peerOutlines);
   }
-  assert.equal(RIDE_QUALITY_LEVELS.findIndex((l) => !l.windows), last, "창문은 마지막");
+  assert.equal(RIDE_QUALITY_LEVELS.findIndex((l) => !l.windows), last - 1, "창문은 끝에서 두 번째");
+  assert.equal(RIDE_QUALITY_LEVELS.findIndex((l) => !l.peerOutlines), last, "동행 윤곽선은 마지막");
+  assert.equal(RIDE_QUALITY_LEVELS[last].maxTrees, RIDE_QUALITY_LEVELS[last - 1].maxTrees, "윤곽선 단계는 나무를 더 줄이지 않는다");
 });
 
 test("출발 8초는 세지 않고, 24FPS 미만이 5초 이어져야 한 단계 내린다", () => {
@@ -85,10 +87,10 @@ test("탭을 가렸다 돌아오면 앞의 느린 초를 이어 세지 않는다
   assert.equal(g.level, 1);
 });
 
-test("?ridequality 는 0~3 만 고정한다", () => {
+test("?ridequality 는 0~4 만 고정한다", () => {
   assert.equal(parseRideQuality(""), null);
-  for (const n of [0, 1, 2, 3]) assert.equal(parseRideQuality(`?ridequality=${n}`), n);
-  for (const bad of ["4", "-1", "x", "", "1.5", "03"]) assert.equal(parseRideQuality(`?ridequality=${bad}`), null);
+  for (const n of [0, 1, 2, 3, 4]) assert.equal(parseRideQuality(`?ridequality=${n}`), n);
+  for (const bad of ["5", "-1", "x", "", "1.5", "03"]) assert.equal(parseRideQuality(`?ridequality=${bad}`), null);
 });
 
 test("주행 중에만 재고, 다음 주행은 맞춘 단계에서 시작하며, 고정하면 재지 않는다", () => {
