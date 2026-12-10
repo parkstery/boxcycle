@@ -9,7 +9,8 @@
 
 ## 진행 중
 
-메뉴복구(Codex): 빌드·계약22·실앱/표고 PASS. [결과](20261210-menu-route-recovery.md). dda3cc58 커밋·미배포.
+라이더 만화(Claude) · 12-11 윤곽선4명·자동품질 동행윤곽선 단계(고정95 갱신)·FPS 패널 비교 버튼. quick1871·빌드·E2E2 PASS. [결과](20261210-rider-toon-outline/02-result.md). 기본 전환 미확정·**커밋 보류**(Chief).
+메뉴복구 [결과](20261210-menu-route-recovery.md) dda3cc58 커밋·미배포.
 
 연령(Codex) · Chief 12-10 가입 만16세·채팅 만19세 확정. 결정 로그·진입 정책·소통 최신 명세 반영. 게이트 구현·검증·배포 전(현행 안내16세). 다음: 연령 확인·기존회원·Guest 관전 처리 설계.
 
@@ -49,9 +50,6 @@ P200 11클립 적용표 · 두 실기기 확인 전.
 f8634a52·49ad1931 main2 푸시·Hosting 배포 완료(Codex). quick1826/0.
 남음: 운영 왼손 엄지척 중 오른손목·실폰 통풍구 육안 확인.
 
-11-30 접속 read: MiniMax 실측+중복제거 구현PASS, 접속봉우리 효과작음(에뮬레이터 빈 컬렉션). [09감리](20261119-firestore-read-audit/09-entry-read-review.md).
-TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·실앱E2E PASS). 공개목록 스냅샷 1문서(Functions·Rules·앱) 구현·검증 완료(fn307/0·emu8/8·quick1826/0·E2E). 배포 완료(29058922, 스냅샷 48행 생성). 다음: Chief 실기기 퍼블릭 목록·이름 확인, 콘솔 봉우리 비교. 밀집표시 091a7e19 배포. 게스트84→19요청(최근10·주행중 스냅샷), 완주 앱약20·하이라이트32→2(27c365ee 배포, 에뮬레이터 실측). 도로망 사용자별 묶음은 장래 검토(09 기록). 기존결함 ride-entry 5종 FAIL(오늘 이전부터) 별도 조사.
-
 11-30 밀집표시(5명+4열) 14 감리PASS(Claude, MiniMax구현): [15감리](20261111-rider15-app-integration/15-dense-newborn-review.md). 전용36/0·실앱E2E1 PASS. 남음: 6명 실앱·실폰 미확인, MapView 경로길이 재계산, ride-entry 정착render 간헐. 커밋/배포없음.
 
 표고터치: [기록](20261111-rider15-app-integration/20261129-elevation-touch.md). 표고탭 숨긴 레일 터치 차단. map264/0·build·lint PASS. 실폰·배포 전.
@@ -84,7 +82,7 @@ TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·�
 ## 지킬 것
 
 - 짧은 시험: 퍼블릭 **입문경로5**(0.28km). [목록·이름](20261119-public-route-candidates/README.md).
-- **단일 접속 기준(12-07 이더넷 IP 확인): PC·스마트폰 모두 http://192.168.219.106:5000 하나.** 격리자동시험만 내부 루프백 사용·운영접속금지.
+- **단일 접속 기준(12-11 이더넷 IP 확인): PC·스마트폰 모두 http://192.168.219.108:5000 하나.** 격리자동시험만 내부 루프백 사용·운영접속금지.
 - **UI 임의 변경 금지·주행 전체 흐름 검증**: 시작준비(paused전달)≠실제pause. 시작3·2·1→running→기존카메라선택→pause(FPS0)→resume→종료(idle/결과)까지 확인. 완료/실패/미실행 구분. Chief확인: pause시FPS0, 센서없는폰발열미체감. 다수동시주행튐원인/독립기기·센서비교는미확정.
 - 타인 변경 보존. restore·checkout -- .·clean·stash·worktree·일괄 복원 금지. 비추적 .out/·cdbox.bat 보존(.out/ 삭제 시 node_modules 링크 먼저 해제).
 - imgman 서버(3000·3001) 종료 금지.
