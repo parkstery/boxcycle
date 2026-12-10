@@ -17,7 +17,7 @@ type MenuPanelProps = {
   revealProgress?: number | null;
   onOpenPlaceSearch?: () => void;
   /**
-   * 경로 출처 3버튼(내 경로·퍼블릭·입문) — 머리줄 바로 아래 한 줄. 주행 전에만 준다.
+   * 경로 출처 3버튼(내 경로·퍼블릭·입문) — 머리줄 바로 아래 한 줄. 주행 상태와 무관하게 제공한다.
    * 11-04 Chief: 머리줄 지도 핀 하나(「경로 목록」)를 예전처럼 출처별 세 버튼으로 나눴다.
    */
   onOpenRouteSource?: (source: RouteListSource) => void;

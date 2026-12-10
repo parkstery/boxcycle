@@ -3569,15 +3569,11 @@ export default function App() {
           placeSearchIntentRef.current = "menu";
           openPlaceSearchPanel();
         }}
-        // 11-04 Chief: 머리줄 지도 핀(경로 목록) → 머리줄 바로 아래 출처 3버튼(내 경로·퍼블릭·입문). 주행 중엔 숨긴다.
-        onOpenRouteSource={
-          stage === "riding" || stage === "paused"
-            ? undefined
-            : (source) => {
-                if (source === "public") onRefreshPublishedPublicCourses();
-                setMenuRouteListRequest((r) => ({ source, nonce: r.nonce + 1 }));
-              }
-        }
+        // 경로 목록은 주행·일시정지 중에도 기존 메뉴에서 열 수 있어야 한다.
+        onOpenRouteSource={(source) => {
+          if (source === "public") onRefreshPublishedPublicCourses();
+          setMenuRouteListRequest((r) => ({ source, nonce: r.nonce + 1 }));
+        }}
         savedRouteCount={savedRoutes.length}
         publicRouteCount={publishedPublicCourses.length}
         onOpenSettings={openRideSettingsPanel}

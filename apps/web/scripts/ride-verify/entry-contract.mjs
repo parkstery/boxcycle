@@ -267,7 +267,7 @@ export const ENTRY_STEPS = [
   },
   {
     step: "open-basic-courses",
-    desc: "왼쪽 메뉴 머리줄 아래 출처 3버튼 중 「내 경로」 → 「내 경로」 창 → 출처 탭 「입문」(11-04 Chief: 지도 핀 하나를 내 경로·퍼블릭·입문 세 버튼으로, 주행 전만)",
+    desc: "왼쪽 메뉴 머리줄 아래 출처 3버튼 — 주행·일시정지 중에도 내 경로·퍼블릭·입문 목록을 연다",
     file: "src/components/MenuPanel.tsx",
     anchors: [
       { name: "출처 버튼 접근성 이름", re: /aria-label=\{item\.name\}/ },

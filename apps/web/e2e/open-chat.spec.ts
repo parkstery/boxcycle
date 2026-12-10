@@ -77,6 +77,39 @@ test("Public Trail Open Chat streams messages and follows the last ride release"
     { timeout: 25_000 }).toEqual(["3", "2", "1"]);
   await expect(page.getByRole("button", { name: "일시정지", exact: true })).toBeVisible({ timeout: 25_000 });
 
+  const elevationGraph = page.getByRole("img", { name: "경로 표고 그래프", exact: true });
+  await expect(elevationGraph).toBeVisible({ timeout: 20_000 });
+  // 메뉴의 기존 경로 조작은 running·paused 어느 상태에서도 사라지면 안 된다.
+  async function checkRouteSources() {
+    await page.getByRole("button", { name: "Trail 메뉴", exact: true }).press("Enter");
+    const menu = page.locator("#menu-panel");
+    for (const [name, label] of [
+      ["내 경로 목록", "내 경로"], ["퍼블릭 경로 목록", "퍼블릭"], ["입문 경로 목록", "입문"],
+    ]) {
+      const button = menu.getByRole("button", { name, exact: true });
+      await expect(button).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(360);
+      await button.click();
+      const modal = page.locator(".oc-modal");
+      await expect(modal).toBeVisible();
+      await expect(modal.getByRole("navigation", { name: "경로 출처" })
+        .getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("Escape");
+      await expect(modal).toBeHidden();
+    }
+    await menu.getByRole("button", { name: "메뉴 닫기", exact: true }).click();
+    await expect(elevationGraph).toBeVisible();
+  }
+  await checkRouteSources();
+  await page.getByRole("button", { name: "일시정지", exact: true }).click();
+  await expect(page.locator(".fps-panel__value")).toHaveText("정지", { timeout: 10_000 });
+  await checkRouteSources();
+  await expect(page.locator(".fps-panel__value")).toHaveText("정지");
+  await expect(elevationGraph).toBeVisible();
+  await page.getByRole("button", { name: "재개", exact: true }).click();
+  await expect(page.getByRole("button", { name: "일시정지", exact: true })).toBeVisible();
+
   const opened = page.getByRole("button", { name: "Open Chat", exact: true });
   await expect(opened).toBeVisible();
   await page.getByRole("button", { name: "Trail 메뉴", exact: true }).press("Enter");
