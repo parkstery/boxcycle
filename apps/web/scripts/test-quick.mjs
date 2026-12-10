@@ -17,9 +17,10 @@
  * 그것들은 각자의 test:* 명령으로 돌린다.
  */
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createTestLogPath, printTestLogSummary } from "./test-log.mjs";
 
 const WEB_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPTS_DIR = join(WEB_ROOT, "scripts");
@@ -158,6 +159,8 @@ function runGroup(group, files) {
     const started = Date.now();
     const child = spawn(process.execPath, args, { cwd: WEB_ROOT });
     let output = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
     child.stdout.on("data", (d) => (output += d));
     child.stderr.on("data", (d) => (output += d));
     child.on("close", (code) => {
@@ -228,8 +231,10 @@ async function main() {
     );
     if (failed) {
       broken = true;
-      // 실패한 묶음만 원문을 보여 준다 — 통과한 묶음의 수천 줄은 실패를 묻어 버린다.
-      console.log(`\n----- ${g} 출력 -----\n${r.output.trimEnd()}\n----- ${g} 끝 -----\n`);
+      const logFile = createTestLogPath(`quick-${g}`);
+      writeFileSync(logFile, r.output);
+      console.log(`전체 로그 ${logFile}`);
+      await printTestLogSummary(logFile, { failed: true });
       if (countsMissing) console.log(`[test:quick] ${g}: 결과 집계 줄을 찾지 못했습니다(종료 코드 ${r.code}).`);
     }
   }
