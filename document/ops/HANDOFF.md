@@ -3,13 +3,13 @@
 | 항목 | 값 |
 |---|---|
 | 담당 | **Codex**(12-01 인수) |
-| 갱신 | 12-10 Codex · 미커밋 분류·기록 누락 복구. |
+| 갱신 | 12-11 Claude · 라이더 만화 배포. |
 | 브랜치 | `main2` · 지형 기본1배 |
-| 마지막 배포 | 12-08 f248a7c6 · Hosting index-BfZs2Y9Z.js SHA F4F6DF14028C · 채팅 Functions5. |
+| 마지막 배포 | 12-11 cdf50232 · Hosting index-BNAxEmzm.js · index.html SHA A7C1A9D74406. |
 
 ## 진행 중
 
-라이더 만화(Claude) · 12-11 윤곽선4명·자동품질 동행윤곽선 단계(고정95 갱신)·FPS 패널 비교 버튼. quick1871·빌드·E2E2 PASS. [결과](20261210-rider-toon-outline/02-result.md). 기본 전환 미확정·**커밋 보류**(Chief).
+라이더 만화(Claude) · 12-11 cdf50232 푸시·Hosting 배포(index-BNAxEmzm.js, index.html SHA A7C1A9D74406 일치). 기본 꺼짐, `?fps=1` FPS 패널 「라이더 만화」로 비교. 기본 전환 미확정·폰 미확인. [결과](20261210-rider-toon-outline/02-result.md).
 메뉴복구 [결과](20261210-menu-route-recovery.md) dda3cc58 커밋·미배포.
 
 연령(Codex) · Chief 12-10 가입 만16세·채팅 만19세 확정. 결정 로그·진입 정책·소통 최신 명세 반영. 게이트 구현·검증·배포 전(현행 안내16세). 다음: 연령 확인·기존회원·Guest 관전 처리 설계.
