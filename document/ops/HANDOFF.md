@@ -3,49 +3,40 @@
 | 항목 | 값 |
 |---|---|
 | 담당 | **Codex**(12-01 인수) |
-| 갱신 | 12-03 Codex. |
+| 갱신 | 12-10 Codex · 미커밋 분류·기록 누락 복구. |
 | 브랜치 | `main2` · 지형 기본1배 |
-| 마지막 배포 | 12-03 ce9b9930 · index-Agl5pK5z.js · SHA 9A0BBD3990C0. |
+| 마지막 배포 | 12-08 f248a7c6 · Hosting index-BfZs2Y9Z.js SHA F4F6DF14028C · 채팅 Functions5. |
 
 ## 진행 중
 
-소통 Step 0 완료(Codex) · [묶음](20261203-rider-social/README.md).
-다음 Chief §14 결정, Step 1 대기.
+메뉴복구(Codex): 빌드·계약22·실앱/표고 PASS. [결과](20261210-menu-route-recovery.md). dda3cc58 커밋·미배포.
+
+연령(Codex) · Chief 12-10 가입 만16세·채팅 만19세 확정. 결정 로그·진입 정책·소통 최신 명세 반영. 게이트 구현·검증·배포 전(현행 안내16세). 다음: 연령 확인·기존회원·Guest 관전 처리 설계.
+
+소통(Codex) · f248a7c6 푸시·Hosting·Functions5 완료. 운영 HTML·JS·CSS SHA 일치.
+검증: quick1864·Functions319·빌드·800×360 채팅창/전체 주행 E2E 통과. 실폰 전.
+
+소통(Codex) · Functions5·Rules/색인6 운영 반영. 인증401·큐2 204·색인 READY·Functions319·주행 E2E 통과. Chief 개발 웹 두 계정 동시 주행 채팅 확인. 실폰 전.
+
+소통(Codex) · 차단·독립 방·Private Chat 1:1 격리 E2E3·격리9·Tasks3·웹 tsc/lint 통과.
+
+같이 달린 라이더(Codex) · Public Trail·30일·실제 주행 5분 판정 코어. Chief 지시로 공개 이력·후보·연결 요청 연결 보류.
+
+Chief 12-06 [확정 사항 반영](20261203-rider-social/12-design-reassessment.md) · Guest 관전 허용. 증빙4건 집계·상한 결정 대기. 기존 미커밋 코드 보존.
 
 Trail(Codex): 공통 목록 Hosting 배포·SHA 대조. quick1864·UI2·구독 PASS, idle 실패.
 
-지도: 펄스 합류 배포, E2E1·quick1866 PASS.
-
 주간 순위 7e5dfa1c 배포. 순위8·주행1·빌드 PASS, 툴바12 실패.
 
-3단계(Codex): 공개 Trail 40명·만석 시 같은 코스 직접 선택 구현. 38+6→2 승인, 좌석 재사용, E2E4·Functions307 PASS.
-운영 배포·대조 완료(Codex): 함수 5개·Hosting·Firestore·양쪽 RTDB Rules, 전환 시 리스 0.
-
-다인 비용 2단계 관전 42069fe3 운영 반영. 작업 큐 204 확인, 운영 과금 미계측.
-라이더(Codex): 밀집 Trail Firestore 전체→16+요약. 단위14·replay25·빌드·실앱1 통과. RTDB 단절 시 개별 원본 유지 확인. `c64b909a` 운영 반영.
-
 다인 비용 1단계(Codex): 밀집 Trail RTDB 16명 제한 77940777 운영 반영. 하향 20인 −18.3%·50인 −67.3%, 단위3·replay25·실앱 밀집 전체 주행1·빌드 통과. 기존 idle 추가 3프레임 실패, 실폰 전. [기록](20261119-firestore-read-audit/10-multi-rider-relay-design.md).
-
-RTDB 데모(Codex·MiniMax): 10·20·50명→타인4명 구독 하향 −59·80·92%. [설계·재현](20261119-firestore-read-audit/10-multi-rider-relay-design.md).
-
-
-비용분석(MiniMax Code): 11월 ₩394 완전 재현(6job→8job·184 count·무료 93 초과분 91). 스케줄 8종 필수성 판정. [문서](../reference/operations/261202-Firebase-비용-분석-Cloud-Scheduler와-스케줄-필수성.md). 코드·배포 없음.
-
-배포(Codex): 871eb292·e0e7e36f·d9b2ae1f push, Functions 3개·Hosting 완료. SHA 일치·미인증 401.
 
 접속 지연: 인증 대기, 미계측.
 FINISH E안 배포(Codex). quick1853·빌드·운영 SHA 일치. Chief 실검 전.
 
 검증: quick1855·서버307·동행 재생·격리 주행 전체 흐름/이름 수정 통과. 격리 RTDB 쓰기 거부 경고. 실폰 전.
 
-MiniMax: 기계 작업만, Codex 감리.
-
 계정 잠금(Codex) · 217a551c push·운영 배포.
 E2E2·quick1843·함수307 PASS. 실기기 전.
-
-동행 튐: 시계차 1.734초 보정 운영 반영. [실기록 2쌍과 누적 조사](../archive/261005-RTW-동행-위치-동기화와-반복진동-해결-결과보고.md).
-
-퍼블릭 이름·닉네임 운영 반영. 입문 확대 6건 timeout 이력.
 
 12-01 Fighting 1945bfb1(Codex) · Chief 절반 확인 · 5km 복원.
 고개 돌리기·파이팅 main2 배포 · quick1843·E2E PASS.
@@ -65,12 +56,15 @@ TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·�
 
 표고터치: [기록](20261111-rider15-app-integration/20261129-elevation-touch.md). 표고탭 숨긴 레일 터치 차단. map264/0·build·lint PASS. 실폰·배포 전.
 
+12-03 완료 내역 [보존 기록](20261203-handoff-background.md).
+
 **11-29 원문**: [12-02 보존 기록](20261202-handoff-background.md).
 
 11-28~27 원문 [11-29 보존 기록](20261129-handoff-background.md), 이전 [11-27 보존 기록](20261127-handoff-background.md).
 
 ## 다음 한 걸음
 
+0. 라이더 소통: [검증 기록](20261203-rider-social/12-design-reassessment.md). Guest·실폰, 큐의 실제 마감·다인 비용 확인. 증빙 보류.
 1. 지형OFF 1~6단계 배포(11-26)·[3D View 보고서](20261119-camera-terrain-follow/20261126-3d-view-report.md). 남은 것: 실폰(7단계)·Mapbox 토큰 주소 제한.
 2. 중계 보드/장애 복구와 반응형·적응형 정책은 후속. Guest 감사는 매일 유지로 확정, 상시 Firestore 백업 유지.
 3. 인터벌·이정표 실폰/실센서 확인, 반복 렌더링 스택 확보. 거리 안내·센서/RPM·관전 UID 수정은 로컬 커밋·미배포.
@@ -90,7 +84,7 @@ TTL백필(접속당 최대500) 제거 완료(Claude직접, quick1826/0·build·�
 ## 지킬 것
 
 - 짧은 시험: 퍼블릭 **입문경로5**(0.28km). [목록·이름](20261119-public-route-candidates/README.md).
-- **Chief 최종 접속 기준(11-29): PC·스마트폰 모두 http://192.168.219.107:5000 하나.** 격리자동시험만 내부 루프백 사용·운영접속금지.
+- **단일 접속 기준(12-07 이더넷 IP 확인): PC·스마트폰 모두 http://192.168.219.106:5000 하나.** 격리자동시험만 내부 루프백 사용·운영접속금지.
 - **UI 임의 변경 금지·주행 전체 흐름 검증**: 시작준비(paused전달)≠실제pause. 시작3·2·1→running→기존카메라선택→pause(FPS0)→resume→종료(idle/결과)까지 확인. 완료/실패/미실행 구분. Chief확인: pause시FPS0, 센서없는폰발열미체감. 다수동시주행튐원인/독립기기·센서비교는미확정.
 - 타인 변경 보존. restore·checkout -- .·clean·stash·worktree·일괄 복원 금지. 비추적 .out/·cdbox.bat 보존(.out/ 삭제 시 node_modules 링크 먼저 해제).
 - imgman 서버(3000·3001) 종료 금지.
