@@ -7,8 +7,12 @@ export type PacerState = {
   id: PacerId;
   /** 나와의 경로 거리 차(앞 +, 뒤 −) */
   gapM: number;
-  /** 페이서 속도 − 내 속도 */
+  /** 페이서 자체 속도 조절분 — 페이서 속도 = `baseSpeedMps` + 이 값 */
   relVMps: number;
+  /** 페이서가 보고 있는 내 속도(지연 반영). 내 속도가 바뀌어도 `PACER_SPEED_LAG_SEC` 뒤에야 따라온다 */
+  baseSpeedMps: number;
+  /** 지연 기준을 이 세계 나이(초)보다 앞으로 당기지 않는다(등장 시점) */
+  lagFloorSec: number;
   targetGapM: number;
   retargetInSec: number;
   /** 차선 오프셋(오른쪽 +) */
@@ -26,6 +30,8 @@ export type PacerWorld = {
   rng: () => number;
   /** 세계가 생긴 뒤 흐른 주행 초(일시정지 제외) */
   ageSec: number;
+  /** 내 속도 기록(지연 반영용). t = ageSec */
+  selfSpeedLog: { t: number; v: number }[];
 };
 
 export const PACER_MAX_GAP_M = 20;
@@ -69,6 +75,17 @@ export const PACER_ENTRY_DELAY_SEC: Record<PacerId, number> = {
   "pacer-a": 5,
   "pacer-b": 10,
 };
+
+/**
+ * 내 속도 변화가 페이서에 닿기까지의 지연(2026-12-16 Chief: 약 5초).
+ * 급가속하면 페이서가 늦게 따라와 자연스럽게 추월당하고, 이후 목표 간격 제어가 다시 앞지른다.
+ * 둘이 같은 순간 반응하지 않게 조금 어긋나게 둔다.
+ */
+export const PACER_SPEED_LAG_SEC: Record<PacerId, number> = {
+  "pacer-a": 4.5,
+  "pacer-b": 5.5,
+};
+const PACER_SPEED_LOG_KEEP_SEC = 7;
 
 /** 등장 위치 — 뒤에서 따라붙어 들어온다(제자리에 툭 나타나지 않게) */
 const PACER_ENTRY_GAP_M = -PACER_SOFT_GAP_M;
@@ -120,6 +137,8 @@ export function createPacerWorld(seed: number, opts?: { staggerEntry?: boolean }
     id,
     gapM: PACER_INITIAL_GAP_M[id],
     relVMps: 0,
+    baseSpeedMps: 0,
+    lagFloorSec: 0,
     targetGapM: PACER_INITIAL_GAP_M[id],
     retargetInSec: uniform(rng, PACER_RETARGET_SEC[0], PACER_RETARGET_SEC[1]),
     laneM: PACER_LANE_M[id],
@@ -127,7 +146,24 @@ export function createPacerWorld(seed: number, opts?: { staggerEntry?: boolean }
     appearAtSec: stagger ? PACER_ENTRY_DELAY_SEC[id] : 0,
     entered: !stagger,
   }));
-  return { pacers, rng, ageSec: 0 };
+  return { pacers, rng, ageSec: 0, selfSpeedLog: [] };
+}
+
+/** `atSec` 시점의 내 속도(그 이전 마지막 기록). 기록이 없으면 `fallback` */
+function loggedSelfSpeedAt(log: { t: number; v: number }[], atSec: number, fallback: number): number {
+  let lo = 0;
+  let hi = log.length - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (log[mid]!.t <= atSec) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return found >= 0 ? log[found]!.v : (log[0]?.v ?? fallback);
 }
 
 /** 지금 그려야 하는 페이서 */
@@ -146,6 +182,11 @@ export function stepPacerWorld(
   const stopped = selfSpeed < PACER_STOP_SELF_MPS;
   const maxRel = pacerMaxRelVMps(selfSpeed);
   world.ageSec += dt;
+  const log = world.selfSpeedLog;
+  log.push({ t: world.ageSec, v: selfSpeed });
+  let drop = 0;
+  while (drop < log.length - 1 && log[drop]!.t < world.ageSec - PACER_SPEED_LOG_KEEP_SEC) drop += 1;
+  if (drop > 0) log.splice(0, drop);
 
   for (const p of world.pacers) {
     if (!p.entered) {
@@ -154,11 +195,17 @@ export function stepPacerWorld(
       p.entered = true;
       p.gapM = PACER_ENTRY_GAP_M;
       p.relVMps = 0;
+      p.lagFloorSec = world.ageSec;
       p.targetGapM = PACER_INITIAL_GAP_M[p.id];
       p.retargetInSec = uniform(world.rng, PACER_RETARGET_SEC[0], PACER_RETARGET_SEC[1]);
     }
     p.retargetInSec -= dt;
     if (p.retargetInSec <= 0) pickTarget(p, world.rng, false);
+
+    // 내가 서면 함께 선다(지연 없음). 달리는 동안은 지연된 내 속도를 기준으로 삼는다.
+    p.baseSpeedMps = stopped
+      ? selfSpeed
+      : loggedSelfSpeedAt(log, Math.max(world.ageSec - PACER_SPEED_LAG_SEC[p.id], p.lagFloorSec), selfSpeed);
 
     const desired = stopped
       ? 0
@@ -175,15 +222,16 @@ export function stepPacerWorld(
     } else {
       const maxDelta = PACER_MAX_ACCEL_MPS2 * dt;
       p.relVMps += clamp(desired - p.relVMps, -maxDelta, maxDelta);
-      if (p.relVMps < -selfSpeed) p.relVMps = -selfSpeed;
+      if (p.relVMps < -p.baseSpeedMps) p.relVMps = -p.baseSpeedMps;
     }
 
-    p.gapM += p.relVMps * dt;
+    p.gapM += (p.baseSpeedMps + p.relVMps - selfSpeed) * dt;
     // 안전장치 — 제동 곡선이 지켜지면 닿지 않는다(U8 이 경계 상태를 직접 넣어 시험).
     if (p.gapM > PACER_MAX_GAP_M || p.gapM < -PACER_MAX_GAP_M) {
       p.gapM = clamp(p.gapM, -PACER_MAX_GAP_M, PACER_MAX_GAP_M);
       p.relVMps = 0;
-      pickTarget(p, world.rng, true);
+      // 지연 때문에 경계에 붙어 있는 동안 매 프레임 목표를 다시 뽑지 않는다
+      if (Math.sign(p.targetGapM) === Math.sign(p.gapM)) pickTarget(p, world.rng, true);
     }
 
     const speedKmh = pacerSpeedMps(selfSpeed, p) * 3.6;
@@ -200,7 +248,9 @@ export function resolvePacerDistM(selfDistM: number, gapM: number, routeLenM: nu
   return clamp(raw, 0, hi);
 }
 
+/** 페이서 실제 속도. `selfSpeedMps` 는 지연 기준이 아직 없을 때(등장 전)만 쓴다. */
 export function pacerSpeedMps(selfSpeedMps: number, p: PacerState): number {
   const self = Number.isFinite(selfSpeedMps) ? selfSpeedMps : 0;
-  return Math.max(0, self + p.relVMps);
+  const base = p.entered ? p.baseSpeedMps : self;
+  return Math.max(0, base + p.relVMps);
 }

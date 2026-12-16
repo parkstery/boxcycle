@@ -7,6 +7,7 @@ import {
   PACER_MAX_REL_V_MPS,
   PACER_SOFT_GAP_M,
   PACER_ENTRY_DELAY_SEC,
+  PACER_SPEED_LAG_SEC,
   createPacerWorld,
   enteredPacers,
   pacerSpeedMps,
@@ -68,12 +69,12 @@ function runProfile(
   return { overtakes, maxAbsGap, maxAccel, minSpeed };
 }
 
-function assertEnvelope(label: string, stats: RunStats, minCross: number): void {
+function assertEnvelope(label: string, stats: RunStats, minCross: number, maxAbsGap = PACER_SOFT_GAP_M + 0.5): void {
   console.log(
     `${label} overtakes=${stats.overtakes.join(",")} maxAbsGap=${stats.maxAbsGap.toFixed(3)} maxAccel=${stats.maxAccel.toFixed(4)} minSpeed=${stats.minSpeed.toFixed(4)}`,
   );
   // 자연 주행에서는 안전 클램프(20)에 닿지 않아야 한다 — 닿으면 상대속도가 순간 0 으로 끊긴다.
-  assert.ok(stats.maxAbsGap <= PACER_SOFT_GAP_M + 0.5, `${label} |gap| ${stats.maxAbsGap}`);
+  assert.ok(stats.maxAbsGap <= maxAbsGap, `${label} |gap| ${stats.maxAbsGap}`);
   for (const n of stats.overtakes) {
     assert.ok(n >= minCross, `${label} overtakes ${n} < ${minCross}`);
   }
@@ -93,7 +94,8 @@ describe("pacer motion", () => {
     for (const seed of [11, 22, 33, 44, 55]) {
       const world = createPacerWorld(seed);
       const stats = runProfile(world, 600, (t) => 7.5 + 3.5 * Math.sin(t / 40));
-      assertEnvelope(`U2 seed=${seed}`, stats, 6);
+      // 속도 반영 지연(약 5초) 때문에 목표(18)를 조금 넘을 수 있다. 안전 경계 20 에는 닿지 않아야 한다.
+      assertEnvelope(`U2 seed=${seed}`, stats, 6, PACER_MAX_GAP_M - 0.5);
       assert.ok(stats.minSpeed >= -1e-9, `U2 speed ${stats.minSpeed}`);
     }
   });
@@ -200,6 +202,32 @@ describe("pacer motion", () => {
     assert.ok(b.gapM < 0, `pacer-b 등장 gap ${b.gapM}`);
     run(60);
     for (const p of world.pacers) assert.ok(Math.abs(p.gapM) <= PACER_MAX_GAP_M + 1e-6);
+  });
+
+  it("U10 급가속 — 약 5초 늦게 반영돼 추월당하고, 장거리에서는 다시 앞지른다", () => {
+    let overtakenSoon = 0;
+    for (const seed of [11, 22, 33, 44, 55]) {
+      const world = createPacerWorld(seed);
+      runProfile(world, 60, () => 7);
+      const sign0 = world.pacers.map((p) => signOf(p.gapM));
+      const passed = world.pacers.map(() => false);
+      const step = (v: number) => {
+        stepPacerWorld(world, { dtSec: DT, selfSpeedMps: v, status: "running" });
+        world.pacers.forEach((p, k) => {
+          if (sign0[k] > 0 && p.gapM < 0) passed[k] = true;
+        });
+      };
+      // 25 → 36 km/h. 지연 동안 페이서 기준 속도는 이전 속도 그대로
+      for (let i = 0; i < Math.round(4 / DT); i += 1) step(10);
+      for (const p of world.pacers) assert.equal(p.baseSpeedMps, 7, `${p.id} 4초 뒤 기준 ${p.baseSpeedMps}`);
+      for (let i = 0; i < Math.round(6 / DT); i += 1) step(10);
+      for (const p of world.pacers) assert.equal(p.baseSpeedMps, 10, `${p.id} 10초 뒤 기준 ${p.baseSpeedMps}`);
+      overtakenSoon += passed.filter(Boolean).length;
+      const stats = runProfile(world, 600, () => 10);
+      assertEnvelope(`U10 seed=${seed}`, stats, 6, PACER_MAX_GAP_M + 1e-6);
+    }
+    console.log(`U10 overtakenWithin10s=${overtakenSoon} lag=${JSON.stringify(PACER_SPEED_LAG_SEC)}`);
+    assert.ok(overtakenSoon >= 3, `급가속 직후 추월당한 페이서 ${overtakenSoon}`);
   });
 
   it("U7 resolvePacerDistM 은 경로 안에 둔다", () => {
