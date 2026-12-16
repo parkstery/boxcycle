@@ -335,6 +335,8 @@ test('승인 시안 — 두 모드 228·헤더 한줄·하단 삭제·66px 지�
         const row = geom.distanceRow!;
         expect(row.row!.w).toBeLessThanOrEqual(204 + 1);
         expect(row.caption!.btm - 1).toBeLessThanOrEqual(row.minus!.y + row.minus!.h);
+        // Chief 12-17: 「목표 거리」와 − 사이 20px
+        expect(Math.abs(row.minus!.x - row.caption!.r - 20), `${state} ${size.width} 목표 거리↔− 간격`).toBeLessThanOrEqual(1);
         expect(row.minus!.r).toBeLessThanOrEqual(row.number!.x + 1);
         expect(row.number!.r).toBeLessThanOrEqual(row.unit!.x + 1);
         expect(row.unit!.r).toBeLessThanOrEqual(row.plus!.x + 1);

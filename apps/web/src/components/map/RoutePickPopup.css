@@ -90,6 +90,8 @@
   column-gap: 4px; row-gap: 8px; margin: 0;
 }
 :is(.map-view, .map-view-shell) .map-view__pick-distance-caption { font-size: 14px; font-weight: 700; color: #5e6472; letter-spacing: 0; white-space: nowrap; }
+/* Chief 12-17: 「목표 거리」와 − 버튼 사이 20px(칸 간격 4px + 16px) */
+:is(.map-view, .map-view-shell) .map-view__pick .map-view__pick-distance-caption { margin-right: 16px; }
 :is(.map-view, .map-view-shell) .map-view__pick .map-view__pick-distance-step {
   width: 26px; min-width: 26px; height: 26px; min-height: 26px; border-radius: 50%;
   background: #fff; border: 1px solid #c9d6ee; color: #2a2e37; font-size: 16px; font-weight: 400;
