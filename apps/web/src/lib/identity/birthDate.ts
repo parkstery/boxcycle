@@ -2,12 +2,12 @@
  * 생년월일 연령 기준(Chief 2026-12-16) — 서버 functions/src/social/birthDate.ts 와 같은 계산.
  * 가입은 만 16세 이상, 채팅 글쓰기는 만 19세 이상. 판정의 정본은 서버이고 여기는 화면 표시용이다.
  */
-export const SIGNUP_MIN_AGE = 16;
-export const CHAT_WRITE_MIN_AGE = 19;
+const SIGNUP_MIN_AGE = 16;
+const CHAT_WRITE_MIN_AGE = 19;
 
 const BIRTH_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
-export function parseBirthDate(value: unknown): { year: number; month: number; day: number } | null {
+function parseBirthDate(value: unknown): { year: number; month: number; day: number } | null {
   if (typeof value !== "string") return null;
   const match = BIRTH_DATE.exec(value);
   if (!match) return null;
@@ -18,7 +18,7 @@ export function parseBirthDate(value: unknown): { year: number; month: number; d
 }
 
 /** 만 나이(UTC 날짜 기준). 형식이 틀리거나 미래 날짜면 null */
-export function ageOnDate(birthDate: unknown, nowMs: number): number | null {
+function ageOnDate(birthDate: unknown, nowMs: number): number | null {
   const birth = parseBirthDate(birthDate);
   if (!birth) return null;
   const now = new Date(nowMs);
