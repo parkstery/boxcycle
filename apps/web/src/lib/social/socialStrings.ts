@@ -28,8 +28,10 @@ export const socialText = {
   chatMessage: "메시지 입력",
   chatMe: "나",
   chatRider: "라이더",
-  ageConfirm: "만 16세 이상 · 켜기",
-  ageConfirmShort: "만 16세+ 켜기",
+  chatAdultOnly: "만 19세 이상부터 글을 쓸 수 있습니다.",
+  // 나이는 가입 때 생년월일로 확인한다(Chief 12-16) — 켜기 확인에서 나이를 다시 묻지 않는다
+  ageConfirm: "라이더 소통 켜기",
+  ageConfirmShort: "켜기",
   onHint: "켜면 동행한 라이더와 연결하고, Trail 초대와 응원을 주고받을 수 있습니다.",
   offHint: "끄면 연결 요청, Trail 초대, 응원을 받지 않습니다.",
   load: "불러오는 중…",

@@ -1,4 +1,6 @@
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
+import { HttpsError } from "firebase-functions/v2/https";
+import { parseBirthDate } from "./birthDate.js";
 import { assertAccountAvailable, invalidInput, readRateLimit } from "./socialActions.js";
 import { inboxPath, prepareInboxRemoval, updateInboxCounters } from "./socialInboxStore.js";
 
@@ -19,6 +21,10 @@ export function executeSocialInboxAction(db: Firestore, uid: string, input: Reco
       if (typeof enabled !== "boolean" || (enabled && adultConfirmed !== true)) throw invalidInput();
       const settings = await tx.get(settingsRef);
       if ((settings.get("enabled") === true) === enabled) return { enabled };
+      // 생년월일 없이 소통을 켜지 못한다(Chief 12-16: 가입 시 생년월일 필수)
+      if (enabled && !parseBirthDate(settings.get("birthDate"))) {
+        throw new HttpsError("failed-precondition", "생년월일을 먼저 입력해 주세요.");
+      }
       const remove = enabled ? null : await prepareInboxRemoval(db, tx, uid, items, now);
       const rate = await readRateLimit(db, tx, uid, "updateSocialSettings", now);
       rate.consume();

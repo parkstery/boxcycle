@@ -34,7 +34,9 @@ async function signUp(member, enabled = member) {
   assert.equal(result.status, 200);
   const { localId: uid, idToken: token } = await result.json();
   if (member) await db.doc(`users/${uid}`).set({ nickname: `rider-${uid.slice(0, 7)}` });
-  if (enabled) await db.doc(`socialSettings/${uid}`).set({ enabled: true, enabledAt: Timestamp.fromMillis(0) });
+  // 회원은 가입 때 생년월일을 넣는다(Chief 12-16) — 기본은 성인
+  if (member) await db.doc(`socialSettings/${uid}`).set({ birthDate: "1990-01-01" }, { merge: true });
+  if (enabled) await db.doc(`socialSettings/${uid}`).set({ enabled: true, enabledAt: Timestamp.fromMillis(0) }, { merge: true });
   return { uid, token, rideId: randomUUID() };
 }
 
@@ -510,4 +512,32 @@ test("missing opt-in and turning social off suppress every incoming contact type
   assert.equal((await social(sender, { action: "sendKudos", rideId })).status, 400);
   assert.equal((await badge(recipient)).body.result.unreadCount, 0);
   assert.equal((await inboxItems(recipient).get()).empty, true);
+});
+
+test("birth date is required, gates signup at 16 and becomes fixed once signup is complete", async () => {
+  const year = new Date().getUTCFullYear();
+  const rider = await signUp(true, false);
+  await db.doc(`socialSettings/${rider.uid}`).delete();
+  await db.doc(`users/${rider.uid}`).delete();
+  const enable = () => social(rider, { action: "setSocialEnabled", enabled: true, adultConfirmed: true });
+  assert.equal((await enable()).status, 400);
+  assert.equal((await social(rider, { action: "setBirthDate", birthDate: "2001-02-29" })).status, 400);
+  const young = await social(rider, { action: "setBirthDate", birthDate: `${year - 15}-01-01` });
+  assert.equal(young.status, 400);
+  assert.match(young.body.error.message, /만 16세/);
+  const teen = await social(rider, { action: "setBirthDate", birthDate: `${year - 17}-01-01` });
+  assert.deepEqual(teen.body.result, { birthDate: `${year - 17}-01-01`, chatWriter: false });
+  // 가입 마무리(닉네임) 전에는 고칠 수 있다
+  const adult = await social(rider, { action: "setBirthDate", birthDate: "1990-05-05" });
+  assert.equal(adult.body.result.chatWriter, true);
+  await db.doc(`users/${rider.uid}`).set({ nickname: `rider-${rider.uid.slice(0, 7)}` });
+  assert.equal((await social(rider, { action: "setBirthDate", birthDate: "1990-05-05" })).status, 200);
+  const changed = await social(rider, { action: "setBirthDate", birthDate: "1980-05-05" });
+  assert.equal(changed.status, 400);
+  assert.match(changed.body.error.message, /바꿀 수 없습니다/);
+  assert.equal((await enable()).body.result.enabled, true);
+  assert.deepEqual((await social(rider, { action: "getSocialSettings" })).body.result,
+    { enabled: true, birthDate: "1990-05-05", chatWriter: true });
+  const guest = await signUp(false);
+  assert.equal((await social(guest, { action: "setBirthDate", birthDate: "1990-05-05" })).status, 403);
 });

@@ -2,6 +2,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onRequest } from "firebase-functions/v2/https";
 import { guestLifecycleBlockedHttpsError, verifySessionForAdminHttp } from "../guestLifecycleHttp.js";
 import { REGION } from "../region.js";
+import { chatWriterFromSettings, parseBirthDate, setBirthDate } from "./birthDate.js";
 import { isSocialMember } from "./rideEvidence.js";
 import { executeSocialAction } from "./socialActions.js";
 import { executeTrailSocialAction, isTrailSocialAction } from "./trailSocialActions.js";
@@ -25,7 +26,16 @@ export const riderSocial = onRequest({ region: REGION, cors: true, invoker: "pub
     const db = getFirestore();
     if (data?.action === "getSocialSettings") {
       const settings = await db.doc(`socialSettings/${session.uid}`).get();
-      res.json({ result: { enabled: settings.get("enabled") === true } });
+      const birthDate: unknown = settings.get("birthDate");
+      res.json({ result: {
+        enabled: settings.get("enabled") === true,
+        birthDate: parseBirthDate(birthDate) ? birthDate : null,
+        chatWriter: chatWriterFromSettings(settings),
+      } });
+      return;
+    }
+    if (data?.action === "setBirthDate") {
+      res.json({ result: await setBirthDate(db, session.uid, data.birthDate) });
       return;
     }
     const handler = isSocialInboxAction(data?.action) ? executeSocialInboxAction

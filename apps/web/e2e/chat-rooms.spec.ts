@@ -38,7 +38,7 @@ test("independent Open Chat, block changes, and consented Private Chat", async (
       await Promise.all([
         put(`nicknames/${nickname}`, { ownerUid: str(uid) }),
         put(`users/${uid}`, { nickname: str(nickname), nicknameKey: str(nickname), tier: str("registered_free") }),
-        put(`socialSettings/${uid}`, { enabled, updatedAt: timestamp() }),
+        put(`socialSettings/${uid}`, { enabled, birthDate: str("1990-01-01"), updatedAt: timestamp() }),
       ]);
     }
     return { uid, idToken, email, nickname };

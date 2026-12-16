@@ -71,6 +71,7 @@ export async function getSocialSettings(uid: string): Promise<SocialSettings | n
   const data = snapshot.data();
   return data ? {
     enabled: data.enabled === true,
+    birthDate: typeof data.birthDate === "string" ? data.birthDate : null,
     receiveTrailInvites: data.receiveTrailInvites,
     showInbox: data.showInbox,
     updatedAt: typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0,

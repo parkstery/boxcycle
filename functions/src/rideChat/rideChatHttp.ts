@@ -3,6 +3,7 @@ import { HttpsError, onRequest } from "firebase-functions/v2/https";
 import { guestLifecycleBlockedHttpsError, verifySessionForAdminHttp } from "../guestLifecycleHttp.js";
 import { REGION } from "../region.js";
 import { getDefaultRtdbOrNull } from "../rtdbInstances.js";
+import { chatWriterFromSettings } from "../social/birthDate.js";
 import { isSocialMember } from "../social/rideEvidence.js";
 import { TRAILS_COLLECTION } from "../trailPaths.js";
 import { chatBlockPolicy, chatBlocks, chatHistoryPage } from "./chatAccess.js";
@@ -31,13 +32,19 @@ export const rideChat = onRequest({ region: REGION, cors: true, invoker: "public
     const auth = await verifySessionForAdminHttp(res, token);
     if (!auth) return;
     const { uid } = auth;
-    const member = isSocialMember(auth.firebase?.sign_in_provider);
+    const signedMember = isSocialMember(auth.firebase?.sign_in_provider);
     const { action, sessionId, trailId, room, mode, rideId, requestId, body, before, targetUid, invitationId, response } = req.body ?? {};
     if (!keyPart(sessionId)) throw invalid();
     const db = getFirestore();
-    if (member && action !== "leave" && (await db.doc(`socialSettings/${uid}`).get()).get("enabled") !== true) {
+    const settings = signedMember && action !== "leave" ? await db.doc(`socialSettings/${uid}`).get() : undefined;
+    if (settings && settings.get("enabled") !== true) {
       throw new HttpsError("permission-denied", "주행 설정에서 라이더 소통을 켜 주세요.");
     }
+    /**
+     * 채팅에서 「member」는 글을 쓸 수 있는 사람이다(Chief 12-16): 만 19세 이상 회원만.
+     * 만 16~18세·생년월일 미입력 회원은 Guest 와 같이 보기(offline)만 한다. 차단 목록은 회원 기준을 그대로 쓴다.
+     */
+    const member = signedMember && (action === "leave" || chatWriterFromSettings(settings));
     const rtdb = getDefaultRtdbOrNull();
     if (!rtdb) throw new HttpsError("unavailable", "채팅 서버에 연결할 수 없습니다.");
     const store = createOpenChatStore(rtdb);
@@ -80,6 +87,10 @@ export const rideChat = onRequest({ region: REGION, cors: true, invoker: "public
       return;
     }
     if (action === "listInvites") {
+      if (signedMember && !member) {
+        res.json({ invites: [] });
+        return;
+      }
       if (!member) throw unavailable();
       res.json({ invites: await listChatInvites(db, uid) });
       return;
@@ -111,7 +122,7 @@ export const rideChat = onRequest({ region: REGION, cors: true, invoker: "public
     if (action === "join") {
       if (!keyPart(trailId) || trailId.length > 64 || trailId === "default"
         || (mode !== "online" && mode !== "offline")) throw invalid();
-      if (!member && mode === "online") throw new HttpsError("permission-denied", "회원 계정으로 참여할 수 있습니다.");
+      if (!member && mode === "online") throw new HttpsError("permission-denied", signedMember ? "만 19세 이상부터 글을 쓸 수 있습니다." : "회원 계정으로 참여할 수 있습니다.");
       const trail = await db.collection(TRAILS_COLLECTION).doc(trailId).get();
       const publicationId: unknown = trail.get("publicationId");
       if (!trail.createTime || trail.get("visibility") !== "open" || trail.get("status") !== "open"
@@ -179,7 +190,7 @@ export const rideChat = onRequest({ region: REGION, cors: true, invoker: "public
           const timeout = setTimeout(finish, 55_000);
           const pulse = setInterval(() => { res.write(": keepalive\n\n"); }, 10_000);
           let latest: ChatSnapshot | null | undefined;
-          let policy = member ? undefined : chatBlockPolicy(uid);
+          let policy = signedMember ? undefined : chatBlockPolicy(uid);
           let pairAllowed = !pair;
           let revoked = false;
           const publish = () => {
@@ -203,7 +214,7 @@ export const rideChat = onRequest({ region: REGION, cors: true, invoker: "public
             latest = view;
             publish();
           }, finish);
-          const stopBlocks = member ? chatBlocks(db, uid).onSnapshot((snapshot) => {
+          const stopBlocks = signedMember ? chatBlocks(db, uid).onSnapshot((snapshot) => {
             policy = chatBlockPolicy(uid, snapshot);
             if (pair?.uids.some((entry) => policy?.blocked.has(entry))) return revoke();
             publish();
@@ -232,7 +243,7 @@ export const rideChat = onRequest({ region: REGION, cors: true, invoker: "public
         if (!Number.isSafeInteger(before) || before < 0) throw invalid();
         const history = await store.readMessages(key, uid, sessionId);
         if (!history) throw unavailable();
-        const policy = chatBlockPolicy(uid, member ? await chatBlocks(db, uid).get() : undefined);
+        const policy = chatBlockPolicy(uid, signedMember ? await chatBlocks(db, uid).get() : undefined);
         res.json(chatHistoryPage(history, policy, before));
         return;
       }

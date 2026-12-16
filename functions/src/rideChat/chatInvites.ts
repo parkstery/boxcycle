@@ -1,5 +1,6 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
+import { chatWriterFromSettings } from "../social/birthDate.js";
 import { stableId } from "../social/socialActions.js";
 import { currentSocialConsent } from "../social/socialConsent.js";
 import type { ChatRoom, ChatRoomKey } from "./openChatCore.js";
@@ -27,6 +28,9 @@ export async function connectedChatPair(db: Firestore, tx: Transaction, uid: str
   const [connection, block] = await tx.getAll(db.doc(connectionPath([uid, other])), db.doc(`userBlocks/${pairId}`));
   if (connection.get("status") !== "accepted" || block.get("blockedByUids")?.length) return null;
   if (await currentSocialConsent(db, tx, uid, other) === null) return null;
+  // Private Chat 은 두 사람 모두 글을 쓸 수 있어야 한다 — 만 19세 이상(Chief 12-16)
+  const settings = await tx.getAll(db.doc(`socialSettings/${uid}`), db.doc(`socialSettings/${other}`));
+  if (!settings.every((entry) => chatWriterFromSettings(entry))) return null;
   const requestId: unknown = connection.get("requestId");
   return typeof requestId === "string" && requestId ? requestId : null;
 }
@@ -45,7 +49,7 @@ export function watchPrivateChatPair(
       publish(0, doc.get("status") === "accepted" && doc.get("requestId") === pair.connectionId);
     }, fail),
     ...pair.uids.map((uid, index) => db.doc(`socialSettings/${uid}`).onSnapshot((doc) => {
-      publish(index + 1, doc.get("enabled") === true);
+      publish(index + 1, doc.get("enabled") === true && chatWriterFromSettings(doc));
     }, fail)),
   ];
   return () => stops.forEach((stop) => stop());

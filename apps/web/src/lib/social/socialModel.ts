@@ -14,6 +14,7 @@ export type Connection = {
 type SocialReportReason = "abuse" | "impersonation" | "inappropriate" | "other";
 export type SocialCommand =
   | { action: "getSocialSettings" }
+  | { action: "setBirthDate"; birthDate: string }
   | { action: "requestConnection"; targetUid: string; rideId: string; requestId: string }
   | { action: "respondConnection"; targetUid: string; requestId: string; response: SocialResponse }
   | { action: "setUserBlock"; targetUid: string; blocked: boolean; requestId: string }
@@ -36,7 +37,8 @@ export type SocialCommand =
   | { action: "getSocialInboxUnreadCount" };
 
 export type SocialCommandResults = {
-  getSocialSettings: { enabled: boolean };
+  getSocialSettings: { enabled: boolean; birthDate?: string | null; chatWriter?: boolean };
+  setBirthDate: { birthDate: string; chatWriter: boolean };
   requestConnection: { status: ConnectionStatus; requestId: string };
   respondConnection: { status: ConnectionStatus; requestId: string };
   setUserBlock: { blocked: boolean };
@@ -88,6 +90,8 @@ export type TrailInvite = TrailInviteInput & {
 
 export type SocialSettings = {
   enabled: boolean;
+  /** "YYYY-MM-DD" — 가입 때 입력(Chief 12-16). 본인만 읽고 서버만 쓴다 */
+  birthDate?: string | null;
   receiveTrailInvites: boolean;
   showInbox: boolean;
   updatedAt: number;

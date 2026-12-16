@@ -20,7 +20,7 @@ test("Public Trail Open Chat streams messages and follows the last ride release"
     expect(result.ok(), path).toBe(true);
   }
 
-  async function signUp(member: boolean, socialEnabled = true) {
+  async function signUp(member: boolean, socialEnabled = true, birthDate = "1990-01-01") {
     const nickname = `chat${randomUUID().slice(0, 8)}`;
     const email = `${nickname}@example.test`;
     const response = await request.post(`${auth}/accounts:signUp?key=fake-api-key`, {
@@ -35,14 +35,18 @@ test("Public Trail Open Chat streams messages and follows the last ride release"
         seed(`nicknames/${nickname}`, { ownerUid: str(uid) }),
         seed(`users/${uid}`, { nickname: str(nickname), nicknameKey: str(nickname), tier: str("registered_free") }),
         seed(`socialSettings/${uid}`, {
-          enabled: { booleanValue: socialEnabled }, updatedAt: { timestampValue: new Date().toISOString() },
+          enabled: { booleanValue: socialEnabled }, birthDate: str(birthDate), updatedAt: { timestampValue: new Date().toISOString() },
         }),
       ]);
     }
     return { uid, idToken, email };
   }
 
-  const [rider, second, guest] = await Promise.all([signUp(true, false), signUp(true), signUp(false)]);
+  // 만 17세 회원 — 채팅은 보기만(Chief 12-16: 쓰기는 만 19세 이상)
+  const teenBirth = `${new Date().getUTCFullYear() - 17}-01-01`;
+  const [rider, second, guest, teen] = await Promise.all([
+    signUp(true, false), signUp(true), signUp(false), signUp(true, true, teenBirth),
+  ]);
   const act = (idToken: string, data: object) => request.post(endpoint, { headers: { Authorization: `Bearer ${idToken}` }, data });
   await page.setViewportSize({ width: 800, height: 360 });
   await page.goto("/?fps=1", { waitUntil: "domcontentloaded" });
@@ -123,7 +127,7 @@ test("Public Trail Open Chat streams messages and follows the last ride release"
   await expect(consent).toBeEnabled();
   await expect(consent).not.toBeChecked();
   await consent.click();
-  await settings.getByRole("button", { name: "만 16세 이상 · 켜기", exact: true }).click();
+  await settings.getByRole("button", { name: "라이더 소통 켜기", exact: true }).click();
   await expect(consent).toBeChecked({ timeout: 20_000 });
   await settings.getByRole("button", { name: "주행 설정 닫기" }).click();
   const armed = page.waitForResponse(async (response) => response.url().endsWith("/rideChat")
@@ -151,6 +155,18 @@ test("Public Trail Open Chat streams messages and follows the last ride release"
   expect(observed.ok()).toBe(true);
   expect((await observed.json()).messages).toEqual([expect.objectContaining({ text: "먼저 출발합니다" })]);
   expect((await act(guest.idToken, { action: "send", room, sessionId: guestSession, requestId: randomUUID(), body: "관전 발신" })).status()).toBe(400);
+  const teenSession = randomUUID();
+  const teenOnline = await act(teen.idToken, { action: "join", trailId, sessionId: teenSession, mode: "online" });
+  expect(teenOnline.status()).toBe(403);
+  expect(await teenOnline.text()).toContain("만 19세 이상");
+  const teenJoin = await act(teen.idToken, { action: "join", trailId, sessionId: teenSession, mode: "offline" });
+  expect(teenJoin.ok()).toBe(true);
+  const teenRead = await act(teen.idToken, { action: "history", room, sessionId: teenSession, before: 1 });
+  expect((await teenRead.json()).messages).toEqual([expect.objectContaining({ text: "먼저 출발합니다" })]);
+  const teenSend = { action: "send", room, sessionId: teenSession, requestId: randomUUID(), body: "미성년 발신" };
+  expect((await act(teen.idToken, teenSend)).status()).toBe(400);
+  expect((await act(teen.idToken, { action: "mode", room, sessionId: teenSession, mode: "online" })).ok()).toBe(false);
+  expect(await (await act(teen.idToken, { action: "listInvites", sessionId: teenSession })).json()).toEqual({ invites: [] });
   const reply = await act(second.idToken, { action: "send", room, sessionId: secondSession, requestId: randomUUID(), body: "잘 보입니다" });
   expect(reply.ok()).toBe(true);
   await expect(chat.getByText("잘 보입니다")).toBeVisible();

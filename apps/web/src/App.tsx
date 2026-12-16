@@ -3,6 +3,7 @@ import { PublicationSharedPresence } from "./components/PublicationSharedPresenc
 import { peerHudLabels, type PeerHudEntry } from "./lib/peerMotion/peerHud";
 import { SignUpNicknameCard } from "./components/auth/SignUpNicknameCard";
 import { HomeCountryConfirmCard } from "./components/auth/HomeCountryConfirmCard";
+import { BirthDateConfirmCard } from "./components/auth/BirthDateConfirmCard";
 import { ProfileEditSheet } from "./components/ProfileEditSheet";
 import type { RouteListSource } from "./components/ride/RouteListModalShell";
 import { RideRoutePanel } from "./components/ride/RideRoutePanel";
@@ -3049,9 +3050,9 @@ export default function App() {
         showRelationships={showSocialRelationships}
         onOpenChat={chatTrailId || !showSocialRelationships
           ? () => setOpenChat({ uid: user.uid, trailId: chatTrailId ?? undefined }) : undefined}
-        onCreateChat={showSocialRelationships ? () => setOpenChat({ uid: user.uid }) : undefined}
-        onAcceptChat={showSocialRelationships ? (joined) => setOpenChat({ uid: user.uid, joined }) : undefined}
-        onPrivateChat={showSocialRelationships ? (privateTarget) => setOpenChat({ uid: user.uid, privateTarget }) : undefined}
+        onCreateChat={showSocialRelationships && socialConsent.chatWriter ? () => setOpenChat({ uid: user.uid }) : undefined}
+        onAcceptChat={showSocialRelationships && socialConsent.chatWriter ? (joined) => setOpenChat({ uid: user.uid, joined }) : undefined}
+        onPrivateChat={showSocialRelationships && socialConsent.chatWriter ? (privateTarget) => setOpenChat({ uid: user.uid, privateTarget }) : undefined}
         onJoin={(id, publicationId) => joinTrailAndCloseMenu(id, publicationId, publicationId)} />
     : null;
   const accountChip =
@@ -3261,7 +3262,7 @@ export default function App() {
           user={user} trailId={openChat?.trailId} initial={chatRestriction ? undefined : openChat?.joined} privateTarget={openChat?.privateTarget}
           linkedRoom={openChat ? undefined : linkedChat ?? undefined}
           runningRideId={rideStatus === "running" && ridingTrailId === openChat?.trailId ? activeRideId : null}
-          restriction={chatRestriction} onRegister={user.isAnonymous ? () => void handleGoogleSignIn() : undefined}
+          restriction={chatRestriction} canWrite={user.isAnonymous || socialConsent.chatWriter} onRegister={user.isAnonymous ? () => void handleGoogleSignIn() : undefined}
           onClose={() => { setOpenChat(null); setLinkedChat(null); }} />
       )}
       <DevLabPanels
@@ -3972,7 +3973,9 @@ export default function App() {
             busy={busy}
             initialWeightKg={calorieProfile.weightKg}
             initialIntensityId={calorieProfile.intensityId}
-            onSubmit={async (nickname, calorie, homeCountry) => {
+            onSubmit={async (nickname, calorie, homeCountry, birthDate) => {
+              // 생년월일 먼저(Chief 12-16 필수) — 서버가 만 16세 미만을 거절하면 가입을 멈추고 카드에 안내한다
+              await socialConsent.saveBirthDate(birthDate);
               // 가입 때 한 번 받아 두면 주행마다 다시 묻지 않는다(본인 전용 서버 문서로 기기 간 동기화)
               if (calorie.weightKg != null) setCalorieWeightKg(calorie.weightKg);
               if (calorie.intensityId != null) setCalorieIntensityId(calorie.intensityId);
@@ -3996,6 +3999,11 @@ export default function App() {
 
       {stage === "idle" && user && !user.isAnonymous && userTier.homeCountryLoaded && userTier.homeCountry == null ? (
         <HomeCountryConfirmCard user={user} />
+      ) : null}
+
+      {/* Chief 12-16: 생년월일 없는 기존 회원은 한 번 입력(국가 확인 뒤) */}
+      {stage === "idle" && user && !user.isAnonymous && userTier.homeCountry != null && socialConsent.birthDate === null ? (
+        <BirthDateConfirmCard onSave={socialConsent.saveBirthDate} />
       ) : null}
 
       {configured && user && sharedPresenceCourseId ? (

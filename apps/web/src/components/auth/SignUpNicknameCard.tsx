@@ -7,6 +7,7 @@ import {
   parseWeightKg,
   type CalorieIntensityId,
 } from "../../lib/ride/caloriesEstimate";
+import { birthDateInputError } from "../../lib/identity/birthDate";
 import { guessHomeCountryFromDevice } from "../../lib/identity/homeCountry";
 import { HomeCountrySelect } from "./HomeCountrySelect";
 import "./SignUpNicknameCard.css";
@@ -23,7 +24,8 @@ type SignUpNicknameCardProps = {
   initialWeightKg?: number | null;
   initialIntensityId?: CalorieIntensityId | null;
   /** 대표 국가(ISO 2글자) — 필수. 기기 시간대로 미리 채운다 */
-  onSubmit: (nickname: string, calorie: SignUpCalorieInput, homeCountry: string) => void | Promise<void>;
+  /** 생년월일 "YYYY-MM-DD" — 필수(Chief 12-16: 가입 만 16세 이상, 채팅 쓰기 만 19세 이상) */
+  onSubmit: (nickname: string, calorie: SignUpCalorieInput, homeCountry: string, birthDate: string) => void | Promise<void>;
 };
 
 export function SignUpNicknameCard({
@@ -36,6 +38,7 @@ export function SignUpNicknameCard({
   const [weightDraft, setWeightDraft] = useState(initialWeightKg != null ? String(initialWeightKg) : "");
   const [intensityId, setIntensityId] = useState<CalorieIntensityId | null>(initialIntensityId);
   const [homeCountry, setHomeCountry] = useState<string | null>(() => guessHomeCountryFromDevice());
+  const [birthDate, setBirthDate] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
@@ -54,8 +57,18 @@ export function SignUpNicknameCard({
       setLocalError("국가를 골라 주세요.");
       return;
     }
+    const birthError = birthDateInputError(birthDate);
+    if (birthError) {
+      setLocalError(birthError);
+      return;
+    }
     setLocalError(null);
-    await onSubmit(trimmed, { weightKg, intensityId }, homeCountry);
+    try {
+      await onSubmit(trimmed, { weightKg, intensityId }, homeCountry, birthDate.trim());
+    } catch (e) {
+      // 생년월일 서버 거절(만 16세 미만·가입 뒤 변경) 등은 카드 안에 보여 준다
+      setLocalError(e instanceof Error ? e.message : String(e));
+    }
   }
 
   return (
@@ -105,6 +118,26 @@ export function SignUpNicknameCard({
             국가: 지역 순위 기준 · 30일에 한 번 변경
           </p>
         </div>
+        {/* Chief 12-16: 생년월일 필수 — 가입 만 16세 이상, 채팅 글쓰기 만 19세 이상 */}
+        <label className="signup-nickname__weight" htmlFor="signup-birth-date">
+          <span className="signup-nickname__label">생년월일</span>
+          <input
+            id="signup-birth-date"
+            className="signup-nickname__input"
+            type="date"
+            name="birthDate"
+            required
+            min="1900-01-01"
+            max={new Date().toISOString().slice(0, 10)}
+            value={birthDate}
+            disabled={busy}
+            onChange={(ev) => {
+              setBirthDate(ev.target.value);
+              setLocalError(null);
+            }}
+          />
+          <span className="signup-nickname__rules signup-nickname__rules--meta">만 16세 이상 · 가입 뒤 변경 불가</span>
+        </label>
         <fieldset className="signup-nickname__calorie" disabled={busy}>
           <legend className="signup-nickname__label">칼로리 계산용 (선택)</legend>
           <label className="signup-nickname__weight">

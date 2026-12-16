@@ -15,10 +15,13 @@ type Props = {
   runningRideId: string | null; onClose: () => void;
   onRegister?: () => void;
   restriction?: { message: string; label?: string; action?: () => void };
+  /** 회원 중 글을 쓸 수 있는지(만 19세 이상, Chief 12-16). false 면 Guest 처럼 보기만 한다 */
+  canWrite?: boolean;
 };
 type RiderCursor = Awaited<ReturnType<typeof listConnectedRiders>>["nextCursor"];
 
-export function OpenChatWindow({ user, trailId, initial, privateTarget, linkedRoom, runningRideId, onClose, onRegister, restriction }: Props) {
+export function OpenChatWindow({ user, trailId, initial, privateTarget, linkedRoom, runningRideId, onClose, onRegister, restriction, canWrite = true }: Props) {
+  const writer = !user.isAnonymous && canWrite;
   const privatePeer = privateTarget ?? initial?.peerUid;
   const privateChat = Boolean(privatePeer);
   const title = privateChat ? text.privateChat : text.openChat;
@@ -282,7 +285,7 @@ export function OpenChatWindow({ user, trailId, initial, privateTarget, linkedRo
       <strong>{title}</strong>
       <div className="open-chat__actions">
         {!restriction && privateChat && !room && <button type="button" disabled={busy} onClick={() => enter("online")}>{text.chatInvite}</button>}
-        {!restriction && !privateChat && !user.isAnonymous && <button type="button" disabled={busy || Boolean(room && !view)}
+        {!restriction && !privateChat && writer && <button type="button" disabled={busy || Boolean(room && !view)}
           aria-pressed={mode === "online"} onClick={() => enter("online")}>{trailId || room || linkedRoom ? text.chatOnline : text.chatCreate}</button>}
         {!restriction && !privateChat && (trailId || room || linkedRoom) && <button type="button" disabled={busy || Boolean(room && !view)}
           aria-pressed={mode === "offline"} onClick={() => enter("offline")}>{text.chatOffline}</button>}
@@ -296,6 +299,7 @@ export function OpenChatWindow({ user, trailId, initial, privateTarget, linkedRo
         <p role="status">{restriction.message}</p>
         {restriction.action && <button type="button" onClick={restriction.action}>{restriction.label}</button>}
       </div>}
+      {!restriction && !user.isAnonymous && !canWrite && <p role="status">{text.chatAdultOnly}</p>}
       {showRegistration && <div className="open-chat__actions">
         <p role="status">{text.chatGuestRegistration}</p>
         {onRegister && <button type="button" className="social-primary" onClick={onRegister}>{text.chatRegister}</button>}

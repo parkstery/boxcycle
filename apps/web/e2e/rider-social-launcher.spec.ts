@@ -53,6 +53,11 @@ test("registered rider opts in from settings, opens the floating window beside a
     headers, data: { fields: { nickname: str(nickname), nicknameKey: str(nickname), tier: str("registered_free") } },
   });
   expect(member.ok()).toBe(true);
+  // 가입 때 넣은 생년월일(Chief 12-16) — 소통은 아직 꺼진 상태
+  const birth = await request.patch(`${firestoreUrl}/socialSettings/${uid}`, {
+    headers, data: { fields: { birthDate: str("1990-01-01") } },
+  });
+  expect(birth.ok()).toBe(true);
 
   await page.setViewportSize({ width: 800, height: 360 });
   await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -114,7 +119,7 @@ test("registered rider opts in from settings, opens the floating window beside a
   expect(socialCommands).toEqual([]);
   await socialSwitch.click();
   expect(await panel.evaluate((element) => [element.offsetWidth, element.offsetHeight])).toEqual(settingsSize);
-  await settings.getByRole("button", { name: "만 16세 이상 · 켜기", exact: true }).click();
+  await settings.getByRole("button", { name: "라이더 소통 켜기", exact: true }).click();
   await expect(socialSwitch).toBeChecked({ timeout: 18_000 });
   await settings.getByRole("button", { name: "주행 설정 닫기" }).click();
   await expect(launcher).toBeVisible();
