@@ -121,7 +121,7 @@ describe("distanceAutoRoute", () => {
     assert.ok(Math.abs(d - 1000) < 50, `radius error ${d}`);
   });
 
-  it("buildCircleRadialArrows — 12개·좌표 유한·30° 간격", () => {
+  it("buildCircleRadialArrows — 바깥 꺾쇠 8개·좌표 유한·45° 간격", () => {
     const circle = circleLineString(ORIGIN, 5000, 72);
     const metrics = inferCircleLineMetrics(circle);
     assert.ok(metrics);
@@ -131,7 +131,8 @@ describe("distanceAutoRoute", () => {
     assert.equal(fc.features.length, CIRCLE_RADIAL_ARROW_COUNT);
     for (const f of fc.features) {
       assert.equal(f.geometry.type, "MultiLineString");
-      assert.equal(f.geometry.coordinates.length, 3);
+      assert.equal(f.geometry.coordinates.length, 1);
+      assert.equal(f.geometry.coordinates[0]!.length, 3);
       for (const line of f.geometry.coordinates) {
         for (const [lng, lat] of line) {
           assert.ok(Number.isFinite(lng) && Number.isFinite(lat));
@@ -142,9 +143,11 @@ describe("distanceAutoRoute", () => {
     assert.equal(direct.features.length, CIRCLE_RADIAL_ARROW_COUNT);
     for (const radius of [1000, 120000]) {
       const arrows = buildCircleRadialArrowFeatureCollection(ORIGIN, radius);
-      const [shaft, wing] = arrows.features[0]!.geometry.coordinates;
-      assert.ok(Math.abs(getDistanceMeters(shaft![0]!, shaft![1]!) / radius - 0.12) < 0.001);
-      assert.ok(Math.abs(getDistanceMeters(wing![0]!, wing![1]!) / radius - 0.055) < 0.001);
+      const [left, tip, right] = arrows.features[0]!.geometry.coordinates[0]!;
+      // 끝은 원 바깥 1.085R, 날개는 1.04R — 꺾쇠가 원에 겹치지 않고 바깥을 가리킨다.
+      assert.ok(Math.abs(getDistanceMeters(ORIGIN, tip!) / radius - 1.085) < 0.002);
+      assert.ok(Math.abs(getDistanceMeters(ORIGIN, left!) / radius - 1.04) < 0.002);
+      assert.ok(Math.abs(getDistanceMeters(left!, right!) / radius - 0.094) < 0.003);
     }
   });
 
@@ -292,9 +295,9 @@ describe("distanceAutoRoute", () => {
       MAP_VIEW_SOURCE,
       /DISTANCE_TARGET_CIRCLE_ARROWS_SRC[\s\S]{0,800}map\.on\("style\.load", apply\)/,
     );
-    // Route 선 스타일 유지 — 참고 원은 Route 선보다 옅은 전용 빨강(10-30 Chief)
+    // Route 선 스타일 유지 — 참고 원은 파란 가는 실선(12-17 Chief A안)
     assert.match(MAP_VIEW_SOURCE, /setPaintProperty\("route", "line-color", ROUTE_LINE_COLOR\)/);
-    assert.match(MAP_VIEW_SOURCE, /const DISTANCE_TARGET_CIRCLE_COLOR = "#f87171";/);
+    assert.match(MAP_VIEW_SOURCE, /const DISTANCE_TARGET_CIRCLE_COLOR = "#2457d6";/);
     assert.match(MAP_VIEW_SOURCE, /"line-color": DISTANCE_TARGET_CIRCLE_COLOR/);
     assert.doesNotMatch(MAP_VIEW_SOURCE, /#E8A33D/);
   });

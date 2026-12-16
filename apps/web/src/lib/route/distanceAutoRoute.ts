@@ -45,16 +45,15 @@ export function circleLineString(
   return { type: "LineString", coordinates: coords };
 }
 
-/** 거리 안내 원 위 방사 화살표 개수(30° 간격) */
-export const CIRCLE_RADIAL_ARROW_COUNT = 12;
+/** 거리 안내 원 바깥 꺾쇠 개수(45° 간격) — 12-17 Chief A안 */
+export const CIRCLE_RADIAL_ARROW_COUNT = 8;
 
 const CIRCLE_RADIAL_ARROW_BEARING_STEP_DEG = 360 / CIRCLE_RADIAL_ARROW_COUNT;
-/** 몸통 시작·끝 — 원 둘레 바로 안쪽에서 바깥(둘레) 방향 */
-const ARROW_SHAFT_INNER_RADIUS_RATIO = 0.88;
-const ARROW_SHAFT_OUTER_RADIUS_RATIO = 1;
-/** 거리와 무관하게 원에 맞춰 표시되도록 날개도 반경 비율을 쓴다. */
-const ARROW_WING_LENGTH_RADIUS_RATIO = 0.055;
-const ARROW_WING_SPREAD_DEG = 32;
+/** 꺾쇠는 원 바로 바깥에 떠서 바깥을 가리킨다. 거리와 무관하게 반경 비율로 둔다. */
+const CHEVRON_TIP_RADIUS_RATIO = 1.085;
+const CHEVRON_WING_RADIUS_RATIO = 1.04;
+/** 날개 끝의 좌우 벌어짐(중심에서 본 각도). 1.04R 에서 약 0.047R. */
+const CHEVRON_WING_SPREAD_DEG = 2.6;
 
 export type CircleLineMetrics = { center: LngLat; radiusMeters: number };
 
@@ -101,43 +100,33 @@ export type CircleRadialArrowFeatureCollection = {
   }>;
 };
 
-/** 중심·반경으로 12개 방사 화살표(몸통+날개 2) GeoJSON */
+/** 중심·반경으로 바깥 꺾쇠 8개 GeoJSON — 각 꺾쇠는 [왼 날개, 끝, 오른 날개] 한 줄 */
 export function buildCircleRadialArrowFeatureCollection(
   center: LngLat,
   radiusMeters: number,
 ): CircleRadialArrowFeatureCollection {
-  const wingLen = radiusMeters * ARROW_WING_LENGTH_RADIUS_RATIO;
   const features: CircleRadialArrowFeatureCollection["features"] = [];
 
   for (let i = 0; i < CIRCLE_RADIAL_ARROW_COUNT; i += 1) {
     const bearing = i * CIRCLE_RADIAL_ARROW_BEARING_STEP_DEG;
-    const inner = offsetLngLatByBearingMeters(
-      center,
-      bearing,
-      radiusMeters * ARROW_SHAFT_INNER_RADIUS_RATIO,
-    );
-    const tip = offsetLngLatByBearingMeters(
-      center,
-      bearing,
-      radiusMeters * ARROW_SHAFT_OUTER_RADIUS_RATIO,
-    );
-    const back = (bearing + 180) % 360;
+    const tip = offsetLngLatByBearingMeters(center, bearing, radiusMeters * CHEVRON_TIP_RADIUS_RATIO);
+    const wingRadius = radiusMeters * CHEVRON_WING_RADIUS_RATIO;
     const wingLeft = offsetLngLatByBearingMeters(
-      tip,
-      (back - ARROW_WING_SPREAD_DEG + 360) % 360,
-      wingLen,
+      center,
+      (bearing - CHEVRON_WING_SPREAD_DEG + 360) % 360,
+      wingRadius,
     );
     const wingRight = offsetLngLatByBearingMeters(
-      tip,
-      (back + ARROW_WING_SPREAD_DEG) % 360,
-      wingLen,
+      center,
+      (bearing + CHEVRON_WING_SPREAD_DEG) % 360,
+      wingRadius,
     );
     features.push({
       type: "Feature",
       properties: {},
       geometry: {
         type: "MultiLineString",
-        coordinates: [[inner, tip], [tip, wingLeft], [tip, wingRight]],
+        coordinates: [[wingLeft, tip, wingRight]],
       },
     });
   }

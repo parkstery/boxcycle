@@ -24,10 +24,10 @@ test('거리 안내 화살표: 세 화면·거리 변경·스타일 차분/전�
     // @ts-expect-error fixture global
     return window.__RTW_MAP__?.getSource('distance-target-circle-arrows')?._data.features.length ?? 0;
   });
-  await expect.poll(count).toBe(12);
+  await expect.poll(count).toBe(8);
   for (const size of [{width:800,height:360},{width:667,height:300},{width:844,height:390}]) {
     await page.setViewportSize(size);
-    await expect.poll(count).toBe(12);
+    await expect.poll(count).toBe(8);
   }
   for (const radius of [1000,120000]) {
     await page.evaluate(async radius => {
@@ -40,14 +40,14 @@ test('거리 안내 화살표: 세 화면·거리 변경·스타일 차분/전�
       // @ts-expect-error fixture global
       return window.__RTW_MAP__.getSource('distance-target-circle-arrows')._data.features[0].geometry.coordinates[0][1][1];
     })).toBeGreaterThan(radius === 1000 ? 37 : 38);
-    await expect.poll(count).toBe(12);
+    await expect.poll(count).toBe(8);
   }
   for (const diff of [true,false]) {
     await page.evaluate(diff => {
       // @ts-expect-error fixture global
       window.__RTW_MAP__.setStyle({version:8,sources:{},layers:[]},{diff});
     }, diff);
-    await expect.poll(count).toBe(12);
+    await expect.poll(count).toBe(8);
   }
   await page.evaluate(() => {
     // @ts-expect-error fixture global
@@ -60,6 +60,6 @@ test('거리 안내 화살표: 세 화면·거리 변경·스타일 차분/전�
     // @ts-expect-error fixture global
     window.__auditSetCircle(circleLineString([127,37],5000));
   });
-  await expect.poll(count).toBe(12);
+  await expect.poll(count).toBe(8);
   expect(errors).toEqual([]);
 });

@@ -495,7 +495,8 @@ function placeAutoRouteClickDebugMarkerOnMap(
 }
 
 /** 10-30 Chief: 거리·방향 안내 원은 경로선(#ef4444)보다 밝은 빨강 — 원과 원 위 방향 화살표에 함께 쓴다. */
-const DISTANCE_TARGET_CIRCLE_COLOR = "#f87171";
+/** 12-17 Chief A안: 가는 파란 실선 원 + 흰 테두리, 바깥 꺾쇠 8개(같은 색). */
+const DISTANCE_TARGET_CIRCLE_COLOR = "#2457d6";
 
 export function MapView({
   accessToken,
@@ -2093,11 +2094,10 @@ export function MapView({
             type: "line",
             source: DISTANCE_TARGET_CIRCLE_SRC,
             paint: {
-              "line-color": "#111827",
-              // 10-30 Chief: 거리·방향 안내 원(펄스) 선 두께 3배 — 4→12, 본선 3→9.
-              "line-width": 12,
-              "line-dasharray": [2, 2],
-              "line-opacity": 0.2,
+              // 12-17 Chief A안: 흰 테두리 7px 위에 파란 실선 3px(10-30 굵은 빨간 파선 대체).
+              "line-color": "#ffffff",
+              "line-width": 7,
+              "line-opacity": 0.9,
             },
           },
           circleBeforeLayer,
@@ -2109,9 +2109,8 @@ export function MapView({
             source: DISTANCE_TARGET_CIRCLE_SRC,
             paint: {
               "line-color": DISTANCE_TARGET_CIRCLE_COLOR,
-              "line-width": 9,
+              "line-width": 3,
               "line-opacity": 0.95,
-              "line-dasharray": [2, 2],
             },
           },
           circleBeforeLayer,
@@ -2130,10 +2129,11 @@ export function MapView({
               id: "distance-target-circle-arrows-casing",
               type: "line",
               source: DISTANCE_TARGET_CIRCLE_ARROWS_SRC,
+              layout: { "line-cap": "round", "line-join": "round" },
               paint: {
-                "line-color": "#111827",
-                "line-width": 4,
-                "line-opacity": 0.2,
+                "line-color": "#ffffff",
+                "line-width": 8,
+                "line-opacity": 0.9,
               },
             },
             circleBeforeLayer,
@@ -2143,6 +2143,7 @@ export function MapView({
               id: "distance-target-circle-arrows-line",
               type: "line",
               source: DISTANCE_TARGET_CIRCLE_ARROWS_SRC,
+              layout: { "line-cap": "round", "line-join": "round" },
               paint: {
                 "line-color": DISTANCE_TARGET_CIRCLE_COLOR,
                 "line-width": 3,
