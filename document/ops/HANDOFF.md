@@ -3,20 +3,24 @@
 | 항목 | 값 |
 |---|---|
 | 담당 | **Codex**(12-01 인수) |
-| 갱신 | 12-11 Claude · 라이더 만화 배포. |
+| 갱신 | 12-16 Claude · 시작 버튼 게이트. |
 | 브랜치 | `main2` · 지형 기본1배 |
-| 마지막 배포 | 12-11 cdf50232 · Hosting index-BNAxEmzm.js · index.html SHA A7C1A9D74406. |
+| 운영 웹 확인 | 12-12 읽기 조회 · index-CTqNsRpW.js · HTML SHA 3e1585bd, 로컬 빌드 일치. |
 
 ## 진행 중
 
-페이서 트레이너·라이벌·도전 **취소(12-11 Chief, 단조로움)** — 코드 되돌림 완료, 원래 2명 모드. [README](20261211-pacer-rival-challenge/README.md) · 라이더 윤곽선 **기본 켜짐**(12-11 Chief, 키 `rtw.riderToon.v2`) 미커밋.
+앱 1차 진단(Codex, 12-12) · [결과/다음](20261212-app-health/03-review.md). 주행·적립 확인, 백업·연령/표지·시험 공백.
+파일: 진단 묶음·인계·색인. 다음: 복구 정책→연령/표지→회귀시험·실폰. 코드/배포 변경 없음.
 
-주행 잠금 해제(Claude) · 창 닫기·새로고침 시 sendBeacon release. E2E5·fn319·quick1871 PASS. [기록](20261211-ride-lease-exit-release.md). 6300cd19 커밋·미푸시·미배포(Functions→Hosting 순).
+생년월일 연령 게이트(Claude 12-16 구현) · Chief: 가입 시 생년월일 필수, 만16 미만 가입 불가, 채팅 쓰기 만19+ 회원만(16~18·Guest 보기만), 같이 달린 라이더 조건 폐기. 저장 socialSettings.birthDate(Rules 변경 없음), riderSocial setBirthDate, rideChat 19+만 member. 가입카드·기존회원 카드·채팅창 안내. fn tsc·단위3·social 16/17(옛 증빙 1 기존 실패)·E2E birth2·open-chat·chat-rooms·launcher PASS·quick1872. 미커밋·배포 전(Functions riderSocial·rideChat+Hosting).
+12-17 Claude 배포: 페이서 f0ed5223·시작 버튼 8a126e04·생년월일 0fad79d9·다음 주행 카드 89c665a4(예/아니요+마커, 고정54) → eff0f031 푸시(게이트 11 통과), Functions riderSocial·rideChat만 배포(전체 배포는 소통 함수 2개 재시도 정책 --force 요구로 보류), Hosting 배포·운영 번들 문자열 확인. 옛 선택자 E2E 실패(RC3·RC13·phase-c·카드 자리) 정리 필요. 실폰 전.
 
-라이더 만화(Claude) · 12-11 cdf50232 푸시·Hosting 배포(index-BNAxEmzm.js, index.html SHA A7C1A9D74406 일치). 기본 꺼짐, `?fps=1` FPS 패널 「라이더 만화」로 비교. 기본 전환 미확정·폰 미확인. [결과](20261210-rider-toon-outline/02-result.md).
+페이서 트레이너·라이벌·도전 **취소(12-11 Chief, 단조로움)** — 코드 되돌림 완료, 원래 2명 모드. [README](20261211-pacer-rival-challenge/README.md) · 라이더 윤곽선 **기본 켜짐**(12-11 Chief, 키 `rtw.riderToon.v2`) a58fa0c7 푸시·Hosting 배포.
+
+주행 잠금 해제(Claude) · 창 닫기·새로고침 시 sendBeacon release. E2E5·fn319·quick1871 PASS. [기록](20261211-ride-lease-exit-release.md). 6300cd19 푸시·배포 완료(12-11 Functions activeRide → Hosting).
+
+라이더 만화 cdf50232 배포·SHA 일치 [결과](20261210-rider-toon-outline/02-result.md). 당시 기본 꺼짐·미확정은 위 a58fa0c7 기본 켜짐으로 대체. 실폰 미확인.
 메뉴복구 [결과](20261210-menu-route-recovery.md) dda3cc58 커밋·미배포.
-
-연령(Codex) · Chief 12-10 가입 만16세·채팅 만19세 확정. 결정 로그·진입 정책·소통 최신 명세 반영. 게이트 구현·검증·배포 전(현행 안내16세). 다음: 연령 확인·기존회원·Guest 관전 처리 설계.
 
 소통(Codex) · f248a7c6 푸시·Hosting·Functions5 완료. 운영 HTML·JS·CSS SHA 일치.
 검증: quick1864·Functions319·빌드·800×360 채팅창/전체 주행 E2E 통과. 실폰 전.
@@ -25,34 +29,16 @@
 
 소통(Codex) · 차단·독립 방·Private Chat 1:1 격리 E2E3·격리9·Tasks3·웹 tsc/lint 통과.
 
-같이 달린 라이더(Codex) · Public Trail·30일·실제 주행 5분 판정 코어. Chief 지시로 공개 이력·후보·연결 요청 연결 보류.
-
 Chief 12-06 [확정 사항 반영](20261203-rider-social/12-design-reassessment.md) · Guest 관전 허용. 증빙4건 집계·상한 결정 대기. 기존 미커밋 코드 보존.
 
-Trail(Codex): 공통 목록 Hosting 배포·SHA 대조. quick1864·UI2·구독 PASS, idle 실패.
-
-주간 순위 7e5dfa1c 배포. 순위8·주행1·빌드 PASS, 툴바12 실패.
-
 다인 비용 1단계(Codex): 밀집 Trail RTDB 16명 제한 77940777 운영 반영. 하향 20인 −18.3%·50인 −67.3%, 단위3·replay25·실앱 밀집 전체 주행1·빌드 통과. 기존 idle 추가 3프레임 실패, 실폰 전. [기록](20261119-firestore-read-audit/10-multi-rider-relay-design.md).
-
-접속 지연: 인증 대기, 미계측.
-FINISH E안 배포(Codex). quick1853·빌드·운영 SHA 일치. Chief 실검 전.
-
-검증: quick1855·서버307·동행 재생·격리 주행 전체 흐름/이름 수정 통과. 격리 RTDB 쓰기 거부 경고. 실폰 전.
-
-계정 잠금(Codex) · 217a551c push·운영 배포.
-E2E2·quick1843·함수307 PASS. 실기기 전.
 
 12-01 Fighting 1945bfb1(Codex) · Chief 절반 확인 · 5km 복원.
 고개 돌리기·파이팅 main2 배포 · quick1843·E2E PASS.
 P200 11클립 적용표 · 두 실기기 확인 전.
 [교체·자세·동작](20261111-rider15-app-integration/261130-rider15-교체-자세-동작-정리.md).
 
-11-30 ▶ 잠금(Codex): 탭 즉시~running 비활성·펄스 정지. 계약22·시험15·빌드·실앱 E2E1 통과. 실폰 미확인·배포.
-
-11-30 P200 [이식 검증](20261111-rider15-app-integration/20261130-rider15-p200-reintegration-result.md) — MiniMax구현·Codex감리. SHA3일치, 계약7/0.
-f8634a52·49ad1931 main2 푸시·Hosting 배포 완료(Codex). quick1826/0.
-남음: 운영 왼손 엄지척 중 오른손목·실폰 통풍구 육안 확인.
+11-30 P200 [이식 검증](20261111-rider15-app-integration/20261130-rider15-p200-reintegration-result.md) MiniMax구현·Codex감리: SHA3·계약7·quick1826 통과. f8634a52·49ad1931 푸시·배포. 남음: 운영 엄지척 오른손목·실폰 통풍구.
 
 11-30 밀집표시(5명+4열) 14 감리PASS(Claude, MiniMax구현): [15감리](20261111-rider15-app-integration/15-dense-newborn-review.md). 전용36/0·실앱E2E1 PASS. 남음: 6명 실앱·실폰 미확인, MapView 경로길이 재계산, ride-entry 정착render 간헐. 커밋/배포없음.
 
@@ -68,7 +54,7 @@ f8634a52·49ad1931 main2 푸시·Hosting 배포 완료(Codex). quick1826/0.
 
 0. 라이더 소통: [검증 기록](20261203-rider-social/12-design-reassessment.md). Guest·실폰, 큐의 실제 마감·다인 비용 확인. 증빙 보류.
 1. 지형OFF 1~6단계 배포(11-26)·[3D View 보고서](20261119-camera-terrain-follow/20261126-3d-view-report.md). 남은 것: 실폰(7단계)·Mapbox 토큰 주소 제한.
-2. 중계 보드/장애 복구와 반응형·적응형 정책은 후속. Guest 감사는 매일 유지로 확정, 상시 Firestore 백업 유지.
+2. 중계 보드/장애 복구·반응형 정책 후속. Guest 감사 매일 유지. 상시 백업 방침이나 12-12 실제 예약 없음 확인.
 3. 인터벌·이정표 실폰/실센서 확인, 반복 렌더링 스택 확보. 거리 안내·센서/RPM·관전 UID 수정은 로컬 커밋·미배포.
 4. 12-02 비용 재검토(Codex). Scheduler 운영 8개, 31일 약 ₩672 유지 권장. 11월 PT Monitoring RTDB 송신 219MB·Firestore read 52.1만/write 7.1만. 기존 1,000명 모형 서울 단가·라이더 시간·전송 구조 정정. 후속 우선순위는 1·3·10명 RTDB 송신량과 Trail별 동행 라이더 시간 계측. 운영 쓰기·배포 없음.
 
@@ -81,7 +67,7 @@ f8634a52·49ad1931 main2 푸시·Hosting 배포 완료(Codex). quick1826/0.
 
 - **유럽 RTDB Rules는 별도 배포**: `firebase.json`이 아직 기본 인스턴스만 안다. `database.rules.json`을 바꾸면 유럽에도 임시 설정(`{"database":[{"instance":"boxcycle-dc2df-eu-rtdb","rules":"database.rules.json"}]}`)으로 배포한다 — 2차에서 firebase.json 다중 인스턴스로 바꿀 때까지.
 - 순위 센서 조건 임시 완화는 **출시 전 서버 상수 true 복구** 필요([묶음](20261029-leaderboard-sensor-test/README.md), 체크리스트 §6).
-- Firestore 백업이 꺼져 있다(2026-10-08 기준). 운영 데이터 삭제·이동은 Chief 승인 + 사전 스냅샷.
+- Firestore 예약 백업 없음·PITR/삭제보호 OFF(12-12 조회). 운영 삭제·이동은 Chief 승인 + 사전 스냅샷.
 
 ## 지킬 것
 

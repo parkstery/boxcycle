@@ -46,6 +46,7 @@ Supervisor는 아키텍처, 도메인 경계, 데이터 모델, Firestore·RTDB�
 
 | 폴더 | 상태 | 무엇 | 결과·입구 | 이동 |
 |---|---|---|---|---|
+| [20261212-app-health](20261212-app-health/README.md) | 1차 진단 완료 · Codex | 빌드·주행·적립 확인, 백업·연령·표지/시험 공백 | [결과](20261212-app-health/02-result.md) · [검수](20261212-app-health/03-review.md) | 실폰·잔여 검증 전, 코드/배포 변경 없음 |
 | [20261018-intro-blend](20261018-intro-blend/README.md) | **APPROVED** · Chief 확인 대기 | 좌상단브랜드·곡선로고·인증후컨트롤 | [검수03](20261018-intro-blend/04-review-03.md) | 기존감리02보존·배포없음 |
 | [20261018-spinatlas-brand](20261018-spinatlas-brand/README.md) | **APPROVED** · Chief 화면 확인 대기 | Spinatlas 표시·A안 인트로, LongCat 구현·Codex 감리 | [최종감리02](20261018-spinatlas-brand/04-review-02.md) | 로컬5000·배포 없음 |
 | [20261013-face-redesign2](20261013-face-redesign2/README.md) | **AWAITING_CHIEF** · 검수58 통과 | 디자인수정 완료·병합83079c3·quick1066 PASS | [검수65](20261013-face-redesign2/04-review-65.md) | 실기기/실인증/실주행 검증 별도 |
