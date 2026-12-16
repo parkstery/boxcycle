@@ -8,6 +8,11 @@ import {
 
 export const DISTANCE_CIRCLE_SOURCE_ID = "distance-target-circle";
 export const DISTANCE_CIRCLE_ARROWS_SOURCE_ID = "distance-target-circle-arrows";
+/** 12-17 Chief: C안 펄스 — 원에서 바깥으로 퍼지며 사라지는 링(지오메트리는 원과 같고 line-offset 만 움직인다). */
+export const DISTANCE_CIRCLE_PING_LAYER_ID = "distance-target-circle-ping";
+/** 링이 퍼지는 거리(px)·시작 불투명도. 원은 시계 방향으로 그려져 음수 offset 이 바깥이다. */
+const PING_MAX_OFFSET_PX = 18;
+const PING_START_OPACITY = 0.7;
 
 /** 펄스 한 주기(ms)·최대 확대율 — Chief 10-26 참고 영상(pulsing.mp4, 약 1.5초 주기·반지름 +10%). */
 const DISTANCE_CIRCLE_PULSE_PERIOD_MS = 1500;
@@ -37,7 +42,7 @@ function scaleCircleLine(
   };
 }
 
-type PulseMap = Pick<Map, "getSource">;
+type PulseMap = Pick<Map, "getSource"> & Partial<Pick<Map, "getLayer" | "setPaintProperty">>;
 
 /**
  * 거리 확정 후 「이 원 위 아무 방향이나 누르라」는 안내 — 원과 바깥 화살표를 함께 키웠다 줄이기를
@@ -76,11 +81,23 @@ export function pulseDistanceCircle(
       buildCircleRadialArrowFeatureCollection(metrics.center, metrics.radiusMeters * scale),
     );
   };
+  /** 한 주기 동안 원에서 바깥으로 퍼지며 옅어진다. 페인트 속성만 바꿔 타일 재분할이 없다. */
+  const paintPing = (phase: number | null) => {
+    if (!map.setPaintProperty || !map.getLayer?.(DISTANCE_CIRCLE_PING_LAYER_ID)) return;
+    const eased = phase == null ? 0 : 1 - (1 - phase) ** 2;
+    map.setPaintProperty(DISTANCE_CIRCLE_PING_LAYER_ID, "line-offset", -PING_MAX_OFFSET_PX * eased);
+    map.setPaintProperty(
+      DISTANCE_CIRCLE_PING_LAYER_ID,
+      "line-opacity",
+      phase == null ? 0 : PING_START_OPACITY * (1 - phase),
+    );
+  };
   const stop = () => {
     if (stopped) return;
     stopped = true;
     cancelAnimationFrame(frame);
     paint(1);
+    paintPing(null);
   };
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     stopped = true;
@@ -96,6 +113,7 @@ export function pulseDistanceCircle(
     if (now - lastPaint >= PULSE_FRAME_INTERVAL_MS) {
       lastPaint = now;
       paint(distanceCirclePulseScale(now - start));
+      paintPing(((now - start) % DISTANCE_CIRCLE_PULSE_PERIOD_MS) / DISTANCE_CIRCLE_PULSE_PERIOD_MS);
     }
     frame = requestAnimationFrame(tick);
   };

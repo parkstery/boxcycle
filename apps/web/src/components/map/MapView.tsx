@@ -25,6 +25,7 @@ import {
 } from "../../lib/route/distanceAutoRoute";
 import {
   DISTANCE_CIRCLE_ARROWS_SOURCE_ID,
+  DISTANCE_CIRCLE_PING_LAYER_ID,
   DISTANCE_CIRCLE_SOURCE_ID,
   pulseDistanceCircle,
 } from "../../lib/map/distanceCircleAttention";
@@ -2048,6 +2049,8 @@ export function MapView({
         map.removeLayer("distance-target-circle-arrows-casing");
       }
       if (map.getLayer("distance-target-circle-line")) map.removeLayer("distance-target-circle-line");
+      if (map.getLayer(DISTANCE_CIRCLE_PING_LAYER_ID)) map.removeLayer(DISTANCE_CIRCLE_PING_LAYER_ID);
+      if (map.getLayer("distance-target-circle-glow")) map.removeLayer("distance-target-circle-glow");
       if (map.getLayer("distance-target-circle-casing")) {
         map.removeLayer("distance-target-circle-casing");
       }
@@ -2088,6 +2091,22 @@ export function MapView({
         (map.getSource(DISTANCE_TARGET_CIRCLE_SRC) as mapboxgl.GeoJSONSource).setData(feature);
       } else {
         map.addSource(DISTANCE_TARGET_CIRCLE_SRC, { type: "geojson", data: feature });
+        // 12-17 Chief C안 영역: 원 안쪽 가장자리만 옅게 번지는 띠(채움 없음). 원은 시계 방향이라 + offset 이 안쪽.
+        map.addLayer(
+          {
+            id: "distance-target-circle-glow",
+            type: "line",
+            source: DISTANCE_TARGET_CIRCLE_SRC,
+            paint: {
+              "line-color": DISTANCE_TARGET_CIRCLE_COLOR,
+              "line-width": 30,
+              "line-offset": 15,
+              "line-blur": 26,
+              "line-opacity": 0.22,
+            },
+          },
+          circleBeforeLayer,
+        );
         map.addLayer(
           {
             id: "distance-target-circle-casing",
@@ -2098,6 +2117,21 @@ export function MapView({
               "line-color": "#ffffff",
               "line-width": 7,
               "line-opacity": 0.9,
+            },
+          },
+          circleBeforeLayer,
+        );
+        // 12-17 Chief C안 펄스: 원에서 바깥으로 퍼지며 사라지는 링. 평소엔 보이지 않는다.
+        map.addLayer(
+          {
+            id: DISTANCE_CIRCLE_PING_LAYER_ID,
+            type: "line",
+            source: DISTANCE_TARGET_CIRCLE_SRC,
+            paint: {
+              "line-color": DISTANCE_TARGET_CIRCLE_COLOR,
+              "line-width": 2.5,
+              "line-offset": 0,
+              "line-opacity": 0,
             },
           },
           circleBeforeLayer,
