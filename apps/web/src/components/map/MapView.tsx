@@ -2,7 +2,9 @@ import { publishOvertakeDisplayFrame } from "../../lib/riderPrototype/overtakeTh
 import { syncRideStartLine, waitForRideStartRender, frameRideStart } from "../../lib/map/rideStartLine";
 import { getRiderPreservedDebugState } from "../../lib/map/riderPreservedLayer";
 /* eslint-disable react-hooks/refs */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useMarkerAside } from "./useMarkerAside";
 import mapboxgl from "mapbox-gl";
 import { useRideMilestoneMap, type RideMilestoneProgress } from "./useRideMilestoneMap";
 import { RideTerrainGuard, readRideTerrainHealth, TERRAIN_GUARD_INTERVAL_MS } from "./rideTerrainGuard";
@@ -358,6 +360,8 @@ export type MapViewProps = {
   } | null;
   /** 메뉴 장소 검색으로 이동한 위치 — 기본 핀과 구분되는 마커 */
   placeSearchMarkerLngLat?: LngLat | null;
+  /** 지도 핀 오른쪽에 붙여 그릴 패널(「이어서 달려볼까요?」, Chief 2026-12-17). 지도를 움직이면 따라간다 */
+  markerAside?: { lngLat: LngLat; content: ReactNode } | null;
   /**
    * 이어 달리기 재개점(§3.4) — 「31% · 여기서 계속」 단일 마커. null=표시 없음.
    * 주행 전(idle) 재개 준비 상태에서만 넘어온다.
@@ -538,6 +542,7 @@ export function MapView({
   externalCameraJump = null,
   openRoutePickRequest = null,
   placeSearchMarkerLngLat = null,
+  markerAside = null,
   resumeAnchor = null,
   initialCenter = null,
   initialZoom = null,
@@ -783,6 +788,7 @@ export function MapView({
     resumeAnchor,
     routeWaypoints,
   });
+  const markerAsideHost = useMarkerAside(mapRef, mapLoaded, markerAside?.lngLat ?? null);
   /** 지도 초기화 effect 의 정리 구간에서 부른다 — 그 effect 의 의존성을 늘리지 않으려고 ref 로 받는다. */
   const clearPinMarkersRef = useRef(clearPinMarkers);
   useAssignRef(clearPinMarkersRef, clearPinMarkers);
@@ -3582,6 +3588,7 @@ export function MapView({
         liveLngLat={liveLngLat}
         routeElevationProfile={routeElevationProfile}
       />
+      {markerAsideHost && markerAside ? createPortal(markerAside.content, markerAsideHost) : null}
     </div>
   );
 }

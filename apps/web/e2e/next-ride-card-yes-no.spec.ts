@@ -44,6 +44,13 @@ test('다음 주행 카드는 마커와 「이어서 달려볼까요?」 예/아
   await expect(page.locator('.map-view__pin-marker--place-search')).toHaveCount(1)
   const box = await card.boundingBox()
   expect(box!.height).toBeLessThanOrEqual(52)
+  // Chief 12-17: 카드는 마커 오른쪽 — 왼쪽 끝이 핀 오른쪽 끝 뒤, 세로 가운데가 핀 높이 안
+  const pin = await page.locator('.map-view__pin-marker--place-search').boundingBox()
+  expect(box!.x).toBeGreaterThanOrEqual(pin!.x + pin!.width)
+  expect(box!.x - (pin!.x + pin!.width)).toBeLessThanOrEqual(16)
+  const cardMidY = box!.y + box!.height / 2
+  expect(cardMidY).toBeGreaterThanOrEqual(pin!.y)
+  expect(cardMidY).toBeLessThanOrEqual(pin!.y + pin!.height)
   await page.screenshot({ path: 'test-results/next-ride-card-yes-no.png' })
 
   await card.getByRole('button', { name: '예', exact: true }).click()

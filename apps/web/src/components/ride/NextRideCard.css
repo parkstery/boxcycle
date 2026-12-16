@@ -1,27 +1,14 @@
 /*
- * 우하단 — 좌하단 스택에서 빠져 나왔다(2026-09-17 Chief). 스택이 하단 기준이라 카드가
- * 들고 날 때마다 RouteDock 이 위아래로 흔들렸다.
- *
- * 자리(지시 12 · Chief 2026-10-06):
- *  · 오른쪽 끝 = 우상단 계정·맵 버튼(`.map-hud__tr`)의 오른쪽 끝과 같은 선
- *  · 아래 끝   = 시계(`.hud-clock`) 위 ≥8px — 고도/축척 → 시계 → 카드 세로 스택
- * `--br-*` 는 MapView.css(`.app-shell--map-first`)와 공유. 시계 bottom/height 와 맞춰 둔다.
+ * 자리(Chief 2026-12-17): 지도에 찍힌 종료 지점 마커의 **오른쪽**. 카드는 MapView 의
+ * `markerAside` 포털(`.map-view__marker-aside`, Mapbox Marker anchor=left)에 들어가
+ * 지도를 움직이면 마커를 따라간다. 세로 가운데 = 핀 머리, 핀 오른쪽 가장자리 + 6px.
+ * (이전: 우하단 시계 위 고정 — 2026-09-17·10-06)
  *
  * 내용(Chief 2026-12-16): 「이어서 달려볼까요?」 + 예/아니요 한 줄. 위치는 지도 마커가 보여 준다.
  */
 .next-ride-anchor {
-  --next-ride-pad: clamp(0.45rem, 1.4vw, 0.85rem);
-  position: absolute;
-  /* = .map-hud__tr 의 right (--hud-pad-right) */
-  right: max(var(--next-ride-pad), env(safe-area-inset-right, 0px));
-  /* 시계 위 끝 + 8px. pad + clock-above-scale + clock-height + gap */
-  bottom: calc(
-    max(var(--next-ride-pad), env(safe-area-inset-bottom, 0px)) + var(--br-clock-above-scale, 0.55rem) +
-      var(--br-clock-height, 2.2rem) + var(--br-card-above-clock, 8px)
-  );
-  z-index: 6;
+  position: relative;
   max-width: min(320px, calc(100vw - 2rem));
-  pointer-events: none;
 }
 
 .next-ride__card {
@@ -101,21 +88,8 @@
   outline-offset: 2px;
 }
 
-/*
- * 짧은 뷰포트 — RouteDock 과 같은 축소 정책.
- * Mapbox ctrl 열은 오른쪽 가장자리 유지(MapView.css). 앵커 `right` 는 TR 과 같은 선
- * (「다음 주행 카드 자리」 e2e). 카드 본체만 컨트롤 열(24px)+간격만큼 왼쪽으로 비킨다 —
- * 앵커 pointer-events:none 이라 거터 클릭이 컨트롤에 닿는다(지시 06-4).
- */
+/* 짧은 뷰포트 — RouteDock 과 같은 축소 정책 */
 @media (max-height: 560px), (max-width: 480px) {
-  .next-ride-anchor {
-    /* bottom 은 시계 스택(위) 유지 — logo-clearance 로 내리지 않음(지시 12) */
-    --next-ride-ctrl-gutter: calc(24px + 0.35rem);
-    max-width: min(320px, calc(100vw - 2rem));
-    box-sizing: border-box;
-    padding-right: var(--next-ride-ctrl-gutter);
-  }
-
   .next-ride__card {
     padding: 0.35rem 0.4rem 0.35rem 0.6rem;
   }

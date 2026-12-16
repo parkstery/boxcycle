@@ -640,6 +640,8 @@ function Preview() {
     {initial === 'nextride-resume' ? (
       <div
         id="batch3-next-ride-fixture"
+        /* 실제 앱은 지도 마커 오른쪽(MapView markerAside, Chief 12-17) — 시험대는 지도 가운데쯤의 마커 자리를 흉내 낸다 */
+        style={{ position: 'fixed', left: '42%', top: '42%', zIndex: 50 }}
         data-resume-calls={String(nextRideCalls.resume)}
         data-extend-calls={String(nextRideCalls.extend)}
         data-map-calls={String(nextRideCalls.map)}
@@ -662,6 +664,8 @@ function Preview() {
     {initial === 'nextride-extend' ? (
       <div
         id="batch3-next-ride-fixture"
+        /* 실제 앱은 지도 마커 오른쪽(MapView markerAside, Chief 12-17) — 시험대는 지도 가운데쯤의 마커 자리를 흉내 낸다 */
+        style={{ position: 'fixed', left: '42%', top: '42%', zIndex: 50 }}
         data-resume-calls={String(nextRideCalls.resume)}
         data-extend-calls={String(nextRideCalls.extend)}
         data-map-calls={String(nextRideCalls.map)}
