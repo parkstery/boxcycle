@@ -151,76 +151,44 @@ test('게스트 기록 보호 안내와 Google 연결', async ({ page }) => {
   await expect(sheet.locator('.ride-summary__close')).toBeVisible();
 });
 
+// Chief 12-16: 다음 주행 카드는 「이어서 달려볼까요?」 + 예/아니요 한 줄 — 위치는 지도 마커가 보여 준다
 for (const size of [{ width: 800, height: 360 }, { width: 667, height: 300 }]) {
-  test(`다음 주행 이어달리기·남은 거리 ${size.width}×${size.height}`, async ({ page }) => {
+  test(`다음 주행 이어달리기 예 ${size.width}×${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto(`${preview}?state=nextride-resume`);
     const fixture = page.locator('#batch3-next-ride-fixture');
     const card = fixture.locator('.next-ride-anchor');
     await expect(card).toBeVisible();
     await expect(fixture.getByRole('group', { name: '다음 주행', exact: true })).toBeVisible();
-    await expect(card.getByText('멈춘 곳', { exact: true })).toBeVisible();
-    await expect(card.getByText('남은 거리', { exact: true })).toBeVisible();
-    await expect(card.getByText('다음 주행 이어가기')).toHaveCount(0);
-
-    const title = card.locator('#next-ride-title');
-    const titleSize = parsePx(await title.evaluate((el) => getComputedStyle(el).fontSize));
-    expect(titleSize).toBeGreaterThanOrEqual(16);
-
-    const remaining = card.locator('.next-ride__fact-value--accent').first();
-    const remainingSize = parsePx(await remaining.evaluate((el) => getComputedStyle(el).fontSize));
-    expect(remainingSize).toBeGreaterThanOrEqual(20);
+    await expect(card.locator('.next-ride__card')).toHaveText('이어서 달려볼까요?예아니요');
+    await expect(fixture).not.toHaveAttribute('data-map-calls', '0'); // 카드가 뜨면 마커를 찍는다
 
     const cardBox = await card.locator('.next-ride__card').boundingBox();
-    expect(cardBox!.width).toBeGreaterThanOrEqual(280);
-    expect(cardBox!.width).toBeLessThanOrEqual(340);
+    expect(cardBox!.height).toBeLessThanOrEqual(52);
+    expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(size.width + 1);
+    for (const name of ['예', '아니요']) {
+      expect((await card.getByRole('button', { name, exact: true }).boundingBox())!.height).toBe(32);
+    }
 
-    const btnBoxes = await card.locator('.next-ride__btn').evaluateAll((nodes) =>
-      nodes.map((n) => n.getBoundingClientRect()),
-    );
-    const maxBtnBottom = Math.max(...btnBoxes.map((r) => r.bottom));
-    const minBtnTop = Math.min(...btnBoxes.map((r) => r.top));
-    expect(maxBtnBottom - minBtnTop).toBeLessThanOrEqual(48);
-
-    const resume = card.getByRole('button', { name: /%에서 이어 달리기/ });
-    await resume.click();
+    await card.getByRole('button', { name: '예', exact: true }).click();
     await expect(fixture).toHaveAttribute('data-resume-calls', '1');
     await expect(fixture).toHaveAttribute('data-extend-calls', '0');
-
-    expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(size.width + 1);
     await shot(page, 'after-nextride-resume', size.width, size.height);
   });
 }
 
-test('다음 주행 끝점 연장·지도 보기·숨기기', async ({ page }) => {
+test('다음 주행 끝점 연장 예·아니요', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 360 });
   await page.goto(`${preview}?state=nextride-extend`);
   const fixture = page.locator('#batch3-next-ride-fixture');
   const card = fixture.locator('.next-ride-anchor');
-  await expect(card.getByRole('button', { name: '여기에서 계속', exact: true })).toBeVisible();
-  await expect(card.getByRole('button', { name: '지도에서 보기', exact: true })).toBeVisible();
-  for (const name of ['여기에서 계속', '지도에서 보기']) {
-    expect((await card.getByRole('button', { name, exact: true }).boundingBox())!.height).toBe(32);
-  }
-
-  await card.getByRole('button', { name: '지도에서 보기', exact: true }).click();
-  await expect(fixture).toHaveAttribute('data-map-calls', '1');
-  await card.getByRole('button', { name: '다음 주행 숨기기', exact: true }).click();
+  await expect(card.getByText('이어서 달려볼까요?', { exact: true })).toBeVisible();
+  await expect(fixture).not.toHaveAttribute('data-map-calls', '0'); // 카드가 뜨면 마커를 찍는다
+  await card.getByRole('button', { name: '예', exact: true }).click();
+  await expect(fixture).toHaveAttribute('data-extend-calls', '1');
+  await expect(fixture).toHaveAttribute('data-resume-calls', '0');
+  await card.getByRole('button', { name: '아니요', exact: true }).click();
   await expect(fixture).toHaveAttribute('data-dismiss-calls', '1');
   await expect(fixture.locator('.next-ride-anchor')).toHaveCount(0);
   await shot(page, 'after-nextride-extend', 800, 360);
-});
-
-test('다음 주행 긴 지명은 말줄임으로 겹치지 않는다', async ({ page }) => {
-  await page.setViewportSize({ width: 667, height: 300 });
-  await page.goto(`${preview}?state=nextride-extend&long`);
-  const card = page.locator('.next-ride-anchor');
-  await expect(card.getByText('마지막 종료 지점', { exact: true })).toHaveCount(0);
-  const place = card.locator('.next-ride__line--strong');
-  await expect(place).toBeVisible();
-  const overflow = await place.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return { w: r.width, scroll: el.scrollWidth, cardW: el.closest('.next-ride__card')?.getBoundingClientRect().width ?? 0 };
-  });
-  expect(overflow.scroll).toBeLessThanOrEqual(overflow.cardW + 2);
 });

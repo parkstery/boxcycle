@@ -191,7 +191,7 @@ async function rideUntilEnd(page: Page, minSessionMeters = 400) {
 async function extendFromNextRideCard(page: Page) {
   const card = page.getByRole('group', { name: '다음 주행' })
   await expect(card).toBeVisible({ timeout: 15_000 })
-  await card.getByRole('button', { name: '여기에서 계속' }).click()
+  await card.getByRole('button', { name: '예', exact: true }).click()
   const dock = pickSurface(page)
   await expect(dock).toBeVisible({ timeout: 15_000 })
   await expect

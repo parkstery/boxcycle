@@ -156,10 +156,10 @@ test.describe("Start·End 탭이 거리 방향 대기를 끝낸다", () => {
     await sheet.getByRole("button", { name: "닫기" }).first().click();
     await expect(sheet).toBeHidden({ timeout: 15_000 });
 
-    await page.getByRole("button", { name: "여기에서 계속" }).click();
+    await page.getByRole("group", { name: "다음 주행" }).getByRole("button", { name: "예", exact: true }).click();
 
     const popup = page.locator(".map-view__pick").last();
-    await expect(popup, "「여기에서 계속」이 경로 설정을 연다").toBeVisible({ timeout: 30_000 });
+    await expect(popup, "다음 주행 「예」가 경로 설정을 연다").toBeVisible({ timeout: 30_000 });
     const distanceTab = popup.getByRole("tab", { name: "거리·방향", exact: true });
     const locationTab = popup.getByRole("tab", { name: "출발·도착", exact: true });
     const distanceView = popup.locator(".map-view__pick-auto-route");
@@ -568,7 +568,7 @@ test.describe("다음 주행 카드 자리", () => {
     await page.screenshot({ path: path.join(SHOTS_DIR, "next-ride-card-right.png") });
 
     // 카드를 닫는다 — 이때 dock 이 내려오면(=움직이면) 그게 Chief 가 지적한 현상이다.
-    await page.getByRole("button", { name: "다음 주행 숨기기" }).click();
+    await page.getByRole("group", { name: "다음 주행" }).getByRole("button", { name: "아니요", exact: true }).click();
     await expect(card).toHaveCount(0, { timeout: 15_000 });
     const dockWithoutCard = await dock.boundingBox();
     expect(dockWithoutCard, "카드 닫은 뒤 dock boundingBox").not.toBeNull();

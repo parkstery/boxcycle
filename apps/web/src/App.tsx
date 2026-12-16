@@ -2688,8 +2688,12 @@ export default function App() {
         view={nextRideView}
         onResume={handleResumeNextRide}
         onExtend={handleStartRouteFromAnchor}
-        onShowOnMap={focusAnchorOnMap}
-        onDismiss={() => setNextRideDismissedRideId(nextRideView.target.rideId)}
+        /* 마커만 찍는다 — 종료 직후 고도 1,000m 개관(디자인 고정 36)을 카메라 이동으로 깨지 않는다 */
+        onShowOnMap={setPlaceSearchMarkerLngLat}
+        onDismiss={() => {
+          setNextRideDismissedRideId(nextRideView.target.rideId);
+          setPlaceSearchMarkerLngLat(null);
+        }}
       />
     ) : null;
 

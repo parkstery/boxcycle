@@ -439,7 +439,7 @@ test.describe('다음 주행 · 이어 달리기', () => {
     const cardNoReload = nextRideCard(page)
     await expect(cardNoReload).toBeVisible({ timeout: 15_000 })
     await expect(page.getByRole('button', { name: '주행 시작' })).toHaveCount(0)
-    await expect(cardNoReload.getByRole('button', { name: /%에서 이어 달리기/ })).toBeVisible({
+    await expect(cardNoReload.getByRole('button', { name: '예', exact: true })).toBeVisible({
       timeout: 15_000,
     })
     fs.mkdirSync(path.dirname(RC1_CARD_NO_RELOAD_EVIDENCE_PATH), { recursive: true })
@@ -458,7 +458,7 @@ test.describe('다음 주행 · 이어 달리기', () => {
     await reloadAtDefaultLocation(page)
     const card = nextRideCard(page)
     await expect(card).toBeVisible({ timeout: 30_000 })
-    const resumeBtn = card.getByRole('button', { name: /%에서 이어 달리기/ })
+    const resumeBtn = card.getByRole('button', { name: '예', exact: true })
     await expect(resumeBtn).toBeVisible()
     const resumeLabel = await resumeBtn.innerText()
     const resumePct = Number(resumeLabel.match(/(\d+)%/)?.[1])
@@ -554,7 +554,8 @@ test.describe('다음 주행 · 이어 달리기', () => {
     await reloadAtDefaultLocation(page)
     const card = nextRideCard(page)
     await expect(card).toBeVisible({ timeout: 30_000 })
-    await expect(card.getByRole('button', { name: /43%에서 이어 달리기/ })).toBeVisible()
+    // 진행률(43%)은 위 poll 로 확인한다 — 카드는 예/아니요만 보인다(Chief 12-16)
+    await expect(card.getByRole('button', { name: '예', exact: true })).toBeVisible()
   })
 
   // ── RC3: 이어달리기 e2e — 완주 후 새 Route 연결 (원문 §6 C3 와 무관) ──
@@ -642,8 +643,8 @@ test.describe('다음 주행 · 이어 달리기', () => {
     await reloadAtDefaultLocation(page)
     const card = nextRideCard(page)
     await expect(card).toBeVisible({ timeout: 30_000 })
-    await expect(card.getByRole('button', { name: '여기에서 계속' })).toBeVisible()
-    await card.getByRole('button', { name: '여기에서 계속' }).click()
+    await expect(card.getByRole('button', { name: '예', exact: true })).toBeVisible()
+    await card.getByRole('button', { name: '예', exact: true }).click()
     const extendDock = page.locator('.map-view__pick-dock-panel, .map-view__pick-popup').last()
     await expect(extendDock).toBeVisible({ timeout: 15_000 })
     await expect(extendDock.getByRole('tab', { name: '거리·방향', exact: true })).toHaveAttribute('aria-selected', 'true')
@@ -712,7 +713,7 @@ test.describe('다음 주행 · 이어 달리기', () => {
     // reload 없이 「다음 주행」 카드가 즉시 나타나야 한다
     const card = nextRideCard(page)
     await expect(card).toBeVisible({ timeout: 15_000 })
-    const resumeBtn = card.getByRole('button', { name: /%에서 이어 달리기/ })
+    const resumeBtn = card.getByRole('button', { name: '예', exact: true })
     await expect(resumeBtn).toBeVisible()
 
     // reload 없이 resume CTA 클릭

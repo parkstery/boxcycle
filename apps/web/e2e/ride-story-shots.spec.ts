@@ -100,16 +100,13 @@ test.describe("주행 스토리", () => {
       await page.screenshot({ path: path.join(OUT_DIR, `ride-end-${vp.name}.png`) });
       await sheet.screenshot({ path: path.join(OUT_DIR, `ride-end-sheet-${vp.name}.png`) });
 
-      // M1 — 시트를 닫으면 다음 주행 카드가 스토리 한 줄로 이어 간다(오늘 이미 탔다)
+      // M1 — 시트를 닫으면 다음 주행 카드가 묻는다(Chief 12-16: 스토리 대신 「이어서 달려볼까요?」 한 줄)
       const skip = sheet.getByRole("button", { name: "저장 안 함" });
       if (await skip.count()) await skip.click();
       else await sheet.getByRole("button", { name: "닫기" }).first().click();
       const card = page.locator(".next-ride-anchor");
       await expect(card).toBeVisible({ timeout: 20_000 });
-      const story = card.locator(".next-ride__story");
-      await expect(story).toBeVisible();
-      console.log(`[ride-story] ${vp.name} next-ride=${(await story.textContent())?.trim()}`);
-      await expect(story).toHaveText(/오늘 한 번 더 이어 가 볼까요\?|절반을 넘으셨어요/);
+      await expect(card.locator(".next-ride__question")).toHaveText("이어서 달려볼까요?");
       await card.screenshot({ path: path.join(OUT_DIR, `next-ride-${vp.name}.png`) });
       await page.screenshot({ path: path.join(OUT_DIR, `next-ride-full-${vp.name}.png`) });
 

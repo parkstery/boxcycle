@@ -349,16 +349,15 @@ export const ENTRY_STEPS = [
   },
   {
     step: "next-ride-card",
-    desc: "지도 위 「다음 주행」 카드 — 이어 달리기·새 경로 연결 CTA(RIDE-CONTINUE-1 §3.1)",
+    desc: "지도 위 「다음 주행」 카드 — 「이어서 달려볼까요?」 예/아니요(Chief 12-16). 예 = 이어 달리기 또는 끝점에서 새 경로",
     file: "src/components/ride/NextRideCard.tsx",
     anchors: [
       { name: "카드 aria-label", re: /aria-label="다음 주행"/ },
-      { name: "이어 달리기 CTA", re: /%에서 이어 달리기/ },
-      { name: "새 경로 CTA", re: /여기에서 계속/ },
-      { name: "지도에서 보기 CTA", re: /지도에서 보기/ },
-      { name: "숨기기 버튼", re: /aria-label="다음 주행 숨기기"/ },
+      { name: "질문", re: /이어서 달려볼까요\?/ },
+      { name: "예 — 이어 달리기·새 경로", re: /resumeTarget \? props\.onResume\(resumeTarget\) : props\.onExtend/ },
+      { name: "아니요 — 숨기기", re: /onClick=\{props\.onDismiss\}/ },
     ],
-    selector: `getByLabel('다음 주행') → getByRole('button',{name:/%에서 이어 달리기/}) | getByRole('button',{name:'여기에서 계속'})`,
+    selector: `getByRole('group',{name:'다음 주행'}) → getByRole('button',{name:'예',exact:true}) | getByRole('button',{name:'아니요',exact:true})`,
   },
   {
     step: "ride-result-progress",
