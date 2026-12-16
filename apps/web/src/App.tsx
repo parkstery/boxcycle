@@ -1554,8 +1554,10 @@ export default function App() {
       requestNicknameEntry();
       return;
     }
-    // 주행 입력 준비(센서 확인 또는 명시적 체험 속도 선택)가 끝나기 전에는 시작하지 않는다.
-    if (!rideInputReady) return;
+    /*
+     * 센서 준비는 시작을 막지 않는다(2026-12-16 Chief: 시작 버튼의 비활성 조건은 「클릭 후 3·2·1 끝까지」 하나).
+     * 센서 모드에서 페달 신호가 없으면 속도가 0 이라 페달링 없이 전진하지 않는다.
+     */
     /**
      * 슬롯 로딩 중 Go → offset 0으로 시작하면 재개 A를 처음부터로 오인한다.
      * 재개 후보가 로드된 상태면 준비될 때까지 대기.
@@ -2858,10 +2860,11 @@ export default function App() {
   }, [setRideCameraDistanceM, setRideCameraSpanFloorMode]);
 
   /**
-   * Go 사전조건 = 경로 준비 **+ 주행 입력 준비**.
-   * 준비 미완료 상태로 주행 화면에 들어간 뒤 센서를 설정시키지 않는다(§1.4).
+   * Go 사전조건 = 경로 준비 + 시작 처리 중이 아님(클릭 후 3·2·1 이 끝날 때까지 잠금).
+   * 2026-12-16 Chief: 센서 준비(`rideInputReady`)로 버튼을 끄지 않는다 — 센서 없이 주행·종료 후 센서를
+   * 연결하면 첫 페달 신호 전까지 버튼이 꺼져 「눌리지 않는 버튼」이 됐다. 센서 칸의 주의 표시는 유지한다.
    */
-  const canStartRideWithInput = Boolean(routeGeometry) && !routeLoading && rideInputReady && !trailStartBusy;
+  const canStartRideWithInput = Boolean(routeGeometry) && !routeLoading && !trailStartBusy;
   const rideStartable = stage === "ready-to-start" && canStartRideWithInput && !routeMenuLockedForProd;
   /** 두 주행 버튼(경로 창·우측 하단)이 같은 순간 5회 펄싱하는 번호 — 새 경로마다 한 번(Chief 10-26) */
   const rideStartPulseKey = useRideStartPulseKey(routeSetupToken, rideStartable);

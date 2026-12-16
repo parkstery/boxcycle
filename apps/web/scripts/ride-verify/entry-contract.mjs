@@ -246,14 +246,14 @@ export const ENTRY_STEPS = [
   {
     step: "go-precondition",
     desc:
-      "Go 사전조건 — 센서 연결 **또는** 수동 속도 입력이 준비돼야 눌린다(2026-08-27). " +
-      "이것을 모르면 「버튼이 보이는데 안 눌린다」로 죽는데, 원인이 잘 안 보인다.",
+      "Go 사전조건 — 경로 준비 + 시작 처리 중 아님. 센서 준비로는 막지 않는다(2026-12-16 Chief, 08-27 센서 게이트 폐지). " +
+      "버튼이 꺼지는 것은 클릭 후 3·2·1 이 끝날 때까지뿐이다.",
     file: "src/App.tsx",
     anchors: [
       { name: "준비 판정", re: /const rideInputReady = isRideInputReady\(/ },
-      { name: "Go 가 그것에 걸린다", re: /canStartRideWithInput = [^;]*rideInputReady/ },
+      { name: "Go 는 센서 준비에 걸리지 않는다", re: /const canStartRideWithInput = Boolean\(routeGeometry\) && !routeLoading && !trailStartBusy;/ },
     ],
-    selector: `(사전조건 — e2e 는 '센서 없음'을 골라 충족시킨다)`,
+    selector: `(사전조건 — 경로가 있으면 눌린다)`,
   },
   {
     step: "open-menu",

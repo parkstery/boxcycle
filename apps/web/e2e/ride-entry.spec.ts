@@ -293,6 +293,67 @@ test.describe('실주행 진입 시퀀스', () => {
     await expect(start).toBeEnabled()
   })
 
+  // 2026-12-16 Chief: 센서 없이 주행 → 종료 → 센서 연결 → 경로 재설정 후 Go 가 꺼진 채였다.
+  // 시작 버튼의 비활성 조건은 「클릭 후 3·2·1 끝까지」 하나다 — 센서가 첫 페달 신호 전이어도 열린다.
+  test('센서 없이 주행·종료 뒤 센서 모드(페달 신호 전)에서도 Go 가 열리고 전체 흐름이 돈다', async ({ page }) => {
+    test.setTimeout(150_000)
+    await page.setViewportSize({ width: 800, height: 360 })
+    await enterAsGuest(page)
+    const start = page.getByRole('group', { name: '주행 제어' }).getByRole('button', { name: '주행 시작' })
+    const end = page.getByRole('button', { name: '주행 종료', exact: true })
+    const loadCourse = async () => {
+      const modal = await openBasicCourseModal(page)
+      await modal.locator('button.oc-modal__item').filter({ hasText: '암스테르담 폰델파크' }).click()
+    }
+
+    // 1) 센서 없이(기본 「센서 없음」) 주행 → 종료
+    await loadCourse()
+    await expect(start).toBeEnabled()
+    await start.click()
+    await expect(end).toBeEnabled({ timeout: 25_000 })
+    await page.keyboard.press('Shift')
+    await end.click()
+    const summary = page.getByRole('region', { name: '주행 결과', exact: true })
+    // 아주 짧은 주행은 결과 없이 바로 대기 화면으로 돌아온다 — 결과가 뜨면 닫는다.
+    await expect(summary.or(start)).toBeVisible()
+    if (await summary.isVisible()) {
+      await summary.locator('.ride-summary__close')
+        .or(summary.getByRole('button', { name: '저장 안 함', exact: true })).first().click({ timeout: 12_000 })
+      await expect(summary).toBeHidden()
+    }
+    await expect(end).toBeHidden()
+
+    // 2) 센서 연결 = 입력이 센서 모드로 바뀌고, 아직 페달 신호는 없다
+    await page.evaluate(() => {
+      const w = window as unknown as { __rtwSetRideInputMode?: (m: 'manual' | 'cadence') => void }
+      if (!w.__rtwSetRideInputMode) throw new Error('__rtwSetRideInputMode 없음(DEV 전용)')
+      w.__rtwSetRideInputMode('cadence')
+    })
+
+    // 3) 경로 재설정 → Go 가 열린다 → 클릭하면 3·2·1 동안만 잠긴다
+    await loadCourse()
+    await expect(start).toBeEnabled()
+    await start.click()
+    await expect(start).toBeDisabled()
+    await expect(end).toBeEnabled({ timeout: 30_000 })
+    await expect(page.getByRole('status', { name: '출발 카운트다운' })).toBeHidden()
+
+    // 4) 카메라 선택 → 일시정지 → 재개 → 종료(결과)
+    const camera = page.getByRole('group', { name: 'Quick Camera' }).locator('.camera-view-menu__trigger')
+    await camera.click()
+    await page.getByRole('menu', { name: '카메라 선택' }).locator('[data-camera-slot="3"]').click()
+    await expect(camera.locator('.camera-view-menu__item-num')).toHaveText('3')
+    // 페달 신호가 없으면 앞으로 가지 않는다
+    expect(Number.parseFloat(await page.getByLabel('주행 누적 거리', { exact: true }).innerText())).toBe(0)
+    await page.getByRole('button', { name: '일시정지', exact: true }).click()
+    await page.getByRole('button', { name: '재개', exact: true }).click()
+    await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible()
+    await page.keyboard.press('Shift')
+    await end.click()
+    await expect(end).toBeHidden()
+    await expect(summary.or(start)).toBeVisible()
+  })
+
   for (const [index, title] of BASIC_INTRO_TITLES.entries()) {
     test(`입문 ${index + 1} '${title}' 로드 → 주행 시작 → running`, async ({ page }) => {
       // 스크립트 예외(pageerror)와 "리소스 로드 실패가 아닌" 콘솔 오류만 회귀로 본다.

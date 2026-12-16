@@ -39,7 +39,7 @@ test("B: Google 연결 성공 → 닉네임 확인 effect 를 다시 돈다", ()
 test("C: 주행 시작은 닉네임 확인부터", () => {
   const fnAt = APP.indexOf("function handleStartRide(");
   assert.ok(fnAt >= 0, "handleStartRide 를 찾지 못함");
-  const head = APP.slice(fnAt, APP.indexOf("rideInputReady", fnAt));
+  const head = APP.slice(fnAt, APP.indexOf("const restartEarly", fnAt));
   assert.match(head, /if \(memberNeedsNickname\(user\)\) \{\s*requestNicknameEntry\(\);\s*return;/);
 });
 
