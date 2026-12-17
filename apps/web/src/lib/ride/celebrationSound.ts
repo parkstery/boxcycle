@@ -1,8 +1,8 @@
 /**
  * 성취 연출 소리(Chief 2026-12-17 「인터벌과 새도로 완주 시 화면 연출과 함께 사운드도 동반하도록」).
  *
- * 녹음 파일 없이 Web Audio 로 합성한다. 기존 주행 효과음(rideMomentSound, 기본 꺼짐)과는 따로 울린다 —
- * 서로를 끊지 않고, 효과음 설정과 관계없이 연출과 함께 난다.
+ * 녹음 파일 없이 Web Audio 로 합성한다. 주행 설정 「효과음」(기본 꺼짐)이 켜져 있을 때만 부른다(Chief 12-18) —
+ * 판단은 부르는 쪽(IntervalCompleteCelebration·NewRoadCelebration)이 한다. 기존 주행 효과음과 서로 끊지 않는다.
  *
  * - intervalRepeat: 반복 한 번 완료 — 밝은 두 음 「딩-동」
  * - intervalComplete: 인터벌 완주 — 휙(충격파) + 상승 팡파르 + 화음 + 반짝임(색종이)

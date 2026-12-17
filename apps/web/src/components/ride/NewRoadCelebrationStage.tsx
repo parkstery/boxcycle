@@ -16,6 +16,7 @@ export function NewRoadCelebrationStage(props: {
   geometry: readonly LineStringGeometry[];
   totalMeters: number | null;
   projectorRef: MutableRefObject<MapProjector | null>;
+  soundEnabled: boolean;
   children: (stage: { holding: boolean; beforeTotalMeters: number | null }) => ReactNode;
 }) {
   const gate = useNewRoadCelebrationGate({
@@ -33,6 +34,7 @@ export function NewRoadCelebrationStage(props: {
           newMeters={gate.view.newMeters}
           beforeTotalMeters={gate.view.beforeTotalMeters}
           projectorRef={props.projectorRef}
+          soundEnabled={props.soundEnabled}
           onDone={gate.finish}
         />
       ) : null}

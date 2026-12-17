@@ -19,6 +19,8 @@ type Props = {
   /** 이번 주행 전 내 도로망(m). 모르면 합계·막대 줄을 그리지 않는다. */
   beforeTotalMeters: number | null;
   projectorRef: MutableRefObject<MapProjector | null>;
+  /** 주행 설정 「효과음」(기본 꺼짐)을 따른다(Chief 12-18). 연출 시작 때 값으로 정한다. */
+  soundEnabled: boolean;
   onDone: () => void;
 };
 
@@ -164,11 +166,12 @@ function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, t: numbe
   ctx.globalAlpha = 1;
 }
 
-export function NewRoadCelebration({ geometry, newMeters, beforeTotalMeters, projectorRef, onDone }: Props) {
+export function NewRoadCelebration({ geometry, newMeters, beforeTotalMeters, projectorRef, soundEnabled, onDone }: Props) {
   const fx = NEW_ROAD_FX;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const geometryRef = useRef(geometry);
   const onDoneRef = useRef(onDone);
+  const [withSound] = useState(soundEnabled);
   useLayoutEffect(() => {
     geometryRef.current = geometry;
     onDoneRef.current = onDone;
@@ -178,7 +181,7 @@ export function NewRoadCelebration({ geometry, newMeters, beforeTotalMeters, pro
   const [spot, setSpot] = useState<HeroSpot>("center");
 
   useEffect(() => {
-    const stopSound = playCelebrationSound("newRoad");
+    const stopSound = withSound ? playCelebrationSound("newRoad") : () => {};
     const vibrate = window.setTimeout(() => {
       try { navigator.vibrate?.(45); } catch { /* 지원 안 함 */ }
     }, fx.stamp);
@@ -229,7 +232,7 @@ export function NewRoadCelebration({ geometry, newMeters, beforeTotalMeters, pro
       window.clearTimeout(vibrate);
       stopSound();
     };
-  }, [fx, projectorRef, reduced]);
+  }, [fx, projectorRef, reduced, withSound]);
 
   const newKm = newMeters / 1000;
   const shownKm = (newKm * count).toFixed(2);

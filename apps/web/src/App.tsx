@@ -3268,7 +3268,7 @@ export default function App() {
       <OvertakeThumbsUp key={`${trailId}:${user?.uid ?? ""}:${rideStatus}`} trailId={trailId} userId={user?.uid ?? null} displayName={resolvedLiveRiderNametag} active={rideStatus === "running"} />
       <RideStartCountdown value={rideStartCountdown} />
       {/* 인터벌 완주 연출(Chief 12-17) — 간편 인터벌은 완주와 함께 주행이 끝나도 보이도록 최상위 */}
-      <IntervalCompleteCelebration view={rideInterval ?? null} />
+      <IntervalCompleteCelebration view={rideInterval ?? null} soundEnabled={rideMomentSoundEnabled} />
       {user && (openChat?.uid === user.uid || (!openChat && linkedChat)) && (
         <OpenChatWindow key={`${user.uid}:${openChat?.joined?.sessionId ?? openChat?.trailId ?? openChat?.privateTarget ?? linkedChat?.id ?? "open"}:${chatRestriction ? "locked" : "ready"}`}
           user={user} trailId={openChat?.trailId} initial={chatRestriction ? undefined : openChat?.joined} privateTarget={openChat?.privateTarget}
@@ -3873,6 +3873,7 @@ export default function App() {
         geometry={recentNewRoadGeometry}
         totalMeters={conquestSummary?.totalMeters ?? (conquestSummaryReady ? 0 : null)}
         projectorRef={mapProjectorRef}
+        soundEnabled={rideMomentSoundEnabled}
       >
       {(newRoadFx) => <RideSummarySheet
         riderName={user ? selfRiderDisplayName(user) : undefined}

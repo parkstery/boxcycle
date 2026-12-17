@@ -43,15 +43,24 @@ function burstOrigin(): { x: number; y: number } {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
-export function IntervalCompleteCelebration({ view }: { view: RideIntervalView | null }) {
+/**
+ * soundEnabled: 주행 설정 「효과음」(기본 꺼짐)을 따른다(Chief 12-18). 반복 완료 「딩-동」도 여기서 낸다 —
+ * 반복 칩(RideIntervalHud)은 화면만 맡는다.
+ */
+export function IntervalCompleteCelebration({ view, soundEnabled }: { view: RideIntervalView | null; soundEnabled: boolean }) {
   const prevRef = useRef<RideIntervalView | null>(null);
+  const soundRef = useRef(soundEnabled);
+  useEffect(() => {
+    soundRef.current = soundEnabled;
+  }, [soundEnabled]);
   const [burst, setBurst] = useState<Burst | null>(null);
 
   useEffect(() => {
     const found = detectIntervalCelebration(prevRef.current, view);
     prevRef.current = view;
+    if (found?.kind === "repeat" && soundRef.current) playCelebrationSound("intervalRepeat");
     if (found?.kind !== "complete") return;
-    playCelebrationSound("intervalComplete");
+    if (soundRef.current) playCelebrationSound("intervalComplete");
     const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setBurst((b) => ({ key: (b?.key ?? 0) + 1, facts: found.facts, reduced, ...burstOrigin() }));
   }, [view]);

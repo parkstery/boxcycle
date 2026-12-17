@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { formatRideIntervalClock, type RideIntervalPhase, type RideIntervalView } from "../../lib/ride/rideInterval";
 import { detectIntervalCelebration } from "../../lib/ride/intervalCelebration";
-import { playCelebrationSound } from "../../lib/ride/celebrationSound";
 import { RouteOverviewFoldToggle } from "../route-dock/RouteOverviewFoldToggle";
 import "./RideIntervalHud.css";
 
@@ -72,7 +71,6 @@ function useRepeatCheer(view: RideIntervalView): { key: number; label: string } 
     const found = detectIntervalCelebration(prevRef.current, view);
     prevRef.current = view;
     if (found?.kind !== "repeat") return;
-    playCelebrationSound("intervalRepeat");
     setCheer((c) => ({ key: (c?.key ?? 0) + 1, label: found.label }));
   }, [view]);
   useEffect(() => {

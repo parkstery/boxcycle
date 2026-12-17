@@ -4,7 +4,7 @@ import { chooseColosseumIfNeeded, guestStart, loadIntroCourse, prepareManualRide
 /**
  * Chief 2026-12-17 승인 시안 A v2 — 새 도로 연출을 실제 앱에서 확인한다(짧은 코스).
  *  게스트 첫 주행 → 달린 길이 모두 새 도로 → 종료하면
- *  · 지도 위 연출: 「+0.xx km」·「내 도로」 도장·내 도로망 합계/다음 이정표, 소리 동반
+ *  · 지도 위 연출: 「+0.xx km」·「내 도로」 도장·내 도로망 합계/다음 이정표, 효과음을 켜면 소리 동반
  *  · 연출 동안 결과 카드는 열려 있으나 투명, 연출이 끝나면 드러남
  *  · 결과 카드: 큰 +km·「내 도로」·시간·평균, 문장 줄 없음
  *  · 화면을 누르면 건너뛴다(두 번째 주행)
@@ -26,6 +26,18 @@ test('새 도로 연출 → 숫자 결과 카드', async ({ page }, testInfo) =>
   await chooseColosseumIfNeeded(page, true)
   await prepareManualRideInput(page)
   await loadIntroCourse(page, { pick: 'shortest' })
+  // 연출 소리는 주행 설정 「효과음」(기본 꺼짐)을 따른다(Chief 12-18) — 켜고 달린다.
+  await page.getByRole('button', { name: '메뉴 열기', exact: true }).click()
+  await page.locator('#menu-panel').getByRole('button', { name: '주행 설정', exact: true }).click()
+  const settings = page.getByRole('dialog', { name: '주행 설정', exact: true })
+  await expect(settings).toBeVisible()
+  const soundSwitch = settings.getByRole('switch', { name: '효과음', exact: true })
+  await expect(soundSwitch).not.toBeChecked()
+  await soundSwitch.check()
+  await settings.getByRole('button', { name: '주행 설정 닫기', exact: true }).click()
+  await expect(settings).toBeHidden()
+  const menuClose = page.getByRole('button', { name: '메뉴 닫기', exact: true })
+  if (await menuClose.isVisible().catch(() => false)) await menuClose.click()
 
   const start = page.getByRole('group', { name: '주행 제어' }).getByRole('button', { name: '주행 시작' })
   await expect(start).toBeEnabled({ timeout: 30_000 })

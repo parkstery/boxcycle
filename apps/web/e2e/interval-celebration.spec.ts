@@ -10,6 +10,16 @@ import { chooseColosseumIfNeeded, guestStart, loadIntroCourse, prepareManualRide
  */
 test('인터벌 반복 완료 칩과 완주 연출', async ({ page }) => {
   test.setTimeout(240_000)
+  // 효과음 기본 꺼짐 — 연출은 나오되 소리(발진기)는 하나도 울리지 않아야 한다(Chief 12-18).
+  await page.addInitScript(() => {
+    const w = window as unknown as { __tones: number }
+    w.__tones = 0
+    const start = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function (...args: Parameters<typeof start>) {
+      w.__tones += 1
+      return start.apply(this, args)
+    }
+  })
   await page.setViewportSize({ width: 800, height: 360 })
   await page.goto('/')
   await guestStart(page)
@@ -77,4 +87,5 @@ test('인터벌 반복 완료 칩과 완주 연출', async ({ page }) => {
   await expect(page.getByRole('region', { name: '주행 결과', exact: true })).toHaveCount(0)
   await page.waitForTimeout(2_000)
   await expect(fx).toHaveCount(0)
+  expect(await page.evaluate(() => (window as unknown as { __tones: number }).__tones), '효과음 꺼짐 — 소리 없음').toBe(0)
 })
