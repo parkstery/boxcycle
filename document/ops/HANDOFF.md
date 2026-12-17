@@ -12,9 +12,8 @@
 앱 1차 진단(Codex, 12-12) · [결과/다음](20261212-app-health/03-review.md). 주행·적립 확인, 백업·연령/표지·시험 공백.
 파일: 진단 묶음·인계·색인. 다음: 복구 정책→연령/표지→회귀시험·실폰. 코드/배포 변경 없음.
 
-12-17 Claude 성취 연출(고정109·110, 커밋만·미푸시·미배포): 인터벌 반복 칩·완주(373f4c0c) + 새 도로 연출(지도 어둡게·분홍 빛·+km·도장·합계 막대, 약 6초, 탭 건너뛰기) + 숫자 결과 카드 + 두 연출 소리(celebrationSound). 연출 상태는 NewRoadCelebrationStage(App 재렌더 방지 — activity 레이어 재계산으로 ride-entry 지도 쉼 시험 실패했던 원인).
-12-17 검증: test:quick 1886·실앱 new-road-celebration·interval-celebration·next-ride·ride-summary-hud·batch3 24 PASS. ride-entry 본 흐름 PASS, 나머지 6건은 연출 끈 기준에서도 실패(기존·흔들림). ride-summary-compact 는 9분 넘어 미완(미확인).
-12-17 Claude 배포 완료(918f75d6): 다음 주행 카드 마커 오른쪽·목표 거리 20px·안내 원 A안·페이서·시작 버튼·생년월일. Functions 는 riderSocial·rideChat만. 옛 선택자 E2E(RC3·RC13·phase-c·카드 자리)·ride-entry 5건 기존 실패.
+12-18 Claude 배포 완료(88ffe121, Hosting, 운영 번들 index-DVx94PIW.js 확인): 인터벌 반복 칩·완주 연출(고정109) + 새 도로 연출·숫자 결과 카드(고정110) + 두 연출 소리. 연출 상태는 NewRoadCelebrationStage(App 재렌더 시 activity 레이어 재계산 방지). 검증: quick1886·실앱 24 PASS·ride-entry 본 흐름 PASS(나머지 6건 기존 실패), ride-summary-compact 미완(9분 초과).
+12-18 푸시 게이트: 10-17 임시 부산물 8개+짝 3개 만료 30일 초과 → 코드 미사용 확인 후 삭제. 이전 배포 918f75d6(12-17, 다음 주행 카드 마커 오른쪽 등).
 
 페이서 트레이너·라이벌·도전 **취소(12-11 Chief, 단조로움)** — 코드 되돌림 완료, 원래 2명 모드. [README](20261211-pacer-rival-challenge/README.md) · 라이더 윤곽선 **기본 켜짐**(12-11 Chief, 키 `rtw.riderToon.v2`) a58fa0c7 푸시·Hosting 배포.
 
