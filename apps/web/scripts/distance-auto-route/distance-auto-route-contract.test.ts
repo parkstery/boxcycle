@@ -57,6 +57,11 @@ const BRIDGE_SOURCE = readFileSync(
   new URL("../../src/lib/map/distanceAutoRouteMapBridge.ts", import.meta.url),
   "utf8",
 );
+/** 안내 원 레이어는 MapView 에서 distanceTargetCircleLayers.ts 로 옮겼다(2026-12-17) */
+const CIRCLE_LAYERS_SOURCE = readFileSync(
+  new URL("../../src/components/map/distanceTargetCircleLayers.ts", import.meta.url),
+  "utf8",
+);
 const MAP_VIEW_SOURCE = readFileSync(
   new URL("../../src/components/map/MapView.tsx", import.meta.url),
   "utf8",
@@ -288,8 +293,9 @@ describe("distanceAutoRoute", () => {
     assert.doesNotMatch(MAP_VIEW_SOURCE, /distance-target-click-zone-outer-line/);
     assert.doesNotMatch(MAP_VIEW_SOURCE, /distance-target-click-zone-fill/);
     // 참고 원 단일 레이어
-    assert.match(MAP_VIEW_SOURCE, /distance-target-circle-line/);
-    assert.match(MAP_VIEW_SOURCE, /distance-target-circle-arrows-line/);
+    assert.match(CIRCLE_LAYERS_SOURCE, /distance-target-circle-line/);
+    assert.match(CIRCLE_LAYERS_SOURCE, /distance-target-circle-arrows-line/);
+    assert.match(MAP_VIEW_SOURCE, /applyDistanceTargetCircleLayers\(map, distanceTargetCircle, arrowData\)/);
     assert.match(MAP_VIEW_SOURCE, /buildCircleRadialArrowsFromLineString/);
     assert.match(
       MAP_VIEW_SOURCE,
@@ -297,8 +303,8 @@ describe("distanceAutoRoute", () => {
     );
     // Route 선 스타일 유지 — 참고 원은 파란 가는 실선(12-17 Chief A안)
     assert.match(MAP_VIEW_SOURCE, /setPaintProperty\("route", "line-color", ROUTE_LINE_COLOR\)/);
-    assert.match(MAP_VIEW_SOURCE, /const DISTANCE_TARGET_CIRCLE_COLOR = "#2457d6";/);
-    assert.match(MAP_VIEW_SOURCE, /"line-color": DISTANCE_TARGET_CIRCLE_COLOR/);
+    assert.match(CIRCLE_LAYERS_SOURCE, /const DISTANCE_TARGET_CIRCLE_COLOR = "#2457d6";/);
+    assert.match(CIRCLE_LAYERS_SOURCE, /"line-color": DISTANCE_TARGET_CIRCLE_COLOR/);
     assert.doesNotMatch(MAP_VIEW_SOURCE, /#E8A33D/);
   });
 
