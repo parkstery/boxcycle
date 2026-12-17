@@ -58,6 +58,7 @@ import { buildGlanceLiveRows } from "./components/leaderboard/leaderboardGlanceS
 import { computeRideRankChangeLine } from "./components/leaderboard/leaderboardLiveRank";
 import { useLeaderboardGlance } from "./hooks/useLeaderboardGlance";
 import { NextRideCard } from "./components/ride";
+import { IntervalCompleteCelebration } from "./components/ride/IntervalCompleteCelebration";
 import { resolveNextRideView } from "./lib/ride/nextRideTarget";
 import type { NextRideTarget } from "./lib/ride/nextRideTarget";
 import { useRideResumeSlot } from "./hooks/useRideResumeSlot";
@@ -3261,6 +3262,8 @@ export default function App() {
       <RotateOverlay />
       <OvertakeThumbsUp key={`${trailId}:${user?.uid ?? ""}:${rideStatus}`} trailId={trailId} userId={user?.uid ?? null} displayName={resolvedLiveRiderNametag} active={rideStatus === "running"} />
       <RideStartCountdown value={rideStartCountdown} />
+      {/* 인터벌 완주 연출(Chief 12-17) — 간편 인터벌은 완주와 함께 주행이 끝나도 보이도록 최상위 */}
+      <IntervalCompleteCelebration view={rideInterval ?? null} />
       {user && (openChat?.uid === user.uid || (!openChat && linkedChat)) && (
         <OpenChatWindow key={`${user.uid}:${openChat?.joined?.sessionId ?? openChat?.trailId ?? openChat?.privateTarget ?? linkedChat?.id ?? "open"}:${chatRestriction ? "locked" : "ready"}`}
           user={user} trailId={openChat?.trailId} initial={chatRestriction ? undefined : openChat?.joined} privateTarget={openChat?.privateTarget}

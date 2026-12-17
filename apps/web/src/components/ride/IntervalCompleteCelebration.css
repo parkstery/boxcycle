@@ -1,0 +1,80 @@
+/* 인터벌 완주 연출 — Chief 2026-12-17 승인 시안 B. 화면 전체 위층, 누름은 통과시킨다. */
+.interval-complete-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.interval-complete-fx__shock {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 4px solid #2457d6;
+  box-shadow: 0 0 18px rgba(36, 87, 214, 0.55);
+  transform: translate(-50%, -50%);
+  animation: interval-complete-shock 1.2s ease-out 0.15s both;
+}
+@keyframes interval-complete-shock {
+  from { transform: translate(-50%, -50%) scale(0.2); opacity: 0.95; }
+  to { transform: translate(-50%, -50%) scale(12); opacity: 0; }
+}
+
+.interval-complete-fx__piece {
+  position: absolute;
+  bottom: 10px;
+  border-radius: 2px;
+  animation: interval-complete-fount 2.4s cubic-bezier(.15, .6, .4, 1) both;
+}
+.interval-complete-fx__piece[data-side="left"] { left: 20px; }
+.interval-complete-fx__piece[data-side="right"] { right: 20px; }
+@keyframes interval-complete-fount {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  55% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
+  100% { transform: translate(calc(var(--dx) * 1.3), calc(var(--dy) + 210px)) rotate(calc(var(--rot) * 2)); opacity: 0; }
+}
+
+.interval-complete-fx__banner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  animation: interval-complete-banner 4.4s cubic-bezier(.2, .9, .25, 1.2) 0.25s both;
+}
+@keyframes interval-complete-banner {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+  10% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+  16% { transform: translate(-50%, -50%) scale(1); }
+  72% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) translateY(-130px) scale(0.3); opacity: 0; }
+}
+.interval-complete-fx__title {
+  font-size: clamp(44px, 9vw, 66px);
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  -webkit-text-stroke: 9px #2457d6;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35));
+}
+.interval-complete-fx__facts {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+  -webkit-text-stroke: 4px #000;
+  paint-order: stroke fill;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interval-complete-fx__banner { animation: none; }
+  .interval-complete-fx__shock,
+  .interval-complete-fx__piece { display: none; }
+}

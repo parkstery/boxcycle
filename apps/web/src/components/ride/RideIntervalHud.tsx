@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { formatRideIntervalClock, type RideIntervalPhase, type RideIntervalView } from "../../lib/ride/rideInterval";
+import { detectIntervalCelebration } from "../../lib/ride/intervalCelebration";
 import { RouteOverviewFoldToggle } from "../route-dock/RouteOverviewFoldToggle";
 import "./RideIntervalHud.css";
 
@@ -55,7 +57,32 @@ function segmentPath(index: number, total: number): string {
  * 계기판 아래 왼쪽. 표시 전용: 빈 영역의 지도 제스처를 막지 않는다(누름은 접기 버튼·알약만 받는다).
  * Chief 11-01 D안: 바깥 도넛=반복 칸(진행 칸은 사이클 시간만큼 차오름), 안쪽 링=현재 단계 남은 시간, 아래 막대=전체 진도.
  */
+/** 반복 한 번(운동+회복)을 마친 순간의 작은 축하 — 도넛 번쩍·「N/M회 완료」 칩·불꽃(Chief 12-17 승인 시안 B). */
+const REPEAT_CHEER_MS = 1_700;
+const CHEER_SPARKS = Array.from({ length: 8 }, (_, i) => {
+  const a = (i / 8) * Math.PI * 2;
+  return { dx: Math.round(Math.cos(a) * 46), dy: Math.round(Math.sin(a) * 46) };
+});
+
+function useRepeatCheer(view: RideIntervalView): { key: number; label: string } | null {
+  const prevRef = useRef<RideIntervalView | null>(null);
+  const [cheer, setCheer] = useState<{ key: number; label: string } | null>(null);
+  useEffect(() => {
+    const found = detectIntervalCelebration(prevRef.current, view);
+    prevRef.current = view;
+    if (found?.kind !== "repeat") return;
+    setCheer((c) => ({ key: (c?.key ?? 0) + 1, label: found.label }));
+  }, [view]);
+  useEffect(() => {
+    if (!cheer) return;
+    const t = setTimeout(() => setCheer(null), REPEAT_CHEER_MS);
+    return () => clearTimeout(t);
+  }, [cheer]);
+  return cheer;
+}
+
 export function RideIntervalHud({ view, paused, folded = false, onToggleFold }: Props) {
+  const cheer = useRepeatCheer(view);
   const complete = view.phase === "complete";
   const label = paused && !complete ? "일시정지" : view.label;
   const time = view.remainingSec > 59 ? formatRideIntervalClock(view.remainingSec) : String(view.remainingSec);
@@ -86,7 +113,8 @@ export function RideIntervalHud({ view, paused, folded = false, onToggleFold }: 
     );
   }
   return (
-    <section className="ride-interval-hud" data-phase={view.phase} data-paused={paused} data-hurry={hurry} role="group" aria-label="인터벌 안내">
+    <section className="ride-interval-hud" data-phase={view.phase} data-paused={paused} data-hurry={hurry} data-cheer={cheer ? "repeat" : undefined}
+      role="group" aria-label="인터벌 안내">
       {onToggleFold ? (
         // Chief 11-03 C1: 경로 카드·미니맵과 같은 28px 공통 접기 버튼, 창 왼쪽 위(원형 메뉴 버튼과의 겹침 허용).
         <RouteOverviewFoldToggle kind="route" expanded ariaLabel="인터벌 패널 접기" className="ride-interval-hud__fold" onClick={onToggleFold} />
@@ -125,6 +153,19 @@ export function RideIntervalHud({ view, paused, folded = false, onToggleFold }: 
             role="timer" aria-label={`남은 시간 ${view.remainingSec}초`}>{time}</text>
         </svg>
       )}
+      {cheer ? (
+        <span key={cheer.key} className="ride-interval-hud__cheer-fx" aria-hidden="true">
+          <span className="ride-interval-hud__cheer-chip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><path d="M4 12.5l5 5L20 6.5" /></svg>
+            {cheer.label}
+          </span>
+          <span className="ride-interval-hud__cheer-burst">
+            {CHEER_SPARKS.map((p, i) => (
+              <i key={i} style={{ "--dx": `${p.dx}px`, "--dy": `${p.dy}px` } as CSSProperties} />
+            ))}
+          </span>
+        </span>
+      ) : null}
       <div className="ride-interval-hud__bar" aria-hidden="true">
         <div className="ride-interval-hud__bar-layer">{barSegments}</div>
         <div className="ride-interval-hud__bar-layer ride-interval-hud__bar-done" style={{ clipPath: `inset(0 ${100 - totalPct}% 0 0)` }}>{barSegments}</div>
