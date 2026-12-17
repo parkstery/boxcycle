@@ -629,7 +629,7 @@ function Preview() {
         rank: initial!=='glance-summary' ? {open:rankOpen,onToggle:()=>setRankOpen(open=>!open)} : null,
       }}
       rideMoments={active?{status:stage==='paused'?'paused':'running',elapsedMs:intervalElapsedMs,routeMeters:2020,traveledMeters:420,waypointMeters:[700,1400],newRoadKm:0.42,ended:null,intervalRunKey:interval.runKey,soundEnabled:rideMomentSoundEnabled}:null} />
-    <RideSummarySheet riderName={long?'Ridingman_123456':'Ridingman12'} open={summaryShown} result={result} arrivalCompleted={false} elapsedLabel="07:00" avgKmh="18" caloriesEstimate={null}
+    <RideSummarySheet riderName={long?'Ridingman_123456':'Ridingman12'} open={summaryShown} result={result} arrivalCompleted={false} elapsedLabel="07:00" avgKmh="18" caloriesEstimate={null} networkBeforeMeters={342_140}
       story={initial==='glance-summary'?{headline:'첫 라이딩을 마치셨어요. 시작이 가장 어려운 법이에요.',detail:undefined}:{headline:'오늘도 나만의 길을 이었습니다.',detail:'남산공원길에서 1.2km를 달렸습니다.'}}
       adhocSaveAvailable={initial!=='glance-summary' && summaryVariant !== 'closed'}
       onGuestLinkGoogle={initial==='glance-summary' || summaryVariant === 'guest-full' ? noop : undefined}

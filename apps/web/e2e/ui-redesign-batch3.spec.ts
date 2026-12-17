@@ -61,12 +61,14 @@ for (const size of sizes) {
     const titleSize = parsePx(await title.evaluate((el) => getComputedStyle(el).fontSize));
     expect(titleSize).toBeGreaterThanOrEqual(11);
 
-    await expect(sheet.getByText('시간', { exact: true })).toHaveCount(0);
-    await expect(sheet.getByText('평균', { exact: true })).toHaveCount(0);
+    // 12-17 Chief 승인 시안 A v2 — 카드 오른쪽에 시간·평균(·이번 주 순위) 숫자 칸.
+    await expect(sheet.locator('.ride-summary__stats').getByText('시간', { exact: true })).toHaveCount(1);
+    await expect(sheet.locator('.ride-summary__stats').getByText('평균', { exact: true })).toHaveCount(1);
     await expect(sheet.locator('.ride-summary__rider')).toHaveText('Ridingman12');
     const points = sheet.locator('.ride-summary__point');
     await expect(points).toHaveCount(2);
-    expect((await points.nth(1).boundingBox())!.y).toBeGreaterThan((await points.nth(0).boundingBox())!.y);
+    // S→E 한 줄(12-17 시안 A v2)
+    expect(Math.abs((await points.nth(1).boundingBox())!.y - (await points.nth(0).boundingBox())!.y)).toBeLessThanOrEqual(2);
     await expect(page.getByRole('group', {name:'주행 지표',exact:true})).toBeVisible();
     await expect(sheet.getByRole('button', { name: '내 경로로 저장' })).toBeVisible();
     await expect(sheet.getByRole('button', { name: '저장 안 함' })).toBeVisible();

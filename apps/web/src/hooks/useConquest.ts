@@ -26,6 +26,8 @@ export function useConquest(
   configured: boolean,
 ): {
   summary: ConquestSummary | null;
+  /** 이 uid 의 요약 응답을 받았는가 — 받았는데 summary 가 null 이면 내 도로망 0(새 Guest). */
+  summaryReady: boolean;
   cellIds: string[] | null;
   traces: ConquestTrace[] | null;
   recentNewRoad: RecentNewRoad | null;
@@ -115,6 +117,7 @@ export function useConquest(
 
   return {
     summary,
+    summaryReady,
     cellIds: cellsState?.uid === uid ? cellsState.ids : null,
     traces: tracesState?.uid === uid ? tracesState.traces : null,
     recentNewRoad,

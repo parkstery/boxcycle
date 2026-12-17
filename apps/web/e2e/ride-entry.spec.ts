@@ -151,6 +151,8 @@ test.describe('실주행 진입 시퀀스', () => {
     await page.waitForTimeout(1100)
     expect((await hud.innerText()).match(/시간\s*([\d:]+)/)?.[1]).toBe(endedTime)
     await page.screenshot({ path: testInfo.outputPath('ended-result-without-randomuuid.png') })
+    // 새 도로 연출(12-17)이 끝난 뒤 결과 카드가 드러난다 — 지도 쉼은 그 뒤에 잰다.
+    await expect(page.locator('.new-road-fx')).toHaveCount(0, { timeout: 10_000 })
     await page.waitForTimeout(2500)
     const idleRender = await page.evaluate(async () => {
       const map = (window as Window & { __RTW_MAP__?: {

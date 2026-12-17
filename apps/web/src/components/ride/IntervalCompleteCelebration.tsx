@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { RideIntervalView } from "../../lib/ride/rideInterval";
 import { detectIntervalCelebration } from "../../lib/ride/intervalCelebration";
+import { playCelebrationSound } from "../../lib/ride/celebrationSound";
 import "./IntervalCompleteCelebration.css";
 
 /**
@@ -50,6 +51,7 @@ export function IntervalCompleteCelebration({ view }: { view: RideIntervalView |
     const found = detectIntervalCelebration(prevRef.current, view);
     prevRef.current = view;
     if (found?.kind !== "complete") return;
+    playCelebrationSound("intervalComplete");
     const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setBurst((b) => ({ key: (b?.key ?? 0) + 1, facts: found.facts, reduced, ...burstOrigin() }));
   }, [view]);

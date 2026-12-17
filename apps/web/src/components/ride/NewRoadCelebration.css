@@ -1,0 +1,64 @@
+/* 새 도로 연출(Chief 2026-12-17 승인 시안 A v2). 시각 순서는 lib/ride/newRoadCelebration.ts NEW_ROAD_FX 와 맞춘다. */
+.new-road-fx { position: fixed; inset: 0; z-index: 70; pointer-events: auto; animation: new-road-fx-shake 0.42s 2.9s linear both; }
+.new-road-fx::before { content: ""; position: absolute; inset: 0; background: rgba(10, 12, 34, .72); animation: new-road-fx-dim 5.8s linear both; pointer-events: none; }
+.new-road-fx__canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.new-road-fx__flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; animation: new-road-fx-flash 0.5s 2.2s ease-out both; }
+.new-road-fx__skip { position: absolute; inset: 0; border: 0; padding: 0; margin: 0; background: transparent; cursor: pointer; }
+.new-road-fx__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.new-road-fx__hero {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -58%);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  pointer-events: none; color: #fff;
+  animation: new-road-fx-hero-out 0.6s 5.2s ease-in both;
+}
+.new-road-fx__num-row { position: relative; display: flex; align-items: baseline; gap: 6px; animation: new-road-fx-pop 0.5s 2.3s cubic-bezier(.2, 1.6, .4, 1) both; }
+.new-road-fx__num, .new-road-fx__unit {
+  font-family: var(--rtw-font-num, "Saira Condensed", sans-serif); font-weight: 800; line-height: .9;
+  paint-order: stroke fill; -webkit-text-stroke: 10px #FF3DCE;
+  text-shadow: 0 0 28px rgba(255, 61, 206, .85), 0 6px 0 rgba(10, 12, 34, .5);
+  font-variant-numeric: tabular-nums;
+}
+.new-road-fx__num { font-size: clamp(64px, 17vh, 118px); }
+.new-road-fx__unit { font-size: clamp(30px, 8vh, 52px); }
+.new-road-fx__stamp {
+  position: absolute; right: -18px; top: -30px; transform: rotate(-8deg);
+  padding: 4px 14px 6px; border: 4px solid #fff; border-radius: 10px;
+  background: #FF3DCE; color: #fff; font-family: "Gothic A1", system-ui, sans-serif; font-weight: 900;
+  font-size: clamp(20px, 5.4vh, 32px); letter-spacing: -.02em; white-space: nowrap;
+  box-shadow: 0 0 0 4px rgba(255, 61, 206, .35), 0 10px 26px rgba(10, 12, 34, .55);
+  animation: new-road-fx-stamp 0.34s 2.9s cubic-bezier(.3, 1.4, .5, 1) both;
+}
+.new-road-fx__total { display: flex; flex-direction: column; align-items: center; gap: 6px; animation: new-road-fx-rise 0.5s 3.4s ease-out both; }
+.new-road-fx__total-line {
+  font-family: "Gothic A1", system-ui, sans-serif; font-weight: 800; font-size: clamp(16px, 4.4vh, 22px);
+  paint-order: stroke fill; -webkit-text-stroke: 5px #0a0c22;
+}
+.new-road-fx__total-line b { font-family: var(--rtw-font-num, "Saira Condensed", sans-serif); font-size: 1.35em; color: #fff; }
+.new-road-fx__bar { position: relative; width: min(320px, 60vw); height: 10px; border-radius: 6px; background: rgba(255, 255, 255, .22); overflow: hidden; box-shadow: 0 0 0 2px rgba(10, 12, 34, .5); }
+.new-road-fx__bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: linear-gradient(90deg, #8B5CF6, #FF3DCE); box-shadow: 0 0 12px #FF3DCE; transform-origin: left; animation: new-road-fx-bar 0.9s 3.6s ease-out both; }
+.new-road-fx__next { font-family: "Gothic A1", system-ui, sans-serif; font-weight: 700; font-size: 13px; color: #e2e8f0; paint-order: stroke fill; -webkit-text-stroke: 4px #0a0c22; }
+
+.new-road-fx[data-spot="right"] .new-road-fx__hero { left: 75%; }
+.new-road-fx[data-spot="left"] .new-road-fx__hero { left: 25%; }
+.new-road-fx[data-spot="top"] .new-road-fx__hero { top: 34%; }
+.new-road-fx[data-spot="bottom"] .new-road-fx__hero { top: 76%; }
+.new-road-fx[data-spot="left"] .new-road-fx__bar,
+.new-road-fx[data-spot="right"] .new-road-fx__bar { width: min(280px, 40vw); }
+
+@keyframes new-road-fx-dim { 0% { opacity: 0; } 6.4% { opacity: 1; } 89.7% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes new-road-fx-flash { 0% { opacity: 0; } 20% { opacity: .55; } 100% { opacity: 0; } }
+@keyframes new-road-fx-pop { 0% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes new-road-fx-stamp { 0% { opacity: 0; transform: rotate(-8deg) scale(2.6); } 100% { opacity: 1; transform: rotate(-8deg) scale(1); } }
+@keyframes new-road-fx-rise { 0% { opacity: 0; transform: translateY(14px); } 100% { opacity: 1; transform: none; } }
+@keyframes new-road-fx-bar { 0% { transform: scaleX(var(--from, 0)); } 100% { transform: scaleX(1); } }
+@keyframes new-road-fx-hero-out { 0% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -58%) scale(.6); } }
+@keyframes new-road-fx-shake {
+  0%, 100% { transform: none; }
+  15% { transform: translate(-7px, 4px); } 30% { transform: translate(6px, -5px); } 45% { transform: translate(-5px, -3px); }
+  60% { transform: translate(4px, 4px); } 80% { transform: translate(-2px, 1px); }
+}
+
+.new-road-fx[data-reduced="true"],
+.new-road-fx[data-reduced="true"]::before,
+.new-road-fx[data-reduced="true"] * { animation: none !important; }

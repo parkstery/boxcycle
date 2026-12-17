@@ -13,7 +13,13 @@ for (const size of [{width:800,height:360},{width:736,height:300},{width:699,hei
     await expect(hud).toContainText('18.0');
     await expect(hud).toContainText('+4.86');
     await expect(hud.locator('[aria-label="주행 누적 거리"]')).toContainText('5.00');
-    await expect(sheet.locator('.ride-summary__story-headline')).toHaveText('완주했어요. 내 도로망이 4.86 km 더 늘어났어요.');
+    // 12-17 Chief 승인 시안 A v2 — 문장 대신 숫자 카드(+km·「내 도로」·내 도로망 합계·시간·평균).
+    await expect(sheet.locator('.ride-summary__hero-num')).toHaveText('+4.86');
+    await expect(sheet.locator('.ride-summary__hero-pill')).toHaveText('내 도로');
+    await expect(sheet.locator('.ride-summary__ended')).toHaveText('완주');
+    await expect(sheet.locator('.ride-summary__network')).toHaveText('내 도로망 347.00 km');
+    await expect(sheet.locator('.ride-summary__stats')).toContainText('7:00');
+    await expect(sheet.locator('.ride-summary__stats')).toContainText('18.0');
     await expect(sheet.locator('.ride-summary__rider')).toHaveText('Ridingman12');
     await expect(sheet.locator('.ride-summary__point')).toHaveCount(2);
     await expect(page.getByRole('button',{name:/^케이던스 센서:/})).toHaveCount(1);
@@ -47,11 +53,14 @@ for (const size of [{width:800,height:360},{width:736,height:300},{width:699,hei
 
 test('미완주·확인 중·새 도로 없음은 완주나 증가를 꾸며내지 않는다', async ({page}) => {
   await page.goto(`${preview}?state=summary`);
-  await expect(page.locator('.ride-summary__story-headline')).toHaveText('주행을 마쳤어요. 내 도로망이 4.86 km 더 늘어났어요.');
+  await expect(page.locator('.ride-summary__ended')).toHaveText('종료');
+  await expect(page.locator('.ride-summary__hero')).toHaveAttribute('aria-label', '주행을 마쳤어요. 새 도로 4.86 km');
   await page.goto(`${preview}?state=summary&completed&variant=zero`);
   await expect(page.locator('.ride-summary__story-headline')).toHaveText('완주했어요.');
+  await expect(page.locator('.ride-summary__hero-num')).toHaveCount(0);
+  // 확인 중에는 주행 중 계기판이 보여 준 수치를 잇고, 확인 중임을 함께 적는다.
   await page.goto(`${preview}?state=summary&completed&variant=pending`);
-  await expect(page.locator('.ride-summary__story-headline')).toHaveText('완주했어요.');
+  await expect(page.locator('.ride-summary__hero-num')).toHaveText('+4.86');
   await expect(page.locator('.ride-summary__conquest-status')).toHaveText('새 도로 확인 중…');
 });
 

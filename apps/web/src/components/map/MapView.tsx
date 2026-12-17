@@ -2,9 +2,10 @@ import { publishOvertakeDisplayFrame } from "../../lib/riderPrototype/overtakeTh
 import { syncRideStartLine, waitForRideStartRender, frameRideStart } from "../../lib/map/rideStartLine";
 import { getRiderPreservedDebugState } from "../../lib/map/riderPreservedLayer";
 /* eslint-disable react-hooks/refs */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMarkerAside } from "./useMarkerAside";
+import { useMapProjector, type MapProjector } from "./useMapProjector";
 import { applyDistanceTargetCircleLayers } from "./distanceTargetCircleLayers";
 import mapboxgl from "mapbox-gl";
 import { useRideMilestoneMap, type RideMilestoneProgress } from "./useRideMilestoneMap";
@@ -362,6 +363,8 @@ export type MapViewProps = {
   placeSearchMarkerLngLat?: LngLat | null;
   /** 지도 핀 오른쪽에 붙여 그릴 패널(「이어서 달려볼까요?」, Chief 2026-12-17). 지도를 움직이면 따라간다 */
   markerAside?: { lngLat: LngLat; content: ReactNode } | null;
+  /** 위층 연출이 경위도 → 화면 좌표를 얻는 통로(새 도로 연출, Chief 12-17) */
+  projectorRef?: MutableRefObject<MapProjector | null>;
   /**
    * 이어 달리기 재개점(§3.4) — 「31% · 여기서 계속」 단일 마커. null=표시 없음.
    * 주행 전(idle) 재개 준비 상태에서만 넘어온다.
@@ -540,6 +543,7 @@ export function MapView({
   openRoutePickRequest = null,
   placeSearchMarkerLngLat = null,
   markerAside = null,
+  projectorRef,
   resumeAnchor = null,
   initialCenter = null,
   initialZoom = null,
@@ -786,6 +790,7 @@ export function MapView({
     routeWaypoints,
   });
   const markerAsideHost = useMarkerAside(mapRef, mapLoaded, markerAside?.lngLat ?? null);
+  useMapProjector(mapRef, mapLoaded, projectorRef);
   /** 지도 초기화 effect 의 정리 구간에서 부른다 — 그 effect 의 의존성을 늘리지 않으려고 ref 로 받는다. */
   const clearPinMarkersRef = useRef(clearPinMarkers);
   useAssignRef(clearPinMarkersRef, clearPinMarkers);

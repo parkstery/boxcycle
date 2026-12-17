@@ -432,3 +432,29 @@
  .ride-summary__col--detail { gap:4px; }
  .ride-summary__route { padding:5px 0; gap:4px; }
 }
+
+/* 2026-12-17 Chief 승인 시안 A v2 — 숫자 카드: 왼쪽 +km·「내 도로」·내 도로망, 오른쪽 시간·평균·이번 주 순위. 문장 줄 없음. */
+.ride-summary__ended { flex:none; padding:1px 7px; border-radius:9px; background:#EEF3FF; color:#2457D6; font-size:11px; font-weight:800; }
+.ride-summary__hero-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; }
+.ride-summary__hero-row .ride-summary__story { min-width:0; display:flex; flex-direction:column; gap:3px; }
+.ride-summary__hero { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 4px; line-height:1; }
+.ride-summary__hero-num { font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-size:40px; font-weight:800; color:#2457D6; letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
+.ride-summary__hero-unit { font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-size:18px; font-weight:700; color:#2457D6; }
+.ride-summary__hero-pill { align-self:center; margin-left:4px; padding:3px 9px 4px; border-radius:11px; background:#FF3DCE; color:#fff; font-size:12px; font-weight:800; box-shadow:0 2px 8px #FF3DCE55; }
+.ride-summary__network { margin:0; font-size:12px; font-weight:600; color:#475569; }
+.ride-summary__network b { font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-size:16px; color:#121417; }
+.ride-summary__stats { display:flex; flex-direction:column; gap:2px; padding-left:10px; border-left:1px solid #E9EDF4; min-width:96px; }
+.ride-summary__stat { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+.ride-summary__stat-k { font-size:11px; color:#64748B; font-weight:600; }
+.ride-summary__stat-v { font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-size:16px; font-weight:700; color:#121417; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ride-summary__stat-v small { font-size:10px; color:#64748B; font-weight:600; }
+.ride-summary__stats .ride-summary__rank-line { width:auto; padding:0; border:0; background:transparent; text-align:left; }
+.ride-summary__stats .ride-summary__rank-line:hover .ride-summary__stat-v { color:#2457D6; }
+.ride-summary__stats .ride-summary__rank-num { font-size:16px; }
+.ride-summary__route--line { display:flex; align-items:center; gap:6px; padding:6px 0; }
+.ride-summary__route--line .ride-summary__point { flex:1 1 0; align-items:center; gap:5px; }
+.ride-summary__route--line .ride-summary__point + .ride-summary__point::before { content:"→"; flex:none; color:#94A3B8; margin-right:1px; }
+.ride-summary__route--line .ride-summary__address { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal; }
+/* 새 도로 연출 중에는 카드를 미리 열어 두고 숨긴다 — 연출이 끝나면 부드럽게 드러난다. */
+.ride-summary { transition:opacity .35s ease-out; }
+.ride-summary--behind-fx { opacity:0; transition:none; }

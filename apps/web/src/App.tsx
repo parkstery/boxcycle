@@ -51,6 +51,8 @@ import { useUserTier } from "./hooks/useUserTier";
 import { useRideStartPulseKey } from "./hooks/useRideStartPulseKey";
 import { useRideInterval } from "./hooks/useRideInterval";
 import { RideSummarySheet } from "./components/ride/RideSummarySheet";
+import { NewRoadCelebrationStage } from "./components/ride/NewRoadCelebrationStage";
+import type { MapProjector } from "./components/map/useMapProjector";
 import { RideControlsAutoHide } from "./components/ride/RideControlsAutoHide";
 import { LeaderboardGlancePanel } from "./components/leaderboard/LeaderboardGlance";
 import { useTrailGlanceTab } from "./hooks/useTrailGlanceTab";
@@ -291,6 +293,7 @@ export default function App() {
   /** Conquest(정복) — 요약 구독 + 내 도로 셀 + 「내 도로망」 궤적. 쓰기는 CF 전용. */
   const {
     summary: conquestSummary,
+    summaryReady: conquestSummaryReady,
     cellIds: conquestCellIds,
     traces: conquestTraces,
     recentNewRoad,
@@ -1975,6 +1978,8 @@ export default function App() {
   const summaryVisible =
     lastRideResult !== null ||
     (summarySheetVisible && (arrivalToastTick > 0 || lastEndedWasAdhoc !== null));
+  /** 새 도로 연출 — 결과 카드 앞에 한 번(Chief 12-17). 지도 좌표 → 화면 좌표는 MapView 가 채운다. */
+  const mapProjectorRef = useRef<MapProjector | null>(null);
   // 탈퇴·게스트 초기화 직후 첫 화면에 한 번 — 읽은 뒤 지워 다음 새로고침엔 나오지 않는다
   const [startScreenNotice] = useState(readStartScreenNotice);
   const [introDismissed, setIntroDismissed] = useState(false);
@@ -3453,6 +3458,7 @@ export default function App() {
               openRoutePickRequest: routePickOpenRequest,
               placeSearchMarkerLngLat,
               /* 「다음 주행」 카드는 종료 지점 마커 오른쪽에 붙는다(Chief 2026-12-17) — 지도를 움직이면 따라간다 */
+              projectorRef: mapProjectorRef,
               markerAside: nextRideCard && nextRideView ? { lngLat: nextRideView.target.anchorLngLat, content: nextRideCard } : null,
               trailSpectatorDots: spectatorDots,
               trailSpectatorRoutes: spectatorRouteGeometries,
@@ -3861,9 +3867,17 @@ export default function App() {
         }}
       />
 
-      <RideSummarySheet
+      <NewRoadCelebrationStage
+        result={lastRideResult}
+        ready={summaryVisible && !arrivalSceneVisible}
+        geometry={recentNewRoadGeometry}
+        totalMeters={conquestSummary?.totalMeters ?? (conquestSummaryReady ? 0 : null)}
+        projectorRef={mapProjectorRef}
+      >
+      {(newRoadFx) => <RideSummarySheet
         riderName={user ? selfRiderDisplayName(user) : undefined}
         open={summaryVisible && !arrivalSceneVisible}
+        behindFx={newRoadFx.holding}
         result={lastRideResult}
         onIntervalFeedback={handleIntervalFeedback}
         story={rideEndStory}
@@ -3889,8 +3903,10 @@ export default function App() {
         onClose={handleCloseSummary}
         onIncompleteQuotaBlocked={handleIncompleteQuotaBlocked}
         rankChange={summaryRankChange}
+        networkBeforeMeters={newRoadFx.beforeTotalMeters}
         onOpenLeaderboard={openLeaderboardPanel}
-      />
+      />}
+      </NewRoadCelebrationStage>
 
       {publicRouteRequestModalRoute && user ? (
         <PublicRouteRequestModal

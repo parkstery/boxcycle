@@ -70,6 +70,10 @@ type RideSummarySheetProps = {
   onIncompleteQuotaBlocked?: (message: string) => void;
   /** 이번 주 순위 변화 한 줄 — 탭하면 큰 리더보드 */
   rankChange?: RideRankChangeLine | null;
+  /** 이번 주행 전 내 도로망(m) — 결과 카드 「내 도로망」 합계. 모르면 줄을 그리지 않는다. */
+  networkBeforeMeters?: number | null;
+  /** 새 도로 연출이 위에서 재생 중 — 카드는 미리 열어 두되 투명하게, 연출이 끝나면 드러난다. */
+  behindFx?: boolean;
   onOpenLeaderboard?: () => void;
   /** 사용자가 느낀 강도. workoutId 는 이 주행 안의 개별 인터벌 수행 ID다. */
   onIntervalFeedback?: (workoutId: string, effort: "easier" | "as-planned" | "harder") => void | Promise<void>;
@@ -138,6 +142,15 @@ function IntervalWorkoutSummary({ workouts, onFeedback }: {
       ) : null}
     </section>
   );
+}
+
+function formatElapsed(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
+  return `${h > 0 ? `${h}:` : ""}${mm}:${String(r).padStart(2, "0")}`;
 }
 
 /**
@@ -248,12 +261,17 @@ export function RideSummarySheet(props: RideSummarySheetProps) {
   const displayConquest = conquestResult.status === "none" && result?.conquest
     ? result.conquest : conquestResult;
   const newRoadHero = formatNewRoadHero(displayConquest.newMeters, displayConquest.status);
+  // 서버 확인 전에는 HUD 가 보여 준 낙관값을 그대로 잇는다(새 도로 연출과 같은 숫자). 확정 0·실패면 숨긴다.
+  const optimisticMeters = result?.hudSnapshot?.newRoadMeters ?? 0;
+  const pendingStatus = displayConquest.status === "none" || displayConquest.status === "pending";
+  const heroMeters = newRoadHero ? displayConquest.newMeters : pendingStatus && !isTimedOut && optimisticMeters >= 10 ? optimisticMeters : 0;
+  const heroKm = heroMeters > 0 ? (heroMeters / 1000).toFixed(2) : null;
+  const networkKm = heroKm && props.networkBeforeMeters != null
+    ? ((props.networkBeforeMeters + heroMeters) / 1000).toFixed(2) : null;
+  const elapsedText = result ? formatElapsed(result.elapsedSec) : props.elapsedLabel;
+  const avgText = result ? result.avgSpeedKmh.toFixed(1) : props.avgKmh;
   const conquestStatusCopy = formatConquestStatusCopy(displayConquest.status, isDelayed, isTimedOut);
   const endedCopy = routeCompleted || props.arrivalCompleted ? "완주했어요." : "주행을 마쳤어요.";
-  // 확정 수치를 사용한다. 확인 전에는 늘어난 거리를 단정하지 않는다.
-  const headline = newRoadHero
-    ? `${endedCopy} 내 도로망이 ${newRoadHero} km 더 늘어났어요.`
-    : endedCopy;
   function requestClose() {
     if (busy) return;
     props.onClose();
@@ -293,7 +311,7 @@ export function RideSummarySheet(props: RideSummarySheetProps) {
   }
 
   return (
-    <div className="ride-summary" role="region" aria-label="주행 결과">
+    <div className={`ride-summary${props.behindFx ? " ride-summary--behind-fx" : ""}`} role="region" aria-label="주행 결과">
       <button
         type="button"
         className="ride-summary__scrim"
@@ -320,8 +338,8 @@ export function RideSummarySheet(props: RideSummarySheetProps) {
               <div className="ride-summary__head-left">
                 <h2 id="ride-summary-title" className="ride-summary__title">
                   주행 결과
-
                 </h2>
+                {heroKm ? <span className="ride-summary__ended">{routeCompleted || props.arrivalCompleted ? "완주" : "종료"}</span> : null}
                 {!routeCompleted && showProgressLine && result ? (
                   <span className="ride-summary__heroes-badge" aria-label="전체 진행">
                     {progressPercentLabel(result.previousProgressRatio)}% →{" "}
@@ -343,57 +361,53 @@ export function RideSummarySheet(props: RideSummarySheetProps) {
               )}
             </div>
 
-        <div className="ride-summary__story" aria-live="polite">
-          <p className="ride-summary__story-headline">{headline}</p>
-          {conquestStatusCopy ? <p className="ride-summary__conquest-status">
-            {conquestStatusCopy}
-            {isTimedOut ? <button type="button" className="ride-summary__conquest-retry" onClick={() => {
-              setIsDelayed(false); setIsTimedOut(false);
-            }}>다시 확인</button> : null}
-          </p> : null}
-        </div>
-        {props.rankChange && props.onOpenLeaderboard ? (
-          <button
-            type="button"
-            className="ride-summary__rank-line"
-            onClick={props.onOpenLeaderboard}
-          >
-            {props.rankChange.kind === "guest-projected" ? (
-              <>
-                회원이라면 이번 주 예상{" "}
-                <strong className="ride-summary__rank-num">{props.rankChange.projectedRank}</strong>위
-              </>
-            ) : props.rankChange.kind === "member-change" ? (
-              <>
-                이번 주 순위{" "}
-                <span className="ride-summary__rank-muted">{props.rankChange.beforeRank}</span>위 →{" "}
-                <strong className="ride-summary__rank-num">{props.rankChange.afterRank}</strong>위
-                <span className="ride-summary__rank-up">▲{props.rankChange.delta}</span>
-                {props.rankChange.gapToFirstKm != null ? (
-                  <span className="ride-summary__rank-gap">
-                    1위까지{" "}
-                    <strong className="ride-summary__rank-num-sm">
-                      {props.rankChange.gapToFirstKm.toFixed(1)} km
-                    </strong>
-                  </span>
-                ) : null}
-              </>
+        {/*
+          2026-12-17 Chief 승인 시안 A v2 — 문장 줄 대신 숫자 카드.
+          왼쪽: 새 도로 +km·「내 도로」·내 도로망 합계 / 오른쪽: 시간·평균·이번 주 순위.
+        */}
+        <div className={`ride-summary__hero-row${heroKm ? " has-hero" : ""}`}>
+          <div className="ride-summary__story" aria-live="polite">
+            {heroKm ? (
+              <p className="ride-summary__story-headline ride-summary__hero" aria-label={`${endedCopy} 새 도로 ${heroKm} km`}>
+                <span className="ride-summary__hero-num">+{heroKm}</span>
+                <span className="ride-summary__hero-unit">km</span>
+                <span className="ride-summary__hero-pill">내 도로</span>
+              </p>
             ) : (
-              <>
-                이번 주 <strong className="ride-summary__rank-num">{props.rankChange.rank}</strong>위
-                그대로
-                {props.rankChange.gapToFirstKm != null ? (
-                  <span className="ride-summary__rank-gap">
-                    1위까지{" "}
-                    <strong className="ride-summary__rank-num-sm">
-                      {props.rankChange.gapToFirstKm.toFixed(1)} km
-                    </strong>
-                  </span>
-                ) : null}
-              </>
+              <p className="ride-summary__story-headline">{endedCopy}</p>
             )}
-          </button>
-        ) : null}
+            {networkKm ? (
+              <p className="ride-summary__network">내 도로망 <b>{networkKm}</b> km</p>
+            ) : null}
+            {conquestStatusCopy ? <p className="ride-summary__conquest-status">
+              {conquestStatusCopy}
+              {isTimedOut ? <button type="button" className="ride-summary__conquest-retry" onClick={() => {
+                setIsDelayed(false); setIsTimedOut(false);
+              }}>다시 확인</button> : null}
+            </p> : null}
+          </div>
+          <div className="ride-summary__stats">
+            <div className="ride-summary__stat"><span className="ride-summary__stat-k">시간</span><span className="ride-summary__stat-v">{elapsedText}</span></div>
+            <div className="ride-summary__stat"><span className="ride-summary__stat-k">평균</span><span className="ride-summary__stat-v">{avgText}<small> km/h</small></span></div>
+            {props.rankChange && props.onOpenLeaderboard ? (
+              <button
+                type="button"
+                className="ride-summary__stat ride-summary__rank-line"
+                onClick={props.onOpenLeaderboard}
+                title={props.rankChange.kind !== "guest-projected" && props.rankChange.gapToFirstKm != null
+                  ? `1위까지 ${props.rankChange.gapToFirstKm.toFixed(1)} km` : undefined}
+              >
+                {props.rankChange.kind === "guest-projected" ? (
+                  <><span className="ride-summary__stat-k">회원 예상</span><span className="ride-summary__stat-v"><strong className="ride-summary__rank-num">{props.rankChange.projectedRank}</strong>위</span></>
+                ) : props.rankChange.kind === "member-change" ? (
+                  <><span className="ride-summary__stat-k">이번 주</span><span className="ride-summary__stat-v"><strong className="ride-summary__rank-num">{props.rankChange.afterRank}</strong>위<span className="ride-summary__rank-up">▲{props.rankChange.delta}</span></span></>
+                ) : (
+                  <><span className="ride-summary__stat-k">이번 주</span><span className="ride-summary__stat-v"><strong className="ride-summary__rank-num">{props.rankChange.rank}</strong>위</span></>
+                )}
+              </button>
+            ) : null}
+          </div>
+        </div>
 
         <div className="ride-summary__substats">
           {(() => {
@@ -483,7 +497,7 @@ export function RideSummarySheet(props: RideSummarySheetProps) {
         ) : null}
 
         {result?.hasRoute ? (
-          <div className="ride-summary__route" aria-label="주행 경로">
+          <div className="ride-summary__route ride-summary__route--line" aria-label="주행 경로">
             <div className="ride-summary__point"><span className="ride-summary__badge" aria-label="출발">S</span><span className="ride-summary__address" title={result.startPlaceLabel ?? undefined}>{result.startPlaceLabel || "출발 지점"}</span></div>
             <div className="ride-summary__point"><span className="ride-summary__badge ride-summary__badge--end" aria-label="도착">E</span><span className="ride-summary__address" title={result.endPlaceLabel ?? undefined}>{result.endPlaceLabel || "도착 지점"}</span></div>
           </div>
@@ -510,7 +524,7 @@ export function RideSummarySheet(props: RideSummarySheetProps) {
               <div className="ride-summary__form-btns">
                 <button
                   type="button"
-                  className="ride-summary__btn ride-summary__btn--ghost"
+                  className="ride-summary__btn ride-summary__btn--primary"
                   title="Save to my routes"
                   onClick={() => void commitSave()}
                   disabled={busy}
