@@ -12,7 +12,7 @@
 앱 1차 진단(Codex, 12-12) · [결과/다음](20261212-app-health/03-review.md). 주행·적립 확인, 백업·연령/표지·시험 공백.
 파일: 진단 묶음·인계·색인. 다음: 복구 정책→연령/표지→회귀시험·실폰. 코드/배포 변경 없음.
 
-12-17 Claude 다음 주행 카드 자리 → 종료 마커 오른쪽(MapView `markerAside`+useMarkerAside, 고정54 갱신). tsc·E2E next-ride-card-yes-no(실앱, 위치 판정 추가)·batch3 다음 주행 3건 PASS, batch3-conquest 3건은 변경 전에도 실패(기존). 507694a6. 경로 팝업 「목표 거리」↔− 20px(RoutePickPopup.css, batch5 37 PASS). 12-17 푸시 0e43e7ee(게이트 11 통과; MapView 정련 래칫 초과 → 원 레이어 distanceTargetCircleLayers.ts 로 분리, 소스 계약 2건 갱신) + Hosting 배포·운영 번들 문자열 확인. 실폰 전.
+12-17 Claude 다음 주행 카드 → 종료 마커 오른쪽(MapView `markerAside`, 고정54) · 경로 팝업 「목표 거리」↔− 20px · 안내 원 레이어 distanceTargetCircleLayers.ts 분리(정련 래칫). E2E·test:quick PASS(batch3-conquest 3건 기존 실패). 푸시 c9cc75cb·Hosting 배포·운영 번들 확인. 실폰 전.
 12-17 Claude 거리·방향 안내 원 A안 9158f7a7: 파란 실선 3px+흰 테두리, 바깥 꺾쇠 8개(고정49 갱신) + 3e19c8ff 안쪽 번짐·바깥 퍼지는 링(C안 일부). 단위·경로146·E2E6·실앱 캡처 PASS. 미푸시·미배포.
 12-17 Claude 배포: 페이서 f0ed5223·시작 버튼 8a126e04·생년월일 0fad79d9·다음 주행 카드 89c665a4(예/아니요+마커, 고정54) → eff0f031 푸시(게이트 11 통과), Functions riderSocial·rideChat만 배포(전체 배포는 소통 함수 2개 재시도 정책 --force 요구로 보류), Hosting 배포·운영 번들 문자열 확인. 옛 선택자 E2E 실패(RC3·RC13·phase-c·카드 자리) 정리 필요. 실폰 전.
 
