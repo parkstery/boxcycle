@@ -307,14 +307,23 @@ service cloud.firestore {
     }
 
     /**
-     * 본인 전용 개인 설정 — 칼로리용 체중·강도(2026-10-08 Chief: 기기를 바꿔도 다시 묻지 않기).
+     * 본인 전용 개인 설정 — 칼로리용 체중·강도(2026-10-08 Chief: 기기를 바꿔도 다시 묻지 않기),
+     * 주행 미션(2026-12-19 Chief: 고른 미션·받은 깃발, 기기를 바꿔도 이어짐).
      * users/{uid} 는 로그인 사용자 전원이 읽으므로 민감값은 여기에만 둔다. 본인 외 읽기·쓰기 금지.
      */
+    function rideMissionsValid(m) {
+      return m is map
+        && m.keys().hasOnly(['v', 'active', 'flags'])
+        && m.active is list && m.active.size() <= 3
+        && m.flags is list && m.flags.size() <= 500;
+    }
+
     match /userPrivate/{userId} {
       allow read: if isSelf(userId);
       allow delete: if isSelfWriter(userId);
       allow create, update: if isSelfWriter(userId)
-        && request.resource.data.keys().hasOnly(['weightKg', 'intensityId', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['weightKg', 'intensityId', 'updatedAt', 'rideMissions'])
+        && (!('rideMissions' in request.resource.data) || rideMissionsValid(request.resource.data.rideMissions))
         && (!('weightKg' in request.resource.data)
           || request.resource.data.weightKg == null
           || (request.resource.data.weightKg is number

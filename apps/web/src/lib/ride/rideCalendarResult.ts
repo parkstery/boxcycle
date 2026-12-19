@@ -15,7 +15,13 @@ export function isSameRideAsResult(row: StoredRideSession, result: RideEndResult
   return Number.isFinite(dt) && dt <= 5000 && Math.abs(row.distanceMeters - result.sessionDistanceMeters) <= 5;
 }
 
-export function rideCalendarBeforeAfter(rows: readonly StoredRideSession[], result: RideEndResult): { before: RideCalendarMonth; after: RideCalendarMonth } {
+export function rideCalendarBeforeAfter(rows: readonly StoredRideSession[], result: RideEndResult): {
+  before: RideCalendarMonth;
+  after: RideCalendarMonth;
+  /** 이번 주행을 뺀/넣은 주행 목록 — 미션 진행 전후 계산용 */
+  beforeRides: RideCalendarRide[];
+  afterRides: RideCalendarRide[];
+} {
   const now = new Date(result.endedAtIso);
   const others = toCalendarRides(rows.filter((r) => !isSameRideAsResult(r, result)));
   const current: RideCalendarRide = {
@@ -23,6 +29,7 @@ export function rideCalendarBeforeAfter(rows: readonly StoredRideSession[], resu
     distanceMeters: result.sessionDistanceMeters,
     newRoadMeters: result.hudSnapshot?.newRoadMeters ?? null,
   };
-  return { before: buildRideCalendarMonth(others, now), after: buildRideCalendarMonth([...others, current], now) };
+  const afterRides = [...others, current];
+  return { before: buildRideCalendarMonth(others, now), after: buildRideCalendarMonth(afterRides, now), beforeRides: others, afterRides };
 }
 

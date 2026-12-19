@@ -54,8 +54,10 @@ type UserInfoSheetProps = {
   onOpenAdmin?: () => void;
   /** 주행 달력(Chief 12-19) — 결과 카드 뒤에 떴던 이번 달 달력을 다시 연다. 달력은 이 시트 위에 뜬다 */
   onOpenCalendar?: () => void;
-  /** 달력이 위에 떠 있는 동안 이 시트는 포커스·Esc 를 넘긴다 */
-  calendarOpen?: boolean;
+  /** 주행 미션(Chief 12-19 시안 YWARtg8w) — 미션 창은 이 시트 위에 뜬다 */
+  onOpenMissions?: () => void;
+  /** 달력·미션 창이 위에 떠 있는 동안 이 시트는 포커스·Esc 를 넘긴다 */
+  overlayOpen?: boolean;
   user: User | null;
   recentSessions: StoredRideSession[];
   isGuest: boolean;
@@ -293,7 +295,7 @@ export function UserInfoSheet(props: UserInfoSheetProps) {
   const [confirmingLogout, setConfirmingLogout] = useState(false);
 
   const panelRef = useRef<HTMLElement>(null);
-  const calendarOpen = Boolean(props.calendarOpen);
+  const calendarOpen = Boolean(props.overlayOpen);
   useDialogFocus(props.open && !intervalStatsOpen && !calendarOpen, panelRef);
 
   useEffect(() => {
@@ -913,6 +915,11 @@ export function UserInfoSheet(props: UserInfoSheetProps) {
                 {props.user && props.onOpenCalendar ? (
                   <button type="button" className="user-info-sheet__btn" aria-haspopup="dialog" onClick={props.onOpenCalendar}>
                     주행 달력
+                  </button>
+                ) : null}
+                {props.user && props.onOpenMissions ? (
+                  <button type="button" className="user-info-sheet__btn" aria-haspopup="dialog" onClick={props.onOpenMissions}>
+                    미션
                   </button>
                 ) : null}
                 {props.user ? (

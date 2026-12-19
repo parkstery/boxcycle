@@ -2,6 +2,7 @@ import type { User } from "firebase/auth";
 import { useCallback, useEffect, useState } from "react";
 import { loadLocalRideCalendarSessions, loadRideCalendarSessions } from "../../hooks/useRideCalendarRides";
 import type { RideCalendarMonth } from "../../lib/ride/rideCalendar";
+import { rideMissionFlagDays, rideMissionSteps, type RideMissionState, type RideMissionStep } from "../../lib/ride/rideMission";
 import { rideCalendarBeforeAfter } from "../../lib/ride/rideCalendarResult";
 import type { RideEndResult } from "../../lib/ride/rideEndResult";
 import { isDiscardableRideRecord } from "../../lib/ride/rideRecordPolicy";
@@ -28,12 +29,24 @@ export function RideCalendarStage(props: {
   user: User | null;
   configured: boolean;
   soundEnabled: boolean;
+  /** 고른 미션 — 달력 아래 진행 줄, 목표를 넘기면 깃발(시안 YWARtg8w) */
+  missions: RideMissionState;
+  onMissionFlags: (steps: readonly RideMissionStep[], now: Date) => void;
 }) {
-  const { result, closedRecordId, user, configured } = props;
+  const { result, closedRecordId, user, configured, missions, onMissionFlags } = props;
   const [pending, setPending] = useState<RideEndResult | null>(null);
   const [loaded, setLoaded] = useState<{ recordId: string; rows: StoredRideSession[] } | null>(null);
   const [waitExpired, setWaitExpired] = useState<string | null>(null);
-  const [seen, setSeen] = useState<{ recordId: string; before: RideCalendarMonth; after: RideCalendarMonth; done: boolean } | null>(null);
+  const [seen, setSeen] = useState<{
+    recordId: string;
+    before: RideCalendarMonth;
+    after: RideCalendarMonth;
+    done: boolean;
+    endedAt: Date;
+    steps: RideMissionStep[];
+    flagDays: ReadonlySet<string>;
+    flagCount: number;
+  } | null>(null);
 
   // 결과 카드의 주행을 기억한다 — 카드를 닫으면 result 는 null 이 된다.
   if (calendarEligible(result) && pending?.recordId !== result.recordId) setPending(result);
@@ -62,8 +75,22 @@ export function RideCalendarStage(props: {
   }, [waiting, recordId]);
   if (due && pending && recordId && !started && !waiting) {
     const rows = haveRows && loaded ? loaded.rows : loadLocalRideCalendarSessions(user, new Date(pending.endedAtIso));
-    setSeen({ recordId, ...rideCalendarBeforeAfter(rows, pending), done: false });
+    const ba = rideCalendarBeforeAfter(rows, pending);
+    const endedAt = new Date(pending.endedAtIso);
+    const steps = rideMissionSteps(missions, ba.beforeRides, ba.afterRides, endedAt);
+    setSeen({
+      recordId, before: ba.before, after: ba.after, done: false, endedAt, steps,
+      flagDays: rideMissionFlagDays(missions),
+      flagCount: missions.flags.length + steps.filter((s) => s.doneNow).length,
+    });
   }
+  // 깃발은 달력이 뜰 때 한 번 저장한다(렌더 중에 App 상태를 바꾸지 않게 effect 에서)
+  const awardedFor = seen?.recordId ?? null;
+  const awardSteps = seen?.steps;
+  const awardAt = seen?.endedAt;
+  useEffect(() => {
+    if (awardedFor && awardSteps?.some((s) => s.doneNow) && awardAt) onMissionFlags(awardSteps, awardAt);
+  }, [awardedFor, awardSteps, awardAt, onMissionFlags]);
   const finish = useCallback(() => {
     setSeen((s) => (s ? { ...s, done: true } : s));
   }, []);
@@ -76,6 +103,7 @@ export function RideCalendarStage(props: {
       after={seen.after}
       soundEnabled={props.soundEnabled}
       onClose={finish}
+      missions={{ steps: seen.steps, flagDays: seen.flagDays, flagCount: seen.flagCount }}
     />
   ) : null;
 }

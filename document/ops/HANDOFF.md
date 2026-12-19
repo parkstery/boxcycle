@@ -3,13 +3,14 @@
 | 항목 | 값 |
 |---|---|
 | 담당 | **Codex**(12-01 인수) |
-| 갱신 | 12-19 Claude · 주행 달력. |
+| 갱신 | 12-19 Claude · 주행 미션. |
 | 브랜치 | `main2` · 지형 기본1배 |
 | 운영 웹 확인 | 12-12 읽기 조회 · index-CTqNsRpW.js · HTML SHA 3e1585bd, 로컬 빌드 일치. |
 
 ## 진행 중
 
-12-19 Claude 주행 달력 구현·검증 완료, **미커밋**(고정111, 시안 QCpaku68). Chief 2차 지시 반영: 결과 카드 먼저 → 사용자가 닫으면 달력(닫을 때까지 머묾), 다시 보기 버튼은 「사용자 정보」 버튼 줄 맨 앞(메뉴 머리줄 버튼 제거). 파일: lib/ride/rideCalendar*·components/ride/RideCalendar*·hooks/useRideCalendarRides·App(calendarClosedRecordId)·UserInfoSheet. 검증: tsc·quick 1894/0·tidy 기준선·실앱 ride-calendar·new-road·summary/batch3/interval/next-ride 통과, ride-entry 본 흐름 단독 2회 통과(여러 시험 뒤에는 관전 데이터 유입으로 쉼 측정 실패), account-panel-tidy 기존 실패(4초 주행·stats-cal 기대 불일치). 다음: Chief 커밋·푸시·배포 승인.
+12-19 Claude 주행 달력 052cf6c8 푸시·Hosting 배포(운영 index-gVDhf1ba.js 일치, 고정111): 결과 카드 → 닫으면 달력, 다시 보기는 「사용자 정보」 버튼 줄. 검증 quick1894·실앱 E2E 통과(account-panel-tidy 기존 실패).
+12-19 Claude 주행 미션 구현 완료·미커밋(시안 YWARtg8w, 고정112): userPrivate.rideMissions(**Rules 배포 필요**)·calorie 쓰기 merge. 검증 quick1900·Rules 22/22·e2e ride-mission·ride-calendar·new-road·calorie-profile-sync·ride-entry:57·ui-redesign-batch3 통과. 다음: Chief 승인 후 커밋·푸시·Hosting+firestore:rules 배포, 폰 확인.
 
 앱 1차 진단(Codex, 12-12) · [결과/다음](20261212-app-health/03-review.md). 주행·적립 확인, 백업·연령/표지·시험 공백.
 파일: 진단 묶음·인계·색인. 다음: 복구 정책→연령/표지→회귀시험·실폰. 코드/배포 변경 없음.

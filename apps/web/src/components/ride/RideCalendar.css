@@ -52,3 +52,39 @@
 .ride-cal-sheet__scrim { position:absolute; inset:0; border:0; padding:0; margin:0; background:rgba(0,0,0,.4); cursor:pointer; }
 .ride-cal-sheet__panel { position:relative; }
 .ride-cal-sheet__loading { position:relative; padding:14px 18px; border-radius:12px; background:#fff; font-size:13px; color:#4b5160; }
+
+/* 미션(Chief 2026-12-19 시안 YWARtg8w) — 달력 칸 깃발 · 주행 직후 달력 아래 미션 줄 · 완수 띠 */
+.ride-cal__flag { position:absolute; right:1px; top:1px; }
+.ride-cal__star--beside { top:auto; bottom:1px; right:1px; }
+.ride-cal-box { display:flex; flex-direction:column; width:min(500px, calc(100vw - 16px)); max-height:calc(100dvh - 16px); border-radius:12px; overflow:hidden; background:#fff; box-shadow:0 10px 30px rgba(10,8,30,.45); }
+.ride-cal--inner { width:100%; border-radius:0; box-shadow:none; max-height:none; min-height:0; }
+.ride-cal--inner .ride-cal__cell { height:34px; }
+.ride-cal--inner .ride-cal__summary { padding-top:12px; }
+.ride-mission-strip { flex:none; display:flex; align-items:center; gap:12px; box-sizing:border-box; padding:7px 14px 9px; border-top:1px solid #e3eaf7; color:#121417; font-family:var(--rtw-font-family, inherit); }
+.ride-mission-strip__label { flex:none; font-size:10px; font-weight:800; letter-spacing:.08em; color:#5e6472; }
+.ride-mission-strip__item { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.ride-mission-strip__row { display:flex; align-items:baseline; gap:4px; min-width:0; }
+.ride-mission-strip__title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:700; }
+.ride-mission-strip__plus { font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-size:11px; font-weight:700; color:#d1179f; }
+.ride-mission-strip__val { margin-left:auto; flex:none; font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-size:15px; font-weight:700; line-height:1; color:#2457d6; }
+.ride-mission-strip__of { flex:none; font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-size:11px; font-weight:700; color:#5e6472; }
+.ride-mission-strip__bar { height:7px; border-radius:4px; background:#e3eaf7; overflow:hidden; }
+.ride-mission-strip__fill { height:7px; border-radius:4px; background:#2457d6; transition:width .9s cubic-bezier(.2,.9,.25,1); }
+.ride-mission-strip__segs { display:flex; gap:3px; }
+.ride-mission-strip__segs span { flex:1; height:7px; border-radius:4px; background:#e3eaf7; }
+.ride-mission-strip__segs .is-on { background:#2457d6; }
+.ride-mission-strip__segs .is-new { background:#FF3DCE; }
+.ride-mission-done { flex:none; display:flex; align-items:center; gap:10px; box-sizing:border-box; padding:7px 14px 9px; background:#2457d6; color:#fff; font-family:var(--rtw-font-family, inherit); animation:ride-mission-burst .6s cubic-bezier(.2,1.4,.4,1) both; }
+.ride-mission-done__text { display:flex; flex-direction:column; gap:1px; min-width:0; }
+.ride-mission-done__label { font-size:10px; font-weight:700; letter-spacing:.08em; opacity:.85; }
+.ride-mission-done__title { font-size:15px; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ride-mission-done__val { margin-left:auto; flex:none; font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-size:22px; font-weight:700; line-height:1; }
+.ride-mission-done__count { flex:none; display:flex; flex-direction:column; align-items:flex-end; padding-left:10px; border-left:1px solid rgba(255,255,255,.35); font-size:9px; }
+.ride-mission-done__count b { font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-size:20px; line-height:1; }
+.ride-cal-fx .ride-cal__flag--plant { transform-origin:20% 100%; animation:ride-mission-plant .5s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes ride-mission-burst { from { transform:scale(.6); opacity:0; } to { transform:scale(1); opacity:1; } }
+@keyframes ride-mission-plant { from { transform:translateY(-24px) scale(1.8); opacity:0; } to { transform:none; opacity:1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ride-mission-done, .ride-cal-fx .ride-cal__flag--plant { animation:none; }
+  .ride-mission-strip__fill { transition:none; }
+}

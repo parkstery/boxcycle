@@ -37,6 +37,11 @@ export function loadLocalRideCalendarSessions(user: User | null, now: Date): Sto
  */
 export async function loadRideCalendarSessions(user: User | null, configured: boolean, now: Date): Promise<RideCalendarSessions> {
   const { start, endExclusive } = rideCalendarLoadRange(now);
+  return loadRideSessionsWindow(user, configured, start, endExclusive);
+}
+
+/** 기간 하나의 기록(서버 + 이 기기, 폐기 주행 제외) — 달력·미션 창이 같은 질의를 쓴다 */
+export async function loadRideSessionsWindow(user: User | null, configured: boolean, start: Date, endExclusive: Date): Promise<RideCalendarSessions> {
   const uid = user?.uid ?? null;
   const local = localRows(uid, start, endExclusive);
   let server: StoredRideSession[] = [];

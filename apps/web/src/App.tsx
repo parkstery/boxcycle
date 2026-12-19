@@ -54,6 +54,8 @@ import { RideSummarySheet } from "./components/ride/RideSummarySheet";
 import { NewRoadCelebrationStage } from "./components/ride/NewRoadCelebrationStage";
 import { RideCalendarStage } from "./components/ride/RideCalendarStage";
 import { RideCalendarSheet } from "./components/ride/RideCalendarSheet";
+import { RideMissionSheet } from "./components/ride/RideMissionSheet";
+import { useRideMissions } from "./hooks/useRideMissions";
 import type { MapProjector } from "./components/map/useMapProjector";
 import { RideControlsAutoHide } from "./components/ride/RideControlsAutoHide";
 import { LeaderboardGlancePanel } from "./components/leaderboard/LeaderboardGlance";
@@ -1985,6 +1987,9 @@ export default function App() {
   const [rideCalendarOpen, setRideCalendarOpen] = useState(false);
   /** 사용자가 결과 카드를 닫은 주행 — 그 뒤에 주행 달력을 띄운다(Chief 12-19 순서: 결과 → 달력) */
   const [calendarClosedRecordId, setCalendarClosedRecordId] = useState<string | null>(null);
+  /** 주행 미션(Chief 12-19 시안 YWARtg8w) — 고른 미션·깃발, 계정(userPrivate)에 저장 */
+  const rideMissions = useRideMissions(user, configured);
+  const [rideMissionOpen, setRideMissionOpen] = useState(false);
   // 탈퇴·게스트 초기화 직후 첫 화면에 한 번 — 읽은 뒤 지워 다음 새로고침엔 나오지 않는다
   const [startScreenNotice] = useState(readStartScreenNotice);
   const [introDismissed, setIntroDismissed] = useState(false);
@@ -3813,7 +3818,8 @@ export default function App() {
         homeCountry={userTier.homeCountry}
         recentSessions={recentSessions}
         onOpenCalendar={() => setRideCalendarOpen(true)}
-        calendarOpen={rideCalendarOpen}
+        onOpenMissions={() => setRideMissionOpen(true)}
+        overlayOpen={rideCalendarOpen || rideMissionOpen}
         isGuest={Boolean(user?.isAnonymous)}
         tier={userTier.tier}
         subscriptionStatus={userTier.subscriptionStatus}
@@ -3922,8 +3928,11 @@ export default function App() {
         user={user}
         configured={configured}
         soundEnabled={rideMomentSoundEnabled}
+        missions={rideMissions.state}
+        onMissionFlags={rideMissions.award}
       />
-      <RideCalendarSheet open={rideCalendarOpen} user={user} configured={configured} onClose={() => setRideCalendarOpen(false)} />
+      <RideCalendarSheet open={rideCalendarOpen} user={user} configured={configured} flags={rideMissions.state} onClose={() => setRideCalendarOpen(false)} />
+      <RideMissionSheet open={rideMissionOpen} user={user} configured={configured} missions={rideMissions} onClose={() => setRideMissionOpen(false)} />
 
       {publicRouteRequestModalRoute && user ? (
         <PublicRouteRequestModal

@@ -45,8 +45,8 @@ const RIDE_CALENDAR_STAR_MIN_METERS = 10;
 
 export const RIDE_CALENDAR_STAMP_NAME: Record<RideCalendarStampKind, string> = { smile: "스마일", sweat: "땀", fire: "열정 불꽃" };
 
-/** 결과 카드를 닫은 뒤 달력 팝업 시간표(ms) — 뜸 → 도장 낙하 → 쾅 → 별. 내려가는 것은 사용자가 닫을 때 */
-export const RIDE_CALENDAR_FX = { drop: 600, stamp: 1000, star: 1350, countMs: 900 } as const;
+/** 결과 카드를 닫은 뒤 달력 팝업 시간표(ms) — 뜸 → 도장 낙하 → 쾅 → 별 → (미션 완수면) 깃발. 내려가는 것은 사용자가 닫을 때 */
+export const RIDE_CALENDAR_FX = { drop: 600, stamp: 1000, star: 1350, countMs: 900, flag: 2100 } as const;
 const BASELINE_WINDOW_DAYS = 30;
 
 /** 기기 시간대 기준 날짜 열쇠 YYYY-MM-DD */
