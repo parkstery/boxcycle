@@ -13,6 +13,7 @@
 파일: 진단 묶음·인계·색인. 다음: 복구 정책→연령/표지→회귀시험·실폰. 코드/배포 변경 없음.
 
 12-18 Claude 배포 완료(88ffe121, Hosting, 운영 번들 index-DVx94PIW.js 확인): 인터벌 반복 칩·완주 연출(고정109) + 새 도로 연출·숫자 결과 카드(고정110) + 두 연출 소리(12-18: 「효과음」 켰을 때만, 반복 소리는 IntervalCompleteCelebration 이 냄 — 미푸시). 연출 상태는 NewRoadCelebrationStage(App 재렌더 시 activity 레이어 재계산 방지). 검증: quick1886·실앱 24 PASS·ride-entry 본 흐름 PASS(나머지 6건 기존 실패), ride-summary-compact 미완(9분 초과).
+12-19 재미 구조(문서만): [아이디어 모음](../reference/product/261219-Spinatlas-재미-구조-아이디어.md) · Chief 결정 B→A→C·C1 개정(고른 미션 허용)·연속 7일 중 5일·성격 자동추천+변경·체급 가안 확정. 기능·순서 미확정.
 12-18 푸시 게이트: 10-17 임시 부산물 8개+짝 3개 만료 30일 초과 → 코드 미사용 확인 후 삭제. 이전 배포 918f75d6(12-17, 다음 주행 카드 마커 오른쪽 등).
 
 페이서 트레이너·라이벌·도전 **취소(12-11 Chief, 단조로움)** — 코드 되돌림 완료, 원래 2명 모드. [README](20261211-pacer-rival-challenge/README.md) · 라이더 윤곽선 **기본 켜짐**(12-11 Chief, 키 `rtw.riderToon.v2`) a58fa0c7 푸시·Hosting 배포.
