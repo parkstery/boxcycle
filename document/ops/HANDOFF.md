@@ -3,16 +3,18 @@
 | 항목 | 값 |
 |---|---|
 | 담당 | **Codex**(12-01 인수) |
-| 갱신 | 12-16 Claude · 시작 버튼 게이트. |
+| 갱신 | 12-19 Claude · 주행 달력. |
 | 브랜치 | `main2` · 지형 기본1배 |
 | 운영 웹 확인 | 12-12 읽기 조회 · index-CTqNsRpW.js · HTML SHA 3e1585bd, 로컬 빌드 일치. |
 
 ## 진행 중
 
+12-19 Claude 주행 달력 구현·검증 완료, **미커밋**(고정111, 시안 QCpaku68). Chief 2차 지시 반영: 결과 카드 먼저 → 사용자가 닫으면 달력(닫을 때까지 머묾), 다시 보기 버튼은 「사용자 정보」 버튼 줄 맨 앞(메뉴 머리줄 버튼 제거). 파일: lib/ride/rideCalendar*·components/ride/RideCalendar*·hooks/useRideCalendarRides·App(calendarClosedRecordId)·UserInfoSheet. 검증: tsc·quick 1894/0·tidy 기준선·실앱 ride-calendar·new-road·summary/batch3/interval/next-ride 통과, ride-entry 본 흐름 단독 2회 통과(여러 시험 뒤에는 관전 데이터 유입으로 쉼 측정 실패), account-panel-tidy 기존 실패(4초 주행·stats-cal 기대 불일치). 다음: Chief 커밋·푸시·배포 승인.
+
 앱 1차 진단(Codex, 12-12) · [결과/다음](20261212-app-health/03-review.md). 주행·적립 확인, 백업·연령/표지·시험 공백.
 파일: 진단 묶음·인계·색인. 다음: 복구 정책→연령/표지→회귀시험·실폰. 코드/배포 변경 없음.
 
-12-18 Claude 배포 완료(88ffe121, Hosting, 운영 번들 index-DVx94PIW.js 확인): 인터벌 반복 칩·완주 연출(고정109) + 새 도로 연출·숫자 결과 카드(고정110) + 두 연출 소리(12-18: 「효과음」 켰을 때만, 반복 소리는 IntervalCompleteCelebration 이 냄 — 미푸시). 연출 상태는 NewRoadCelebrationStage(App 재렌더 시 activity 레이어 재계산 방지). 검증: quick1886·실앱 24 PASS·ride-entry 본 흐름 PASS(나머지 6건 기존 실패), ride-summary-compact 미완(9분 초과).
+12-18 Claude 배포 완료(88ffe121, Hosting, 운영 번들 index-DVx94PIW.js 확인): 인터벌 반복 칩·완주 연출(고정109) + 새 도로 연출·숫자 결과 카드(고정110) + 두 연출 소리(12-18: 「효과음」 켰을 때만, 반복 소리는 IntervalCompleteCelebration 이 냄 — 12-19 배포 index-LMC4-f_n.js). 연출 상태는 NewRoadCelebrationStage(App 재렌더 시 activity 레이어 재계산 방지). 검증: quick1886·실앱 24 PASS·ride-entry 본 흐름 PASS(나머지 6건 기존 실패), ride-summary-compact 미완(9분 초과).
 12-19 재미 구조(문서만): [아이디어 모음](../reference/product/261219-Spinatlas-재미-구조-아이디어.md) · Chief 결정 B→A→C·C1 개정(고른 미션 허용)·연속 7일 중 5일·성격 자동추천+변경·체급 가안 확정. 기능·순서 미확정.
 12-18 푸시 게이트: 10-17 임시 부산물 8개+짝 3개 만료 30일 초과 → 코드 미사용 확인 후 삭제. 이전 배포 918f75d6(12-17, 다음 주행 카드 마커 오른쪽 등).
 
@@ -20,24 +22,11 @@
 
 주행 잠금 해제(Claude) · 창 닫기·새로고침 시 sendBeacon release. E2E5·fn319·quick1871 PASS. [기록](20261211-ride-lease-exit-release.md). 6300cd19 푸시·배포 완료(12-11 Functions activeRide → Hosting).
 
-라이더 만화 cdf50232 배포·SHA 일치 [결과](20261210-rider-toon-outline/02-result.md). 당시 기본 꺼짐·미확정은 위 a58fa0c7 기본 켜짐으로 대체. 실폰 미확인.
 메뉴복구 [결과](20261210-menu-route-recovery.md) dda3cc58 커밋·미배포.
-
-소통(Codex) · f248a7c6 푸시·Hosting·Functions5 완료. 운영 HTML·JS·CSS SHA 일치.
-검증: quick1864·Functions319·빌드·800×360 채팅창/전체 주행 E2E 통과. 실폰 전.
-
-소통(Codex) · Functions5·Rules/색인6 운영 반영. 인증401·큐2 204·색인 READY·Functions319·주행 E2E 통과. Chief 개발 웹 두 계정 동시 주행 채팅 확인. 실폰 전.
-
-소통(Codex) · 차단·독립 방·Private Chat 1:1 격리 E2E3·격리9·Tasks3·웹 tsc/lint 통과.
 
 Chief 12-06 [확정 사항 반영](20261203-rider-social/12-design-reassessment.md) · Guest 관전 허용. 증빙4건 집계·상한 결정 대기. 기존 미커밋 코드 보존.
 
 다인 비용 1단계(Codex): 밀집 Trail RTDB 16명 제한 77940777 운영 반영. 하향 20인 −18.3%·50인 −67.3%, 단위3·replay25·실앱 밀집 전체 주행1·빌드 통과. 기존 idle 추가 3프레임 실패, 실폰 전. [기록](20261119-firestore-read-audit/10-multi-rider-relay-design.md).
-
-12-01 Fighting 1945bfb1(Codex) · Chief 절반 확인 · 5km 복원.
-고개 돌리기·파이팅 main2 배포 · quick1843·E2E PASS.
-P200 11클립 적용표 · 두 실기기 확인 전.
-[교체·자세·동작](20261111-rider15-app-integration/261130-rider15-교체-자세-동작-정리.md).
 
 11-30 P200 [이식 검증](20261111-rider15-app-integration/20261130-rider15-p200-reintegration-result.md) MiniMax구현·Codex감리: SHA3·계약7·quick1826 통과. f8634a52·49ad1931 푸시·배포. 남음: 운영 엄지척 오른손목·실폰 통풍구.
 
@@ -45,7 +34,7 @@ P200 11클립 적용표 · 두 실기기 확인 전.
 
 표고터치: [기록](20261111-rider15-app-integration/20261129-elevation-touch.md). 표고탭 숨긴 레일 터치 차단. map264/0·build·lint PASS. 실폰·배포 전.
 
-12-03 완료 내역 [보존 기록](20261203-handoff-background.md).
+12-03 완료 내역 [보존 기록](20261203-handoff-background.md) · 12-19 이전분 [보존 기록](20261219-handoff-background.md).
 
 **11-29 원문**: [12-02 보존 기록](20261202-handoff-background.md).
 

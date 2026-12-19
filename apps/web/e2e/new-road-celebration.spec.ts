@@ -79,6 +79,9 @@ test('새 도로 연출 → 숫자 결과 카드', async ({ page }, testInfo) =>
 
   await expect(fx).toBeHidden({ timeout: 6_000 })
   await expect(region).toHaveCSS('opacity', '1')
+  // 주행 달력은 결과 카드를 닫은 뒤에 뜬다(Chief 12-19 순서 변경)
+  const calendar = page.getByTestId('ride-calendar-fx')
+  await expect(calendar).toHaveCount(0)
   const sheet = page.getByRole('dialog', { name: '주행 결과', exact: true })
   await expect(sheet.locator('.ride-summary__hero-num')).toHaveText(fxNum)
   await expect(sheet.locator('.ride-summary__hero-pill')).toHaveText('내 도로')
@@ -90,4 +93,7 @@ test('새 도로 연출 → 숫자 결과 카드', async ({ page }, testInfo) =>
   expect(box.y + box.height).toBeLessThanOrEqual(361)
   await sheet.getByRole('button', { name: '저장 안 함', exact: true }).click()
   await expect(sheet).toBeHidden()
+  await expect(calendar).toBeVisible({ timeout: 5_000 })
+  await calendar.locator('.ride-cal__close').click()
+  await expect(calendar).toHaveCount(0)
 })

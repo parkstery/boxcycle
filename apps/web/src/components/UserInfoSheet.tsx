@@ -52,6 +52,10 @@ type UserInfoSheetProps = {
   onEditProfile?: () => void;
   /** 관리자 지표 시트 열기 — 관리자(isRouteReviewer)에게만 「관리」 버튼으로 노출 */
   onOpenAdmin?: () => void;
+  /** 주행 달력(Chief 12-19) — 결과 카드 뒤에 떴던 이번 달 달력을 다시 연다. 달력은 이 시트 위에 뜬다 */
+  onOpenCalendar?: () => void;
+  /** 달력이 위에 떠 있는 동안 이 시트는 포커스·Esc 를 넘긴다 */
+  calendarOpen?: boolean;
   user: User | null;
   recentSessions: StoredRideSession[];
   isGuest: boolean;
@@ -289,10 +293,11 @@ export function UserInfoSheet(props: UserInfoSheetProps) {
   const [confirmingLogout, setConfirmingLogout] = useState(false);
 
   const panelRef = useRef<HTMLElement>(null);
-  useDialogFocus(props.open && !intervalStatsOpen, panelRef);
+  const calendarOpen = Boolean(props.calendarOpen);
+  useDialogFocus(props.open && !intervalStatsOpen && !calendarOpen, panelRef);
 
   useEffect(() => {
-    if (!props.open) return;
+    if (!props.open || calendarOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (intervalStatsOpen) setIntervalStatsOpen(false);
@@ -301,7 +306,7 @@ export function UserInfoSheet(props: UserInfoSheetProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [props.open, onClose, intervalStatsOpen]);
+  }, [props.open, onClose, intervalStatsOpen, calendarOpen]);
 
   // 시트가 닫힐 때 펼침·로그아웃 확인을 default 로 리셋 — effect 대신 이전값 비교.
   const [prevOpen, setPrevOpen] = useState(props.open);
@@ -905,6 +910,11 @@ export function UserInfoSheet(props: UserInfoSheetProps) {
               </div>
             ) : (
               <>
+                {props.user && props.onOpenCalendar ? (
+                  <button type="button" className="user-info-sheet__btn" aria-haspopup="dialog" onClick={props.onOpenCalendar}>
+                    주행 달력
+                  </button>
+                ) : null}
                 {props.user ? (
                   <button type="button" className="user-info-sheet__btn" onClick={() => setIntervalStatsOpen(true)}>
                     인터벌 기록

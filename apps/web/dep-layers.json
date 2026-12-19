@@ -384,6 +384,8 @@
       "ride/celebrationSound.ts",
       "ride/intervalCelebration.ts",
       "ride/newRoadCelebration.ts",
+      "ride/rideCalendar.ts",
+      "ride/rideCalendarResult.ts",
       "ride/rideJoinPresenceBurst.ts",
       "ride/rideNetStatsMeter.ts",
       "ride/ridePulse.ts",

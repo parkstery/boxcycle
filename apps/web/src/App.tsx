@@ -52,6 +52,8 @@ import { useRideStartPulseKey } from "./hooks/useRideStartPulseKey";
 import { useRideInterval } from "./hooks/useRideInterval";
 import { RideSummarySheet } from "./components/ride/RideSummarySheet";
 import { NewRoadCelebrationStage } from "./components/ride/NewRoadCelebrationStage";
+import { RideCalendarStage } from "./components/ride/RideCalendarStage";
+import { RideCalendarSheet } from "./components/ride/RideCalendarSheet";
 import type { MapProjector } from "./components/map/useMapProjector";
 import { RideControlsAutoHide } from "./components/ride/RideControlsAutoHide";
 import { LeaderboardGlancePanel } from "./components/leaderboard/LeaderboardGlance";
@@ -1980,6 +1982,9 @@ export default function App() {
     (summarySheetVisible && (arrivalToastTick > 0 || lastEndedWasAdhoc !== null));
   /** 새 도로 연출 — 결과 카드 앞에 한 번(Chief 12-17). 지도 좌표 → 화면 좌표는 MapView 가 채운다. */
   const mapProjectorRef = useRef<MapProjector | null>(null);
+  const [rideCalendarOpen, setRideCalendarOpen] = useState(false);
+  /** 사용자가 결과 카드를 닫은 주행 — 그 뒤에 주행 달력을 띄운다(Chief 12-19 순서: 결과 → 달력) */
+  const [calendarClosedRecordId, setCalendarClosedRecordId] = useState<string | null>(null);
   // 탈퇴·게스트 초기화 직후 첫 화면에 한 번 — 읽은 뒤 지워 다음 새로고침엔 나오지 않는다
   const [startScreenNotice] = useState(readStartScreenNotice);
   const [introDismissed, setIntroDismissed] = useState(false);
@@ -2985,6 +2990,7 @@ export default function App() {
    * 같은 경로를 다시 타려면 카드의 「이어 달리기」가 다시 불러온다(처음부터는 RouteDock 보조 선택).
    */
   function closeSummaryAndReturnToIdleMap() {
+    if (lastRideResult) setCalendarClosedRecordId(lastRideResult.recordId);
     setSummarySheetVisible(false);
     resetArrivalToast();
     setLastEndedWasAdhoc(null);
@@ -3806,6 +3812,8 @@ export default function App() {
         user={user}
         homeCountry={userTier.homeCountry}
         recentSessions={recentSessions}
+        onOpenCalendar={() => setRideCalendarOpen(true)}
+        calendarOpen={rideCalendarOpen}
         isGuest={Boolean(user?.isAnonymous)}
         tier={userTier.tier}
         subscriptionStatus={userTier.subscriptionStatus}
@@ -3908,6 +3916,14 @@ export default function App() {
         onOpenLeaderboard={openLeaderboardPanel}
       />}
       </NewRoadCelebrationStage>
+      <RideCalendarStage
+        result={lastRideResult}
+        closedRecordId={calendarClosedRecordId}
+        user={user}
+        configured={configured}
+        soundEnabled={rideMomentSoundEnabled}
+      />
+      <RideCalendarSheet open={rideCalendarOpen} user={user} configured={configured} onClose={() => setRideCalendarOpen(false)} />
 
       {publicRouteRequestModalRoute && user ? (
         <PublicRouteRequestModal

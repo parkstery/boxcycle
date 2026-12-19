@@ -10,8 +10,9 @@
  *   시각은 NEW_ROAD_FX 와 같은 순서.
  */
 import { NEW_ROAD_FX } from "./newRoadCelebration";
+import { RIDE_CALENDAR_FX } from "./rideCalendar";
 
-export type CelebrationSoundKind = "intervalRepeat" | "intervalComplete" | "newRoad";
+export type CelebrationSoundKind = "intervalRepeat" | "intervalComplete" | "newRoad" | "calendarStamp";
 
 let ctxShared: AudioContext | null = null;
 
@@ -107,6 +108,18 @@ function schedule(kind: CelebrationSoundKind, ctx: AudioContext, out: AudioNode,
     }
     for (let i = 0; i < 7; i += 1) {
       v.push(tone(ctx, out, t0 + 0.9 + i * 0.17, { freq: [NOTE.E6, NOTE.G6, NOTE.A6, NOTE.D6][i % 4] * 1.5, dur: 0.12, type: "sine", gain: 0.08 }));
+    }
+    return v;
+  }
+  if (kind === "calendarStamp") {
+    const s = (ms: number) => t0 + ms / 1000;
+    const fx = RIDE_CALENDAR_FX;
+    // 휙 — 도장이 떨어짐, 쾅 — 칸에 찍힘, 똑딱 — 이번 달 거리가 올라감
+    v.push(sweep(ctx, out, s(fx.drop), { from: 1800, to: 320, dur: (fx.stamp - fx.drop) / 1000, gain: 0.16, q: 1.5 }));
+    v.push(tone(ctx, out, s(fx.stamp), { freq: 110, to: 46, dur: 0.4, type: "sine", gain: 0.85, attack: 0.004 }));
+    v.push(sweep(ctx, out, s(fx.stamp), { from: 2400, to: 800, dur: 0.08, gain: 0.32, type: "bandpass", q: 0.8, attack: 0.003 }));
+    for (let i = 0; i < 6; i += 1) {
+      v.push(tone(ctx, out, s(fx.stamp) + 0.06 + i * (fx.countMs / 1000 / 6), { freq: 1000 + i * 110, dur: 0.04, type: "square", gain: 0.045, attack: 0.003 }));
     }
     return v;
   }

@@ -58,6 +58,8 @@ export type StoredRideSession = {
    * 필드 없음 = 지역을 모름(옛 주행·셀 없음) — 지역 집계에서 빠진다.
    */
   regionDistances?: { country: string | null; admin1: string | null; meters: number }[];
+  /** 이 주행이 새로 더한 도로(m, 서버 `conquestResult.newMeters`). 없음 = 모름(로컬판·집계 전) — 주행 달력의 분홍 별 근거. */
+  newRoadMeters?: number;
 };
 
 export function loadRideSessions(): StoredRideSession[] {

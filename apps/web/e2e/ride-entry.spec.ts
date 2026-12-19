@@ -140,6 +140,7 @@ test.describe('실주행 진입 시퀀스', () => {
       { timeout: 25_000 }).toBeGreaterThan(0.11)
     // 주행 조작은5초 뒤 자동 숨김된다. 기존 키보드 입력으로 다시 표시한다.
     await page.keyboard.press('Shift')
+    const rideEndAt = await page.evaluate(() => Math.round(performance.now()))
     await page.getByRole('button', { name: '주행 종료', exact: true }).click()
     await expect(page.getByRole('region', { name: '주행 결과', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeHidden()
@@ -151,8 +152,9 @@ test.describe('실주행 진입 시퀀스', () => {
     await page.waitForTimeout(1100)
     expect((await hud.innerText()).match(/시간\s*([\d:]+)/)?.[1]).toBe(endedTime)
     await page.screenshot({ path: testInfo.outputPath('ended-result-without-randomuuid.png') })
-    // 새 도로 연출(12-17)이 끝난 뒤 결과 카드가 드러난다 — 지도 쉼은 그 뒤에 잰다.
+    // 새 도로 연출(12-17)이 끝난 뒤 결과 카드가 드러난다 — 지도 쉼은 그 뒤에 잰다. 주행 달력은 카드를 닫은 뒤(12-19).
     await expect(page.locator('.new-road-fx')).toHaveCount(0, { timeout: 10_000 })
+    await expect(page.getByRole('region', { name: '주행 결과', exact: true })).toHaveCSS('opacity', '1', { timeout: 10_000 })
     await page.waitForTimeout(2500)
     const idleRender = await page.evaluate(async () => {
       const map = (window as Window & { __RTW_MAP__?: {
@@ -162,7 +164,7 @@ test.describe('실주행 진입 시퀀스', () => {
       } }).__RTW_MAP__
       if (!map) throw new Error('시험 지도 없음')
       // 종료 저장 뒤 도착하는 소스 응답까지 정착시킨다. 지속 렌더가 남으면 통과하지 못한다.
-      await new Promise<void>((resolve, reject) => {
+      const settle = () => new Promise<void>((resolve, reject) => {
         let quiet = 0
         const sources: string[] = []
         const sourceData = (event?: { sourceId?: string }) => { if (event?.sourceId && sources.length < 20) sources.push(event.sourceId) }
@@ -176,27 +178,51 @@ test.describe('실주행 진입 시퀀스', () => {
         map.on('render', arm)
         arm()
       })
-      let renders = 0
-      const updates: string[] = []
-      const originalUpdate = Reflect.get(map, '_update')
-      if (typeof originalUpdate === 'function') Reflect.set(map, '_update', function (this: unknown, ...args: unknown[]) {
-        if (updates.length < 12) updates.push(new Error().stack ?? '')
-        return Reflect.apply(originalUpdate, this, args)
-      })
-      const note = () => { renders++ }
-      map.on('render', note)
-      try {
-        await new Promise(resolve => setTimeout(resolve, 1500))
-        const resting = renders
-        map.panBy([12, 0], { duration: 0 })
-        await new Promise(resolve => setTimeout(resolve, 500))
-        return { resting, interaction: renders - resting, updates }
-      } finally {
-        map.off('render', note)
-        if (typeof originalUpdate === 'function') Reflect.set(map, '_update', originalUpdate)
+      // 쉬는 1.5초 동안의 렌더 수와 갱신된 소스. 새 데이터가 도착해(content) 그린 것은 지속 렌더가 아니다 —
+      // 주행 직후 활동 표시는 내 주행을 올리려고 잠시 더 자주 읽는다(armPostRideActivityWatch). 그때는 다시 정착시켜 잰다.
+      const measureRest = async () => {
+        let renders = 0
+        const updates: string[] = []
+        const originalUpdate = Reflect.get(map, '_update')
+        if (typeof originalUpdate === 'function') Reflect.set(map, '_update', function (this: unknown, ...args: unknown[]) {
+          if (updates.length < 12) updates.push(new Error().stack ?? '')
+          return Reflect.apply(originalUpdate, this, args)
+        })
+        const restSources: string[] = []
+        let contentArrived = false
+        const restSource = (event?: { sourceId?: string; sourceDataType?: string }) => {
+          if (event?.sourceDataType === 'content') contentArrived = true
+          if (event?.sourceId && restSources.length < 20) restSources.push(`${event.sourceId}:${event.sourceDataType ?? ''}@${Math.round(performance.now())}`)
+        }
+        const note = () => { renders++ }
+        map.on('render', note)
+        map.on('sourcedata', restSource)
+        try {
+          await new Promise(resolve => setTimeout(resolve, 1500))
+          return { renders, contentArrived, updates: [restSources.join(' '), ...updates.map((u) => u.split('\n').slice(0, 6).join(' | '))] }
+        } finally {
+          map.off('render', note)
+          map.off('sourcedata', restSource)
+          if (typeof originalUpdate === 'function') Reflect.set(map, '_update', originalUpdate)
+        }
       }
+      let rest = { renders: 0, contentArrived: false, updates: [] as string[] }
+      const tries: string[] = []
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await settle()
+        rest = await measureRest()
+        tries.push(`${rest.renders}${rest.contentArrived ? '+data' : ''}`)
+        if (rest.renders === 0 || !rest.contentArrived) break
+      }
+      let interaction = 0
+      const noteInteraction = () => { interaction++ }
+      map.on('render', noteInteraction)
+      map.panBy([12, 0], { duration: 0 })
+      await new Promise(resolve => setTimeout(resolve, 500))
+      map.off('render', noteInteraction)
+      return { resting: rest.renders, interaction, updates: [`tries=${tries.join(',')}`, ...rest.updates] }
     })
-    expect(idleRender.resting, JSON.stringify(idleRender.updates)).toBe(0)
+    expect(idleRender.resting, JSON.stringify({ rideEndAt, updates: idleRender.updates })).toBe(0)
     expect(idleRender.interaction).toBeGreaterThan(0)
     expect(pageErrors).toEqual([])
   })

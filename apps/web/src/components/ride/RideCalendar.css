@@ -1,0 +1,54 @@
+/* 주행 달력(Chief 2026-12-19 시안 A안) — 폰 가로 800×360 기준 실제 px. 왼쪽 요약판 + 오른쪽 한 달 칸. */
+.ride-cal { display:flex; width:min(500px, calc(100vw - 16px)); max-height:calc(100dvh - 16px); border-radius:12px; overflow:hidden; background:#fff; color:#121417; box-shadow:0 10px 30px rgba(10,8,30,.45); font-family:var(--rtw-font-family, inherit); }
+.ride-cal__summary { flex:0 0 170px; box-sizing:border-box; padding:16px 14px 14px; background:#eef3fc; display:flex; flex-direction:column; min-width:0; }
+.ride-cal__label { font-size:11px; font-weight:700; letter-spacing:.12em; color:#5e6472; }
+.ride-cal__total { margin-top:7px; display:flex; align-items:baseline; gap:4px; color:#2457d6; font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-variant-numeric:tabular-nums; }
+.ride-cal__total b { font-size:56px; line-height:.95; font-weight:700; }
+.ride-cal__total span { font-size:17px; font-weight:700; }
+.ride-cal__days { margin-top:5px; display:flex; align-items:baseline; gap:3px; }
+.ride-cal__days b { font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-size:26px; line-height:1; font-weight:700; }
+.ride-cal__days span { font-size:13px; font-weight:700; }
+.ride-cal__base { margin:8px 0 0; font-size:11px; line-height:1.4; color:#4b5160; }
+.ride-cal__legend { margin:auto 0 0; padding:10px 0 0; list-style:none; display:flex; flex-direction:column; gap:5px; }
+.ride-cal__legend li { display:flex; align-items:center; gap:6px; font-size:11px; color:#2a2e37; }
+.ride-cal__main { flex:1; min-width:0; box-sizing:border-box; padding:10px 14px 12px; display:flex; flex-direction:column; gap:5px; }
+.ride-cal__head { display:flex; align-items:center; min-height:30px; }
+.ride-cal__title { flex:1; margin:0; font-size:15px; font-weight:800; }
+.ride-cal__close { width:32px; height:32px; border:0; border-radius:50%; background:#f2f3f5; color:#2a2e37; display:grid; place-items:center; cursor:pointer; padding:0; }
+.ride-cal__week, .ride-cal__grid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); column-gap:4px; }
+.ride-cal__week { font-size:10px; color:#5e6472; text-align:center; }
+.ride-cal__grid { margin:0; padding:0; list-style:none; row-gap:3px; }
+.ride-cal__cell { position:relative; height:38px; border-radius:6px; box-sizing:border-box; }
+.ride-cal__cell--today { background:#eef3fc; border:1.5px solid #2457d6; }
+.ride-cal__date { position:absolute; left:3px; top:2px; font-size:10px; font-weight:700; line-height:1; color:#4b5160; }
+.ride-cal__cell--future .ride-cal__date { color:#8a909c; }
+.ride-cal__stamp { position:absolute; left:50%; top:3px; width:23px; height:23px; margin-left:-11.5px; transform:rotate(var(--rot, 0deg)); opacity:.95; }
+.ride-cal__stamp svg { display:block; }
+.ride-cal__star { position:absolute; right:1px; top:1px; }
+.ride-cal__km { position:absolute; left:0; right:0; bottom:1px; text-align:center; font-family:var(--rtw-font-num, "Saira Condensed", sans-serif); font-size:10px; font-weight:700; line-height:1; color:#121417; }
+.ride-cal__ink { position:absolute; left:50%; top:14.5px; width:23px; height:23px; margin:-11.5px 0 0 -11.5px; border-radius:50%; border:2px solid #2457d6; opacity:0; pointer-events:none; }
+
+/* 주행 직후 팝업 — 시각은 RIDE_CALENDAR_FX 와 같다(0.6초 낙하 · 1.0초 쾅 · 1.35초 별 · 3.6초 내려감 · 4.1초 끝) */
+.ride-cal-fx { position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; padding-top:env(safe-area-inset-top, 0px); }
+.ride-cal-fx::before { content:""; position:absolute; inset:0; background:rgba(10,12,34,.6); animation:ride-cal-dim .3s ease both; }
+.ride-cal-fx__panel { position:relative; z-index:2; animation:ride-cal-pop .35s cubic-bezier(.2,.9,.25,1.1) both; }
+.ride-cal-fx__shake { animation:ride-cal-shake .35s linear 1s; }
+.ride-cal-fx__skip { position:absolute; inset:0; z-index:1; border:0; padding:0; margin:0; background:transparent; cursor:pointer; }
+.ride-cal-fx .ride-cal__stamp--drop { animation:ride-cal-drop .4s cubic-bezier(.55,0,.8,.2) .6s both; }
+.ride-cal-fx .ride-cal__ink { animation:ride-cal-ink .7s ease-out 1s both; }
+.ride-cal-fx .ride-cal__star--pop { animation:ride-cal-star .5s cubic-bezier(.2,1.6,.4,1) 1.35s both; }
+@keyframes ride-cal-dim { from { opacity:0; } to { opacity:1; } }
+@keyframes ride-cal-pop { from { transform:scale(.92); opacity:0; } to { transform:scale(1); opacity:1; } }
+@keyframes ride-cal-shake { 25% { transform:translate(-4px,3px); } 50% { transform:translate(3px,-2px); } 75% { transform:translate(-2px,1px); } }
+@keyframes ride-cal-drop { from { transform:scale(3.4) rotate(-26deg); opacity:0; } to { transform:scale(1) rotate(-8deg); opacity:.95; } }
+@keyframes ride-cal-ink { from { transform:scale(.4); opacity:.9; } to { transform:scale(2.6); opacity:0; } }
+@keyframes ride-cal-star { from { transform:scale(0) rotate(-90deg); } to { transform:scale(1) rotate(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .ride-cal-fx::before, .ride-cal-fx__panel, .ride-cal-fx__shake, .ride-cal-fx .ride-cal__stamp--drop, .ride-cal-fx .ride-cal__ink, .ride-cal-fx .ride-cal__star--pop { animation:none; }
+}
+
+/* 메뉴의 「주행 달력」 */
+.ride-cal-sheet { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; }
+.ride-cal-sheet__scrim { position:absolute; inset:0; border:0; padding:0; margin:0; background:rgba(0,0,0,.4); cursor:pointer; }
+.ride-cal-sheet__panel { position:relative; }
+.ride-cal-sheet__loading { position:relative; padding:14px 18px; border-radius:12px; background:#fff; font-size:13px; color:#4b5160; }

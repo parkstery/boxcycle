@@ -288,6 +288,13 @@ export function loadRecentRideSessionsShared(
   );
 }
 
+/** 서버 집계(`conquestResult.newMeters`)가 있으면 그 값, 없으면 필드를 두지 않는다. */
+function parseNewRoadMetersField(raw: unknown): { newRoadMeters?: number } {
+  if (!raw || typeof raw !== "object") return {};
+  const n = Number((raw as Record<string, unknown>).newMeters);
+  return Number.isFinite(n) && n >= 0 ? { newRoadMeters: n } : {};
+}
+
 function parseRideSessionDoc(id: string, data: Partial<RideDoc>): StoredRideSession {
       const endedAt =
         data.endedAt instanceof Timestamp
@@ -331,6 +338,7 @@ function parseRideSessionDoc(id: string, data: Partial<RideDoc>): StoredRideSess
         sessionStartPlaceLabel: trimmedOrNull(data.sessionStartPlaceLabel) ?? undefined,
         sessionEndPlaceLabel: trimmedOrNull(data.sessionEndPlaceLabel) ?? undefined,
         regionDistances: parseRegionDistances((data as Record<string, unknown>).regionDistances),
+        ...parseNewRoadMetersField((data as Record<string, unknown>).conquestResult),
       };
 
 }
