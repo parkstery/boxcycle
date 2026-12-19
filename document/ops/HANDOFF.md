@@ -10,7 +10,7 @@
 ## 진행 중
 
 12-19 Claude 주행 달력 052cf6c8 푸시·Hosting 배포(운영 index-gVDhf1ba.js 일치, 고정111): 결과 카드 → 닫으면 달력, 다시 보기는 「사용자 정보」 버튼 줄. 검증 quick1894·실앱 E2E 통과(account-panel-tidy 기존 실패).
-12-19 Claude 주행 미션 구현 완료·미커밋(시안 YWARtg8w, 고정112): userPrivate.rideMissions(**Rules 배포 필요**)·calorie 쓰기 merge. 검증 quick1900·Rules 22/22·e2e ride-mission·ride-calendar·new-road·calorie-profile-sync·ride-entry:57·ui-redesign-batch3 통과. 다음: Chief 승인 후 커밋·푸시·Hosting+firestore:rules 배포, 폰 확인.
+12-19 Claude 주행 미션 bef3e226 푸시·Firestore Rules·Hosting 배포(운영 index-BUXD5U2X.js 일치, 시안 YWARtg8w, 고정112): userPrivate.rideMissions·calorie 쓰기 merge. 검증 quick1900·Rules 22/22·e2e ride-mission·ride-calendar·new-road·calorie-profile-sync·ride-entry:57·ui-redesign-batch3 통과. 미확인: 폰·회원 계정 버튼 줄.
 
 앱 1차 진단(Codex, 12-12) · [결과/다음](20261212-app-health/03-review.md). 주행·적립 확인, 백업·연령/표지·시험 공백.
 파일: 진단 묶음·인계·색인. 다음: 복구 정책→연령/표지→회귀시험·실폰. 코드/배포 변경 없음.
