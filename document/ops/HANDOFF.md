@@ -9,7 +9,7 @@
 
 ## 진행 중
 
-12-19 Claude 주행 달력 052cf6c8 배포(고정111). 12-20 고스트 구현 완료·미커밋(시안 1Azu7o4s, 고정113): rides 문서 ghostKey·ghostTrack(50 m마다 초)·색인(userId·ghostKey·endedAt)+ghostTrack 색인 제외, 같은 키 바로 지난 주행, 설정 「고스트」. 검증 quick1906·e2e ride-ghost·ride-entry:57·pacer-solo·elevation-panel·new-road 통과, compact-controls 5건 기존 실패 추정. 다음: 커밋·푸시·indexes+Hosting 배포 승인.
+12-19 Claude 주행 달력 052cf6c8 배포(고정111). 12-20 고스트 57d52753 푸시·Firestore indexes·Hosting 배포(운영 index-C6LdKZ1M.js 일치, 시안 1Azu7o4s, 고정113): rides ghostKey·ghostTrack(50 m마다 초)·색인 userId·ghostKey·endedAt(생성 상태 미확인). 4bc1522a dev-tools 만료 정리(preview 상시, 일회성 2개 삭제). 미확인: 폰·회원 설정 칸·30 m 밖 「지난번」 이름표. compact-controls 5건 기존 실패 추정.
 12-19 Claude 주행 미션 bef3e226 푸시·Firestore Rules·Hosting 배포(운영 index-BUXD5U2X.js 일치, 시안 YWARtg8w, 고정112): userPrivate.rideMissions·calorie 쓰기 merge. 검증 quick1900·Rules 22/22·e2e ride-mission·ride-calendar·new-road·calorie-profile-sync·ride-entry:57·ui-redesign-batch3 통과. 미확인: 폰·회원 계정 버튼 줄.
 
 앱 1차 진단(Codex, 12-12) · [결과/다음](20261212-app-health/03-review.md). 주행·적립 확인, 백업·연령/표지·시험 공백.
