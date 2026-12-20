@@ -15,6 +15,8 @@ import {
 import type { LineStringGeometry, LngLat } from "../lib/geo/geo";
 import { MAX_ROUTE_WAYPOINTS } from "../lib/geo/routeWaypoints";
 import { resolveAdhocSaveServerAction } from "../lib/route/adhocSaveAsUserRoutePolicy";
+import { rideGhostKey } from "../lib/ride/ghost/ghostTrack";
+import { adoptUnkeyedRideGhost } from "../lib/ride/repo/rideGhostCloud";
 import { lockRouteWorkspaceDuringRide } from "../lib/route/routeWorkspaceLock";
 import {
   clearSavedRoutesLocal,
@@ -281,6 +283,8 @@ export function useSavedRoutesWorkspace(options: UseSavedRoutesWorkspaceOptions)
         throw new Error("Firebase 설정이 필요합니다.");
       }
       const saved = await saveRouteToFirestore({ ...base, userId: uid }, user!);
+      const ghostKey = rideGhostKey(saved.id, null);
+      if (rideId && ghostKey) adoptUnkeyedRideGhost(uid, rideId, ghostKey, saved.distanceMeters);
       // rideId null: 진행률·promote 는 기록하되 lastRideId 는 "" 로 전달(promote 와 동일).
       // updateSavedRouteProgress 가 shouldWrite 일 때만 lastRideId 를 덮는다.
       const rideIdForWrite = rideId ?? "";

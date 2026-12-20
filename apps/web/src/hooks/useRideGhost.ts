@@ -1,5 +1,5 @@
 import type { User } from "firebase/auth";
-import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { alignGhostRun, rideGhostKey, type GhostRun, type GhostTrack } from "../lib/ride/ghost/ghostTrack";
 import { loadLatestRideGhost, type RideGhostForSave } from "../lib/ride/repo/rideGhostCloud";
 import type { RideSessionStatus } from "./useVirtualRideSession";
@@ -15,11 +15,13 @@ type Options = {
   publicationIdRef: RefObject<string | null>;
   startOffsetMetersRef: MutableRefObject<number>;
   takeGhostTrack: () => GhostTrack | null;
+  /** 저장 경로의 `lastRideId` — 경로를 저장하기 전에 달린 주행은 키 없이 저장돼 있다 */
+  savedRouteLastRideId: (savedRouteId: string) => string | null;
 };
 
 /**
  * 고스트 — 주행이 시작되면 같은 경로(저장 경로·공개 코스)의 바로 지난 주행 기록을 불러와
- * 내 출발 지점에 맞춘다. 끝나면 이번 주행 기록을 같은 키로 넘긴다.
+ * 내 출발 지점에 맞춘다. 끝나면 이번 주행 기록을 같은 키로 넘긴다(키가 없으면 기록만).
  */
 export function useRideGhost(options: Options): {
   run: GhostRun | null;
@@ -27,6 +29,10 @@ export function useRideGhost(options: Options): {
 } {
   const { user, configured, rideStatus, activeRideId, routeDistanceMeters, takeGhostTrack } = options;
   const { loadedSavedRouteIdRef, publicationIdRef, startOffsetMetersRef } = options;
+  const lastRideIdRef = useRef(options.savedRouteLastRideId);
+  useLayoutEffect(() => {
+    lastRideIdRef.current = options.savedRouteLastRideId;
+  });
   const [loaded, setLoaded] = useState<{ rideId: string; run: GhostRun } | null>(null);
   const sessionRef = useRef<{ rideId: string; key: string | null } | null>(null);
   const running = rideStatus !== "idle";
@@ -34,12 +40,14 @@ export function useRideGhost(options: Options): {
 
   useEffect(() => {
     if (!running || !activeRideId || !uid) return;
-    const key = rideGhostKey(loadedSavedRouteIdRef.current, publicationIdRef.current);
+    const savedRouteId = loadedSavedRouteIdRef.current;
+    const key = rideGhostKey(savedRouteId, publicationIdRef.current);
     sessionRef.current = { rideId: activeRideId, key };
     if (!key || !configured) return;
     const startM = startOffsetMetersRef.current;
+    const fallbackRideId = savedRouteId && key.startsWith("r:") ? lastRideIdRef.current(savedRouteId) : null;
     let alive = true;
-    loadLatestRideGhost(uid, key, routeDistanceMeters)
+    loadLatestRideGhost(uid, key, routeDistanceMeters, { fallbackRideId, usable: (t) => alignGhostRun(t, startM) != null })
       .then((track) => {
         const run = track ? alignGhostRun(track, startM) : null;
         if (alive && run) setLoaded({ rideId: activeRideId, run });
@@ -53,11 +61,11 @@ export function useRideGhost(options: Options): {
   }, [running, activeRideId, uid, configured, routeDistanceMeters, loadedSavedRouteIdRef, publicationIdRef, startOffsetMetersRef]);
 
   const takeRideGhost = useCallback((): RideGhostForSave | null => {
-    const key = sessionRef.current?.key ?? null;
-    if (!key) return null;
+    // 시작 때 키가 없던 주행(저장 전 경로)도 기록은 남긴다 — 결과 카드에서 저장하면 키가 붙는다
+    const key = sessionRef.current?.key ?? rideGhostKey(loadedSavedRouteIdRef.current, publicationIdRef.current);
     const track = takeGhostTrack();
     return track ? { key, track } : null;
-  }, [takeGhostTrack]);
+  }, [takeGhostTrack, loadedSavedRouteIdRef, publicationIdRef]);
 
   const run = running && loaded && loaded.rideId === activeRideId ? loaded.run : null;
   return { run, takeRideGhost };

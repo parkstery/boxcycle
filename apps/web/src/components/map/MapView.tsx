@@ -2671,10 +2671,9 @@ export function MapView({
       const geom = routeGeometryRef.current;
       const clock = sampleRideClockMsRef.current;
       if (!run || !showSprites || !geom || !clock || (session !== "running" && session !== "paused")) return null;
-      const selfDistM = sampleLiveDistMRef.current?.(epochMs) ?? null;
-      if (selfDistM == null) return null;
+      if (sampleLiveDistMRef.current?.(epochMs) == null) return null;
       return buildGhostFrameFeature({
-        run, clockSec: clock(epochMs) / 1000, selfDistM, geometry: geom, routeLenM: lineStringLengthMeters(geom),
+        run, clockSec: clock(epochMs) / 1000, geometry: geom, routeLenM: lineStringLengthMeters(geom),
         dtSec, running: session === "running", state: ghostFrameStateRef.current,
       });
     };

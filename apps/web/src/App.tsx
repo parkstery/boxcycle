@@ -938,6 +938,7 @@ export default function App() {
   const rideGhost = useRideGhost({
     user, configured, rideStatus, activeRideId, routeDistanceMeters, takeGhostTrack,
     loadedSavedRouteIdRef, publicationIdRef: activePublicationIdRef, startOffsetMetersRef,
+    savedRouteLastRideId: (id) => savedRoutes.find((r) => r.id === id)?.lastRideId ?? null,
   });
   const ghostRun = ghostEnabled ? rideGhost.run : null;
   const ghostGap = ghostRun

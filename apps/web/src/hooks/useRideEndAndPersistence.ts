@@ -8,7 +8,7 @@ import {
 } from "../lib/route/repo/firestoreSavedRoutes";
 import { markRouteActivityRideCompletedOptimistic } from "../lib/activity/repo/firestoreRouteActivity";
 import { saveRideSessionToFirestore } from "../lib/ride/repo/firestoreRides";
-import { rememberLatestRideGhost, stashRideGhostForSave, type RideGhostForSave } from "../lib/ride/repo/rideGhostCloud";
+import { rememberLatestRideGhost, rememberUnkeyedRideGhost, stashRideGhostForSave, type RideGhostForSave } from "../lib/ride/repo/rideGhostCloud";
 import {
   persistRideEndCore,
   persistDiscardedRideSavedRouteProgress,
@@ -450,7 +450,8 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
       const ghost = takeRideGhost?.() ?? null;
       if (ghost) {
         stashRideGhostForSave(record.id, ghost);
-        rememberLatestRideGhost(user.uid, ghost.key, ghost.track, routeDistanceMeters);
+        if (ghost.key) rememberLatestRideGhost(user.uid, ghost.key, ghost.track, routeDistanceMeters);
+        else rememberUnkeyedRideGhost(record.id, ghost.track, routeDistanceMeters);
       }
       /**
        * geocoding · publication 해소 후 `persistRideEndCore` 로 위임.

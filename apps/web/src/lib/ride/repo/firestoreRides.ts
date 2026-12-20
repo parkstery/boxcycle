@@ -238,7 +238,7 @@ export async function saveRideSessionToFirestore(input: {
   const netStats = takeRideNetStats();
   const ghost = takeRideGhostForSave(input.session.id);
   if (ghost) {
-    docData.ghostKey = ghost.key;
+    if (ghost.key) docData.ghostKey = ghost.key;
     docData.ghostTrack = ghost.track;
   }
 
