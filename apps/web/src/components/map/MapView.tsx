@@ -125,6 +125,8 @@ import {
   stepPacerWorld,
   type PacerWorld,
 } from "../../lib/ride/pacer/pacerMotion";
+import type { GhostRun } from "../../lib/ride/ghost/ghostTrack";
+import { buildGhostFrameFeature, type GhostFrameState } from "./mapViewGhost";
 import { MAP_PEER_SPRITE_MIN_ZOOM } from "../../lib/ride/rideSyncPolicy";
 import { applyCoverageOverlayMode } from "../../services/coverageOverlaySync";
 import type { GlobalLivePresenceDot } from "../../hooks/useGlobalLivePresence";
@@ -300,6 +302,11 @@ export type MapViewProps = {
   sampleLiveDistM?: (frameEpochMs?: number) => number | null;
   /** 혼자 달릴 때 로컬 페이서. 기본 켜짐. */
   pacerEnabled?: boolean;
+  /** 고스트(지난번의 나) — 주행 시계(`sampleRideClockMs`)로 같은 시간의 자리에 그린다 */
+  ghostRun?: GhostRun | null;
+  sampleRideClockMs?: (frameEpochMs?: number) => number;
+  /** 고도 막대의 지난번 위치 */
+  ghostLngLat?: LngLat | null;
   /** 내 위치 마커 페달 애니메이션(주행/일시정지·가상 속도). 없으면 스프라이트만 정지 표시 */
   liveRiderMotion?: LiveRiderMotion | null;
   /** 주행 중 내 머리 위 표시(닉네임·guest1 등). 없으면 태그 숨김 */
@@ -516,6 +523,9 @@ export function MapView({
   sampleLiveLngLat,
   sampleLiveDistM,
   pacerEnabled = true,
+  ghostRun = null,
+  sampleRideClockMs,
+  ghostLngLat = null,
   liveRiderMotion,
   liveRiderNametag,
   mapStyle,
@@ -624,6 +634,8 @@ export function MapView({
   const prevLiveForBearingRef = useRef<LngLat | null>(null);
   const liveCrankPhaseRevRef = useRef(0);
   const rideDisplayLoopRef = useRef<ReturnType<typeof startRideDisplayLoop> | null>(null);
+  /** 표시 루프 한 프레임 — 주행이 끝나 루프가 멈출 때 페이서·고스트를 지우는 마지막 한 번 */
+  const rideDisplayTickRef = useRef<((now: number) => void) | null>(null);
   const peerDomMarkersRef = useRef(new Map<string, mapboxgl.Marker>());
   const glbLiveNametagMarkerRef = useRef<mapboxgl.Marker | null>(null);
   const glbLiveNametagElRef = useRef<HTMLDivElement | null>(null);
@@ -663,6 +675,9 @@ export function MapView({
   const sampleLiveLngLatRef = useRef(sampleLiveLngLat);
   const sampleLiveDistMRef = useRef(sampleLiveDistM);
   const pacerEnabledRef = useRef(pacerEnabled);
+  const ghostRunRef = useRef(ghostRun);
+  const sampleRideClockMsRef = useRef(sampleRideClockMs);
+  const ghostFrameStateRef = useRef<GhostFrameState>({ phaseRev: 0 });
   const pacerWorldRef = useRef<PacerWorld | null>(null);
   const pacerPrevStatusRef = useRef<string | null>(null);
   const pacerDiagRef = useRef({
@@ -818,6 +833,8 @@ export function MapView({
   useAssignRef(sampleLiveDistMRef, sampleLiveDistM);
 
   useAssignRef(pacerEnabledRef, pacerEnabled);
+  useAssignRef(ghostRunRef, ghostRun);
+  useAssignRef(sampleRideClockMsRef, sampleRideClockMs);
 
   useEffect(() => {
     if (!import.meta.env.DEV || typeof window === "undefined") return;
@@ -2648,6 +2665,19 @@ export function MapView({
       };
       return features;
     };
+    const stepGhostForFrame = (dtSec: number, showSprites: boolean, epochMs: number): PeerDomGJFeature | null => {
+      const run = ghostRunRef.current;
+      const session = liveRiderMotionRef.current?.sessionStatus;
+      const geom = routeGeometryRef.current;
+      const clock = sampleRideClockMsRef.current;
+      if (!run || !showSprites || !geom || !clock || (session !== "running" && session !== "paused")) return null;
+      const selfDistM = sampleLiveDistMRef.current?.(epochMs) ?? null;
+      if (selfDistM == null) return null;
+      return buildGhostFrameFeature({
+        run, clockSec: clock(epochMs) / 1000, selfDistM, geometry: geom, routeLenM: lineStringLengthMeters(geom),
+        dtSec, running: session === "running", state: ghostFrameStateRef.current,
+      });
+    };
     const tickBody = (now: number) => {
       const tickClock = openFrameBreakdownTick();
       try {
@@ -2740,7 +2770,9 @@ export function MapView({
       tickClock?.mark("peer");
       const pacerFeatures = stepPacersForFrame(dt, showPeerSprites, epochMs);
       tickClock?.mark("pacer");
-      const markerFeatures = [...(fc.features as PeerDomGJFeature[]), ...pacerFeatures].map((f) => ({ ...f, geometry: { ...f.geometry } }));
+      const ghostFeature = stepGhostForFrame(dt, showPeerSprites, epochMs);
+      const localFeatures = ghostFeature ? [...pacerFeatures, ghostFeature] : pacerFeatures;
+      const markerFeatures = [...(fc.features as PeerDomGJFeature[]), ...localFeatures].map((f) => ({ ...f, geometry: { ...f.geometry } }));
       tickClock?.mark("markers");
       const riderLayerReady =
         RIDER_PROTOTYPE_MODE === "glb"
@@ -2799,7 +2831,7 @@ export function MapView({
           turnLiveIds.push("live-self");
         }
         appendPeerDisplaySpecs(specs, fc.features, riderTurnRef.current, peerTurnDistPrevRef.current, dt, turnDt, turnLiveIds);
-        for (const f of pacerFeatures) {
+        for (const f of localFeatures) {
           const phaseRev = f.properties.phaseRev;
           const pacerSpeed = f.properties.speedMps ?? 0;
           const pacerTurn = riderTurnRef.current.update(
@@ -2818,6 +2850,7 @@ export function MapView({
             phaseRev,
             leanDeg: pacerTurn.leanDeg,
             speedMps: pacerSpeed,
+            ghost: f === ghostFeature,
           });
           turnLiveIds.push(f.properties.id);
         }
@@ -2887,6 +2920,7 @@ export function MapView({
         /* noop — 다음 프레임 재시도 */
       }
     };
+    rideDisplayTickRef.current = tick;
     const element = containerRef.current;
     if (!element) return;
     const fps = resolveRideDisplayFps(window.location.search, window.matchMedia("(pointer: coarse)").matches);
@@ -2909,6 +2943,10 @@ export function MapView({
     // 본인만 멈추면 움직이는 동행이 지도 전체를 다시 그리므로 표시 루프를 함께 멈춘다.
     rideDisplayLoopRef.current?.setPaused(paused);
     if (shouldPauseRideDisplay(liveRiderMotion?.sessionStatus, rideStartStaging)) mapRef.current?.stop();
+    if (!mapLoaded || liveRiderMotion?.sessionStatus || rideStartStaging) return;
+    // 주행이 끝나면 루프가 바로 멈춰 마지막 프레임의 페이서·고스트가 지도에 남았다 — 한 번 더 그려 지운다.
+    const frame = requestAnimationFrame((now) => rideDisplayTickRef.current?.(now));
+    return () => cancelAnimationFrame(frame);
   }, [mapLoaded, liveRiderMotion?.sessionStatus, rideStartStaging]);
 
   /** GLB 네임태그·self-location — 3D terrain·카메라 이동 시 DOM 마커 재투영 */
@@ -3442,6 +3480,7 @@ export function MapView({
       <RouteElevationOverlay
         routeGeometry={routeGeometry}
         liveLngLat={liveLngLat}
+        ghostLngLat={ghostLngLat}
         routeElevationProfile={routeElevationProfile}
       />
       {markerAsideHost && markerAside ? createPortal(markerAside.content, markerAsideHost) : null}

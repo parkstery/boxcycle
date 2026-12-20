@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
+import { createGhostTrackRecorder, finishGhostTrack, noteGhostTrack } from "../../src/lib/ride/ghost/ghostTrack.ts";
 
 const ts = createRequire(import.meta.url)("typescript") as typeof import("typescript");
 function source(file: string) {
@@ -28,6 +29,7 @@ test("주행 적분120회 동안 UI 좌표 계산은 공개 시점에만 실행�
     lineStringLengthMeters: () => 10000, rideDistanceAlongRoute: (distance: number) => distance,
     stepRideSpeedKmh: (_previous: number, target: number) => target,
     getPointOnRouteByDistance: () => { pointCalls++; return [0, 0]; },
+    createGhostTrackRecorder, noteGhostTrack, finishGhostTrack,
   };
   const hook = runInNewContext(compile(`(function(options) ${declaration.body.getText(file)})`), context);
   const result = hook({ targetSpeedKmh: 36, routeGeometry: {}, routeDistanceMeters: 10000 });

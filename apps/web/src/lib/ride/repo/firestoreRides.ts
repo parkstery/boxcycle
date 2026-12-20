@@ -26,6 +26,8 @@ import { parseCaloriesMeta } from "../caloriesEstimate";
 import type { StoredRideSession } from "../rideSessionsStorage";
 import { isDiscardableRideRecord } from "../rideRecordPolicy";
 import { sanitizeLngLat } from "../sanitizeLngLat";
+import type { GhostTrack } from "../ghost/ghostTrack";
+import { takeRideGhostForSave } from "./rideGhostCloud";
 
 import { parseIntervalWorkouts, type IntervalWorkoutFeedback, type IntervalWorkoutRecord } from "../intervalWorkout";
 
@@ -88,6 +90,9 @@ type RideDoc = {
   sessionEndPlaceLabel?: string | null;
   /** Conquest(정복) 페이로드 — CF `conquestOnRideCreated` 가 한도 적용 후 집계. null = 미계산 */
   conquest?: ConquestRidePayload | null;
+  /** 고스트 — 같은 경로 판정 키(`r:` 저장 경로, `p:` 공개 코스)와 50 m 마다 지난 초 */
+  ghostKey?: string;
+  ghostTrack?: GhostTrack;
 };
 
 function sanitizeAnchorMeters(v: unknown): number {
@@ -231,6 +236,11 @@ export async function saveRideSessionToFirestore(input: {
     conquest: input.conquest ?? null,
   };
   const netStats = takeRideNetStats();
+  const ghost = takeRideGhostForSave(input.session.id);
+  if (ghost) {
+    docData.ghostKey = ghost.key;
+    docData.ghostTrack = ghost.track;
+  }
 
   const ref = doc(db, RIDES_COLLECTION, input.session.id);
   return runTransaction(db, async (tx) => {

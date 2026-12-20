@@ -134,7 +134,9 @@ import { RideIntervalSettingsSheet } from "./components/ride/RideIntervalSetting
 import { RouteClearBlockedDialog } from "./components/ride/RouteClearBlockedDialog";
 import { isRouteClearBlockedByRide } from "./lib/route/routeClearGuard";
 import { useCalorieProfile } from "./hooks/useCalorieProfile";
-import { usePacerPreference } from "./hooks/usePacerPreference";
+import { useGhostPreference, usePacerPreference } from "./hooks/usePacerPreference";
+import { useRideGhost } from "./hooks/useRideGhost";
+import { ghostChipView, ghostGapForRun } from "./lib/ride/ghost/ghostTrack";
 import {
   clampActiveSecForCalories,
   estimateGrossKcal,
@@ -589,6 +591,8 @@ export default function App() {
     syncLiveFromDistance,
     sampleLiveLngLat,
     sampleLiveDistM,
+    sampleRideClockMs,
+    takeGhostTrack,
     startOffsetMetersRef,
     startLabel,
     endLabel,
@@ -629,6 +633,7 @@ export default function App() {
   }, [halfwayCheer, rideStatus, routeDistanceMeters, sessionStartOffsetMeters, rideDistanceM]);
   const readHalfwayCheer = useCallback((nowMs: number) => halfwayCheer.read(nowMs), [halfwayCheer]);
   const { enabled: pacerEnabled, setEnabled: setPacerEnabled } = usePacerPreference(user);
+  const { enabled: ghostEnabled, setEnabled: setGhostEnabled } = useGhostPreference(user);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
   /** uid 切替 시 이전 계정 활동초·스냅샷이 남지 않게 렌더 중 ref 정렬 */
   const calorieUidRef = useRef(user?.uid ?? null);
@@ -930,8 +935,24 @@ export default function App() {
 
   const handleIntervalFeedback = useIntervalWorkoutFeedback({ user, configured, result: lastRideResult, setRecentSessions, setLastRideResult });
 
+  const rideGhost = useRideGhost({
+    user, configured, rideStatus, activeRideId, routeDistanceMeters, takeGhostTrack,
+    loadedSavedRouteIdRef, publicationIdRef: activePublicationIdRef, startOffsetMetersRef,
+  });
+  const ghostRun = ghostEnabled ? rideGhost.run : null;
+  const ghostGap = ghostRun
+    ? ghostGapForRun(ghostRun, rideMetrics.accumulatedMs / 1000, rideMetrics.virtualDistanceMeters)
+    : null;
+  const ghostChip = ghostGap ? ghostChipView(ghostGap) : null;
+  const ghostM = ghostGap?.ghostM ?? null;
+  const ghostLngLat = useMemo(() => {
+    if (ghostM == null || !routeGeometry || routeGeometry.coordinates.length < 2) return null;
+    const d = rideDistanceAlongRoute(ghostM, routeDistanceMeters, lineStringLengthMeters(routeGeometry));
+    return getPointOnRouteByDistance(routeGeometry, d);
+  }, [ghostM, routeGeometry, routeDistanceMeters]);
   const { handleEndRide } = useRideEndAndPersistence({
     activeRideId,
+    takeRideGhost: rideGhost.takeRideGhost,
     newRoadMetersAtEnd: conquestLiveMeters,
     mapboxAccessToken: MAPBOX_TOKEN,
     configured,
@@ -3333,6 +3354,7 @@ export default function App() {
                 ...mapHudLeaderboard,
                 controlGroup: rideControlGroup,
                 cadence: rideSensorCell,
+              ghost: ghostChip,
                 intervalFold: { folded: leftPanels.intervalFolded, onToggle: leftPanels.toggleIntervalFold },
               }}
             >
@@ -3351,6 +3373,7 @@ export default function App() {
                     onToggle={leftPanels.toggleMinimap}
                     routeGeometry={routeGeometry}
                     liveLngLat={liveForMap}
+                    ghostLngLat={ghostLngLat}
                     mapboxAccessToken={MAPBOX_TOKEN}
                     mainMapIsSatellite={mapStyle === MAP_STYLE_SATELLITE}
                     traveledMeters={cumulativeDistanceMeters}
@@ -3377,6 +3400,9 @@ export default function App() {
               // 준비와 주행에서 같은 표시 곡선을 써 출발 순간 위치가 뛰지 않게 한다.
               sampleLiveDistM: rideStartStaging ? () => rideMetrics.virtualDistanceMeters : rideStatus === "idle" ? undefined : sampleLiveDistM,
               pacerEnabled,
+              ghostRun,
+              sampleRideClockMs,
+              ghostLngLat,
               liveRiderMotion:
                 rideStatus === "idle" && !rideStartStaging
                   ? null
@@ -3541,6 +3567,7 @@ export default function App() {
               ...mapHudLeaderboard,
               controlGroup: rideControlGroup,
               cadence: rideSensorCell,
+                ghost: ghostChip,
               intervalFold: { folded: leftPanels.intervalFolded, onToggle: leftPanels.toggleIntervalFold },
               quickCamera:
                 rideStatus === "running" || rideStatus === "paused"
@@ -3723,6 +3750,8 @@ export default function App() {
         onRideCoachingBanner={setRideCoachingBannerVisible}
         pacerEnabled={pacerEnabled}
         onPacerEnabled={setPacerEnabled}
+        ghostEnabled={ghostEnabled}
+        onGhostEnabled={setGhostEnabled}
         rideBgmCatalogConfigured={rideBgmCatalogConfigured}
         rideElevationProfileLoading={rideElevationProfileLoading}
         rideMomentSoundEnabled={rideMomentSoundEnabled}

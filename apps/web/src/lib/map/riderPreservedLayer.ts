@@ -24,6 +24,7 @@ import {
   type Object3D,
   HemisphereLight,
   Matrix4,
+  MeshStandardMaterial,
   Scene,
   SRGBColorSpace,
   Vector3,
@@ -109,6 +110,8 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
   private readonly toonOutlineMax = riderToonOutlineMax();
   private unsubscribeToon: (() => void) | null = null;
   private toonOutlines: Object3D | null = null;
+  /** 고스트 전용 덮어쓰기 재질 — 그 라이더를 그리는 동안만 `scene.overrideMaterial` 로 쓴다 */
+  private ghostMaterial: MeshStandardMaterial | null = null;
   /** 직전 프레임에 상세로 그린 라이더의 화면 크기 — 윤곽선 대상 선택용. */
   private toonSizes = new Map<string, number>();
   private specsAtMs: number | null = null;
@@ -215,6 +218,22 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     }
   }
 
+  private resolveGhostMaterial(): MeshStandardMaterial {
+    if (!this.ghostMaterial) {
+      this.ghostMaterial = new MeshStandardMaterial({
+        color: 0xdbe8ff,
+        emissive: 0x3d7bff,
+        emissiveIntensity: 0.45,
+        roughness: 0.85,
+        metalness: 0,
+        transparent: true,
+        opacity: 0.5,
+      });
+      this.ghostMaterial.name = "rider-ghost";
+    }
+    return this.ghostMaterial;
+  }
+
   onRemove(): void {
     this.wheelMotion.prune(new Set());
     this.generation++;
@@ -227,6 +246,8 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
     this.unsubscribeToon = null;
     this.lod2?.dispose();
     this.lod2 = null;
+    this.ghostMaterial?.dispose();
+    this.ghostMaterial = null;
     this.riderRoot.clear();
     this.renderer?.dispose();
     this.renderer = null;
@@ -414,7 +435,13 @@ class PreservedRiderCustomLayer implements CustomLayerInterface, RiderLightLabTa
       local.multiply(riderTerrainRotation(terrainPitch, lean + bikeRoll));
       this.camera.projectionMatrix.fromArray(matrix).multiply(local);
       this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+      if (spec.ghost) {
+        // 윤곽선 메시는 같은 재질로 덮이면 몸통이 한 겹 더 생긴다 — 고스트는 윤곽선 없이 푸른 반투명만.
+        if (toonOutlines) toonOutlines.visible = false;
+        this.scene.overrideMaterial = this.resolveGhostMaterial();
+      }
       renderer.render(this.scene, this.camera);
+      this.scene.overrideMaterial = null;
       if (captureRiders && captureAnchor && spec.kind !== "pacer") {
         // Project the same model origin and matrix just used for the WebGL draw.
         captureAnchor.set(0, 0, 0).applyMatrix4(this.camera.projectionMatrix);

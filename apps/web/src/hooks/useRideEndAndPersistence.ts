@@ -8,6 +8,7 @@ import {
 } from "../lib/route/repo/firestoreSavedRoutes";
 import { markRouteActivityRideCompletedOptimistic } from "../lib/activity/repo/firestoreRouteActivity";
 import { saveRideSessionToFirestore } from "../lib/ride/repo/firestoreRides";
+import { rememberLatestRideGhost, stashRideGhostForSave, type RideGhostForSave } from "../lib/ride/repo/rideGhostCloud";
 import {
   persistRideEndCore,
   persistDiscardedRideSavedRouteProgress,
@@ -125,6 +126,8 @@ export type UseRideEndAndPersistenceOptions = {
    */
   onSavedRouteProgressApplied?: OnSavedRouteProgressApplied;
   activeRideId?: string | null;
+  /** 고스트 기록(같은 경로 키 + 50 m 마다 초). 저장되는 주행이면 rides 문서에 함께 쓴다 */
+  takeRideGhost?: () => RideGhostForSave | null;
 };
 
 /**
@@ -172,6 +175,7 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
     promoteSavedRouteInFirestoreFn,
     onSavedRouteProgressApplied,
     activeRideId,
+    takeRideGhost,
   } = options;
 
   const handleEndRide = useCallback((allowCloudWrites = true) => {
@@ -443,6 +447,11 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
 
     let cloudPersistence: Promise<void> | undefined;
     if (configured && allowCloudWrites && !discardRecord) {
+      const ghost = takeRideGhost?.() ?? null;
+      if (ghost) {
+        stashRideGhostForSave(record.id, ghost);
+        rememberLatestRideGhost(user.uid, ghost.key, ghost.track, routeDistanceMeters);
+      }
       /**
        * geocoding · publication 해소 후 `persistRideEndCore` 로 위임.
        * save / progress fns 은 N2 injectable deps 로 주입하고, 기본값은 production imports.
@@ -788,6 +797,7 @@ export function useRideEndAndPersistence(options: UseRideEndAndPersistenceOption
     updateSavedRouteProgressInFirestoreFn,
     promoteSavedRouteInFirestoreFn,
     onSavedRouteProgressApplied,
+    takeRideGhost,
   ]);
 
   return { handleEndRide };

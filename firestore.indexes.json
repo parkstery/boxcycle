@@ -95,6 +95,15 @@
       "collectionGroup": "rides",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "userId", "order": "ASCENDING" },
+        { "fieldPath": "ghostKey", "order": "ASCENDING" },
+        { "fieldPath": "endedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "rides",
+      "queryScope": "COLLECTION",
+      "fields": [
         {
           "fieldPath": "status",
           "order": "ASCENDING"
@@ -636,6 +645,7 @@
     { "collectionGroup": "trailInvites", "fieldPath": "deleteAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "socialRideEvidence", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "socialRideEvidence", "fieldPath": "runningIntervals", "indexes": [] },
+    { "collectionGroup": "rides", "fieldPath": "ghostTrack", "indexes": [] },
     { "collectionGroup": "socialRateLimits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "socialReports", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "socialOutbox", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },

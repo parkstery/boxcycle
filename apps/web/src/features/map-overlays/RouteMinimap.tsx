@@ -26,6 +26,8 @@ export type RouteMinimapProps = {
   routeGeometry: LineStringGeometry | null;
   /** 경로 폴리라인 위의 현재 위치 */
   liveLngLat: LngLat | null;
+  /** 고스트(지난번의 나) 위치 — 빈 동그라미 */
+  ghostLngLat?: LngLat | null;
   /** 배경 정지 지도용. 비면 어두운 배경으로 폴백 */
   mapboxAccessToken: string;
   /** 메인 지도가 위성이면 미니맵은 야외, 그 외에는 위성 */
@@ -77,6 +79,7 @@ export function RouteMinimap({
   active,
   routeGeometry,
   liveLngLat,
+  ghostLngLat = null,
   mapboxAccessToken,
   mainMapIsSatellite = false,
   traveledMeters,
@@ -212,6 +215,11 @@ export function RouteMinimap({
     return layout.project(liveLngLat);
   }, [layout, liveLngLat]);
 
+  const ghostPt = useMemo(() => {
+    if (!layout || !ghostLngLat) return null;
+    return layout.project(ghostLngLat);
+  }, [layout, ghostLngLat]);
+
   if (!effectiveActive || !routeGeometry || routeGeometry.coordinates.length < 1 || (controlled && !expanded && !onToggle)) {
     return null;
   }
@@ -264,6 +272,9 @@ export function RouteMinimap({
           <path className="route-minimap__path" d={layout.pathD} fill="none" stroke={ROUTE_LINE_COLOR} />
           <RouteStartMarker x={layout.start.x} y={layout.start.y} />
           <GoalFlag x={layout.end.x} y={layout.end.y} boxW={box.w} waving={flagWaving} />
+          {ghostPt ? (
+            <circle className="route-minimap__ghost" data-testid="ghost-minimap-dot" cx={ghostPt.x} cy={ghostPt.y} r={4.6} />
+          ) : null}
           {livePt ? (
             <g className="route-minimap__live">
               <circle

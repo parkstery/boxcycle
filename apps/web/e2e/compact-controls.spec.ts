@@ -259,7 +259,7 @@ test.describe('compact-controls v2', () => {
       expect(geometry.inside).toBe(true);
       expect(geometry.width).toBeLessThanOrEqual(276 + 1);
       expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1);
-      expect(geometry.labels).toEqual(expect.arrayContaining(['코칭 문구', '음성 안내', '배경 음악', '페이서', '효과음']));
+      expect(geometry.labels).toEqual(expect.arrayContaining(['코칭 문구', '음성 안내', '배경 음악', '페이서', '효과음', '고스트']));
       await expect(dialog.getByRole('button', { name: '운동 설정', exact: true })).toHaveCount(0);
       await expect(dialog.getByRole('switch', { name: '인터벌' })).toHaveCount(0);
       // Chief 10-30: 칼로리 계산·프로필 수정은 사용자 정보에만

@@ -64,6 +64,18 @@
   box-shadow: 0 0 0 1px rgba(37, 99, 235, .25);
   transform: translate(-50%, -50%);
 }
+/* 고스트(지난번의 나) — 빈 동그라미에 푸른 빛(시안 1Azu7o4s). 내 점이 위에 온다. */
+.elevation-overlay__ghost {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border: 2px solid #7fb0ff;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 75%);
+  box-shadow: 0 0 5px rgb(120 170 255 / 90%);
+  transform: translate(-50%, -50%);
+}
 .elevation-overlay__endpoint { position: absolute; overflow: visible; }
 .elevation-overlay__endpoint--start { transform: translate(-50%, -50%); }
 .elevation-overlay__endpoint--end { transform: translate(-75%, -85%); }

@@ -21,6 +21,8 @@ import { CadenceMetricCell, type CadenceChipBinding } from "./CadenceHudChip";
 import { sensorChipSlot } from "../../lib/route/sensorChipSlot";
 import "./MapHud.css";
 import "./CompanionDistanceLine.css";
+import { GhostGapChip } from "./GhostGapChip";
+import type { GhostChipView } from "../../lib/ride/ghost/ghostTrack";
 import "./MapToolbar.css";
 import "./CameraViewMenu.css";
 import "./CloudMapControls.css";
@@ -194,6 +196,8 @@ export type MapHudProps = {
     rank?: { open: boolean; onToggle: () => void } | null;
   } | null;
   rideMoments?: Omit<RideMomentInput, "interval"> & { soundEnabled: boolean } | null;
+  /** 고스트(지난번의 나)와의 차이 — 주행·일시정지 중 지표 아래 */
+  ghost?: GhostChipView | null;
 };
 
 /** TC 지표 캡슐 셀 — 라벨 위·값 아래 (참조 TopHud) */
@@ -553,6 +557,7 @@ export function MapHud(props: MapHudProps) {
                   </div>
                 </div>
                 {riding && <CompanionDistanceLine />}
+                {activeRide && props.ghost ? <GhostGapChip view={props.ghost} /> : null}
               </div>
             ) : null}
           </div>

@@ -7,6 +7,12 @@ import { stepRideSpeedKmh } from "../lib/ride/rideSpeedRamp";
 import { setBackgroundSafeInterval } from "../lib/ride/backgroundSafeInterval";
 import { registerPeerSyncDistanceSamplers } from "../lib/peerMotion/peerSyncDistanceSamplers";
 import {
+  createGhostTrackRecorder,
+  finishGhostTrack,
+  noteGhostTrack,
+  type GhostTrack,
+} from "../lib/ride/ghost/ghostTrack";
+import {
   advanceSelfDisplayRenderTimeMs,
   companionDisplayDelayMs,
   isDisplayRenderCatchingUp,
@@ -66,6 +72,8 @@ export function useVirtualRideSession(options: UseVirtualRideSessionOptions) {
    */
   const startOffsetMetersRef = useRef(0);
   const accumulatedMsRef = useRef(0);
+  /** 고스트 기록 — 50 m 마다 지난 주행 초 */
+  const ghostRecorderRef = useRef(createGhostTrackRecorder(0));
   const lastAnimTsRef = useRef<number | null>(null);
   const lastUiTsRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -122,6 +130,13 @@ export function useVirtualRideSession(options: UseVirtualRideSessionOptions) {
       const virtualSpeedMetersPerSec = (appliedSpeedRef.current * 1000) / 3600;
       accumulatedMsRef.current += deltaMs;
       virtualDistanceRef.current += virtualSpeedMetersPerSec * (deltaMs / 1000);
+      noteGhostTrack(
+        ghostRecorderRef.current,
+        accumulatedMsRef.current,
+        routeDistanceRef.current > 0
+          ? Math.min(virtualDistanceRef.current, routeDistanceRef.current)
+          : virtualDistanceRef.current,
+      );
 
       const geom = routeGeometryRef.current;
       const routeLen = routeDistanceRef.current;
@@ -186,6 +201,7 @@ export function useVirtualRideSession(options: UseVirtualRideSessionOptions) {
     startOffsetMetersRef.current = offset;
     virtualDistanceRef.current = offset;
     accumulatedMsRef.current = 0;
+    ghostRecorderRef.current = createGhostTrackRecorder(offset);
     lastAnimTsRef.current = null;
     lastUiTsRef.current = null;
     appliedSpeedRef.current = 0;
@@ -271,6 +287,21 @@ export function useVirtualRideSession(options: UseVirtualRideSessionOptions) {
     return geom ? getPointOnRouteByDistance(geom, dist) : null;
   }, [sampleLiveDistM]);
 
+  /**
+   * 주행 시계(일시정지 제외, ms) — 고스트가 같은 주행 시간의 자리를 찾는다.
+   * 지도 틱이 세션 rAF 보다 먼저 읽으면 이번 프레임까지 앞당긴다(거리 투영과 같은 이유).
+   */
+  const sampleRideClockMs = useCallback((frameEpochMs?: number): number => {
+    const base = accumulatedMsRef.current;
+    if (statusRef.current !== "running" || lastAnimTsRef.current == null) return base;
+    if (typeof frameEpochMs !== "number" || !Number.isFinite(frameEpochMs)) return base;
+    const ahead = frameEpochMs - performance.timeOrigin - lastAnimTsRef.current;
+    return base + Math.max(0, Math.min(250, ahead));
+  }, []);
+
+  /** 이번 주행의 고스트 기록(종료 시 한 번). 50 m 미만이면 null */
+  const takeGhostTrack = useCallback((): GhostTrack | null => finishGhostTrack(ghostRecorderRef.current), []);
+
   /** rAF 원본 거리(m) — METRICS_UI_MS 상태와 무관. S3-DIAG ① */
   const sampleVirtualDistanceM = useCallback((): number => virtualDistanceRef.current, []);
 
@@ -322,6 +353,8 @@ export function useVirtualRideSession(options: UseVirtualRideSessionOptions) {
     sampleLiveDistM,
     sampleVirtualDistanceM,
     sampleAppliedSpeedKmh,
+    sampleRideClockMs,
+    takeGhostTrack,
     startOffsetMetersRef,
   };
 }

@@ -83,6 +83,8 @@ export function useRoutePlanning(options: UseRoutePlanningOptions) {
     syncLiveFromDistance,
     sampleLiveLngLat,
     sampleLiveDistM,
+    sampleRideClockMs,
+    takeGhostTrack,
     startOffsetMetersRef,
   } = useVirtualRideSession({
     targetSpeedKmh: rideTargetSpeedKmh,
@@ -262,6 +264,8 @@ export function useRoutePlanning(options: UseRoutePlanningOptions) {
     syncLiveFromDistance,
     sampleLiveLngLat,
     sampleLiveDistM,
+    sampleRideClockMs,
+    takeGhostTrack,
     startOffsetMetersRef,
     startLabel,
     endLabel,

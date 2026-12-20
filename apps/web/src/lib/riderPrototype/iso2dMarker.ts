@@ -101,4 +101,6 @@ export type RiderGlbModelSpec = {
    */
   ridePosture?: RiderRidePosture;
   halfwayCheer?: HalfwayCheer;
+  /** 고스트(지난번의 나) — 연한 푸른 반투명으로 그린다. 역할(kind)은 페이서와 같다(로컬·화면 밖 생략) */
+  ghost?: boolean;
 };

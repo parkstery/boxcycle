@@ -506,6 +506,7 @@ function Preview() {
   const [rideBgmEnabled,setRideBgmEnabled] = useState(true);
   const [rideCoachingBanner,setRideCoachingBanner] = useState(true);
   const [pacerEnabled,setPacerEnabled] = useState(true);
+  const [ghostEnabled, setGhostEnabled] = useState(true);
   const [sensorCalls,setSensorCalls] = useState({ connect: 0, disconnect: 0, manual: 0, cadence: 0 });
   const bumpSensorCall = (key: keyof typeof sensorCalls) => {
     setSensorCalls((prev) => ({ ...prev, [key]: prev[key] + 1 }));
@@ -700,6 +701,7 @@ function Preview() {
       rideBgmEnabled={rideBgmEnabled} onRideBgmEnabled={setRideBgmEnabled}
       rideCoachingBanner={rideCoachingBanner} onRideCoachingBanner={setRideCoachingBanner}
       pacerEnabled={pacerEnabled} onPacerEnabled={setPacerEnabled}
+      ghostEnabled={ghostEnabled} onGhostEnabled={setGhostEnabled}
       rideBgmCatalogConfigured={!settingsStress} rideElevationProfileLoading={settingsStress}
       rideMomentSoundEnabled={rideMomentSoundEnabled} onRideMomentSoundEnabled={setRideMomentSoundEnabled} />
     <RideIntervalSettingsSheet open={intervalEditorOpen} config={interval.config} restartOnApply={interval.enabled && (stage==='riding'||stage==='paused')} enabled={interval.enabled} onEnabled={interval.onEnabled} onApply={interval.onConfig} onClose={()=>{setIntervalEditorOpen(false);if(intervalEditorFromSettings)setPanel('settings');}} onQuickIntervalRide={(sec)=>{setIntervalEditorOpen(false);document.body.dataset.quickIntervalSec=String(sec);}} quickIntervalDisabledReason={null} />

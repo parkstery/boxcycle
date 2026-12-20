@@ -16,6 +16,8 @@ type RideSettingsSheetProps = {
   onRideCoachingBanner: (enabled: boolean) => void;
   pacerEnabled: boolean;
   onPacerEnabled: (enabled: boolean) => void;
+  ghostEnabled?: boolean;
+  onGhostEnabled?: (enabled: boolean) => void;
   rideBgmCatalogConfigured: boolean;
   rideElevationProfileLoading: boolean;
   rideMomentSoundEnabled?: boolean;
@@ -65,6 +67,8 @@ export function RideSettingsSheet(props: RideSettingsSheetProps) {
           onRideCoachingBanner={props.onRideCoachingBanner}
           pacerEnabled={props.pacerEnabled}
           onPacerEnabled={props.onPacerEnabled}
+          ghostEnabled={props.ghostEnabled}
+          onGhostEnabled={props.onGhostEnabled}
           rideBgmCatalogConfigured={props.rideBgmCatalogConfigured}
           rideElevationProfileLoading={props.rideElevationProfileLoading}
           rideMomentSoundEnabled={props.rideMomentSoundEnabled}

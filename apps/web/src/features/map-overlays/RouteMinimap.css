@@ -102,6 +102,14 @@
  * 현재 위치 — 메인 지도 내 위치 마커와 같은 파랑 + 같은 박자·같은 위상의 펄스.
  * 펄스는 브라우저 안 CSS 애니메이션이라 네트워크 요청이 없다.
  */
+/* 고스트(지난번의 나) — 빈 동그라미에 푸른 빛(시안 1Azu7o4s) */
+.route-minimap__ghost {
+  fill: rgb(255 255 255 / 75%);
+  stroke: #7fb0ff;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 3px rgb(120 170 255 / 90%));
+}
+
 .route-minimap__live-core {
   fill: #1d4ed8;
   stroke: #ffffff;

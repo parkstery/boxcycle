@@ -10,6 +10,8 @@ import "./RouteElevationOverlay.css";
 export type RouteElevationOverlayProps = {
   routeGeometry: LineStringGeometry | null;
   liveLngLat: LngLat | null;
+  /** 고스트(지난번의 나) 위치 — 빈 동그라미 */
+  ghostLngLat?: LngLat | null;
   /** 차트·코칭과 같은 도로형 보정 프로필. 카메라 높이와는 별개다. */
   routeElevationProfile: RouteElevationProfileState;
 };
@@ -17,6 +19,7 @@ export type RouteElevationOverlayProps = {
 export function RouteElevationOverlay({
   routeGeometry,
   liveLngLat,
+  ghostLngLat = null,
   routeElevationProfile: elevation,
 }: RouteElevationOverlayProps) {
   // null=자동: 미수신 때 축약, 수신 뒤 펼침. 사용자가 접은 선택은 수신 후에도 유지한다.
@@ -27,6 +30,8 @@ export function RouteElevationOverlay({
   const routeMeters = routeGeometry && hasRoute ? lineStringLengthMeters(routeGeometry) : 0;
   const ready = hasRoute && !elevation.loading && !elevation.error && elevation.values.length > 1;
   const ui = ready ? buildElevationUi(elevation.values, progressRatio, routeMeters) : null;
+  const ghostRatio = ui && ghostLngLat ? getProgressRatioOnRoute(routeGeometry, ghostLngLat) : null;
+  const ghostMarker = ghostRatio != null ? buildElevationUi(elevation.values, ghostRatio, routeMeters).marker : null;
   const expanded = expandedChoice ?? Boolean(ui);
   const compact = !ui || !expanded;
   if (!hasRoute) return null;
@@ -69,6 +74,8 @@ export function RouteElevationOverlay({
               <polyline className="elevation-overlay__line" points={ui.polylinePoints} fill="none" stroke="#c36839" strokeWidth="2"
                 vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
             </svg>
+            {ghostMarker ? <span className="elevation-overlay__ghost" data-testid="ghost-elevation-dot"
+              style={{ left: `${ghostMarker.xPct}%`, top: `${ghostMarker.yPct}%` }} role="img" aria-label="지난번 위치" /> : null}
             {ui.marker ? <>
               <span className="elevation-overlay__cursor" style={{ left: `${ui.marker.xPct}%` }} aria-hidden="true" />
               <span className="elevation-overlay__marker" style={{ left: `${ui.marker.xPct}%`, top: `${ui.marker.yPct}%` }}

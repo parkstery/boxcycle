@@ -57,18 +57,21 @@ function isPacerMarkerId(id: string): boolean {
   return id === "pacer-a" || id === "pacer-b";
 }
 
-function createGlbRiderNametagRoot(kind: "live" | "peer" | "pacer", label: string): HTMLDivElement {
+/** 고스트(지난번의 나) — 페이서처럼 로컬에서만 그린다 */
+export const GHOST_MARKER_ID = "ghost";
+
+function createGlbRiderNametagRoot(kind: "live" | "peer" | "pacer" | "ghost", label: string): HTMLDivElement {
   const root = document.createElement("div");
   root.className =
-    kind === "pacer"
-      ? "map-view__glb-nametag-host map-view__glb-nametag-host--peer map-view__glb-nametag-host--pacer"
+    kind === "pacer" || kind === "ghost"
+      ? `map-view__glb-nametag-host map-view__glb-nametag-host--peer map-view__glb-nametag-host--${kind}`
       : `map-view__glb-nametag-host map-view__glb-nametag-host--${kind}`;
   const nametag = document.createElement("div");
   nametag.className =
     kind === "live"
       ? "map-view__rider-nametag map-view__rider-nametag--live"
-      : kind === "pacer"
-        ? "map-view__rider-nametag map-view__rider-nametag--peer map-view__rider-nametag--pacer"
+      : kind === "pacer" || kind === "ghost"
+        ? `map-view__rider-nametag map-view__rider-nametag--peer map-view__rider-nametag--${kind}`
         : "map-view__rider-nametag map-view__rider-nametag--peer";
   nametag.setAttribute("aria-hidden", "true");
   nametag.textContent = label;
@@ -261,7 +264,8 @@ function syncGlbPeerNametagMarkers(
     const { label } = f.properties;
     let mk = markers.get(id);
     if (!mk) {
-      const root = createGlbRiderNametagRoot(isPacerMarkerId(id) ? "pacer" : "peer", label);
+      const ghost = id === GHOST_MARKER_ID;
+      const root = createGlbRiderNametagRoot(ghost ? "ghost" : isPacerMarkerId(id) ? "pacer" : "peer", label);
       mk = new mapboxgl.Marker({
         element: root,
         className: "map-view__glb-nametag-marker",
@@ -271,7 +275,7 @@ function syncGlbPeerNametagMarkers(
         .addTo(map);
       rememberMarkerLngLat(mk, lngLat);
       markers.set(id, mk);
-      attachPeerLocationDot(map, mk, lngLat);
+      if (!ghost) attachPeerLocationDot(map, mk, lngLat);
     } else {
       setMarkerLngLatIfChanged(mk, lngLat);
       const dot = peerLocationDots.get(mk);
